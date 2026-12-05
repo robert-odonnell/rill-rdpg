@@ -93,8 +93,9 @@ example from the packages alone (`eng/package-smoke.sh`). Every build keeps
 its packages as an artifact, versioned `<VersionPrefix>-ci.<run>`.
 
 To release, raise `VersionPrefix` in `Directory.Build.props` if needed and push
-a tag `vX.Y.Z`: CI publishes X.Y.Z to nuget.org from the `nuget` environment,
-whose `NUGET_API_KEY` secret holds the key.
+a tag `vX.Y.Z`: CI publishes X.Y.Z to nuget.org from the `nuget` environment
+by trusted publishing (a nuget.org policy for this repository and `ci.yml`;
+the environment's `NUGET_USER` secret names the nuget.org account).
 
 ## Pre-PR Checklist
 1. Run restore/build/test baseline.

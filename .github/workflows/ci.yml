@@ -78,6 +78,9 @@ jobs:
     needs: [linux, windows]
     runs-on: ubuntu-24.04
     environment: nuget
+    # nuget.org trusted publishing: the job's OIDC token buys a short-lived API key.
+    permissions:
+      id-token: write
     steps:
       - uses: actions/download-artifact@v6
         with:
@@ -86,5 +89,10 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+      - name: Log in to nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
       - name: Push to nuget.org
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ secrets.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
