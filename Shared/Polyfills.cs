@@ -272,7 +272,7 @@ internal sealed class ReferenceEqualityComparer : IEqualityComparer<object?>, IE
 
 internal static class SpanPolyfills
 {
-    public static bool Contains<T>(this Span<T> span, T value)
+    public static bool Contains<T>(this ReadOnlySpan<T> span, T value)
         where T : IEquatable<T> => span.IndexOf(value) >= 0;
 }
 

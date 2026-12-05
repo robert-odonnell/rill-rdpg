@@ -1,0 +1,3 @@
+# Tests compare generated parsers and snapshots byte for byte, so every text file
+# is checked out with LF line endings on every platform, Windows included.
+* text=auto eol=lf
