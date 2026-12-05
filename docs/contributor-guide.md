@@ -86,6 +86,16 @@ then runs those parsers against the runtime's `netstandard2.0` build.
 On Windows, also build `examples/tiny-language` with Visual Studio's MSBuild,
 as the IDE's Build command does.
 
+## Packages and releases
+CI (`.github/workflows/ci.yml`) tests on Linux and Windows, packs
+`Rdpg.Runtime` and `Rdpg.SourceGenerator`, and builds the tiny-language
+example from the packages alone (`eng/package-smoke.sh`). Every build keeps
+its packages as an artifact, versioned `<VersionPrefix>-ci.<run>`.
+
+To release, raise `VersionPrefix` in `Directory.Build.props` if needed and push
+a tag `vX.Y.Z`: CI publishes X.Y.Z to nuget.org from the `nuget` environment,
+whose `NUGET_API_KEY` secret holds the key.
+
 ## Pre-PR Checklist
 1. Run restore/build/test baseline.
 2. Run target-specific generation smoke check(s) for modified behavior.

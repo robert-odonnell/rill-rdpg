@@ -24,6 +24,29 @@
     <GetTargetPathDependsOn>$(GetTargetPathDependsOn);GetDependencyTargetPaths</GetTargetPathDependsOn>
   </PropertyGroup>
 
+  <!-- The package: the generator and the pipeline it runs, as a C# analyzer, and a dependency on
+       Rdpg.Runtime, which the generated code compiles against. A consumer adds the package and lists
+       its grammar as an additional file. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Rdpg.SourceGenerator</PackageId>
+    <Description>A recursive-descent parser generator for .NET, run as a Roslyn source generator: it completes [RdpgParser] and [RdpgLexer] partial classes from an EBNF grammar listed as an AdditionalFiles item.</Description>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>false</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\README.md" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="$(OutputPath)$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="$(OutputPath)Rdpg.Core.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="$(OutputPath)Rdpg.Planning.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="$(OutputPath)Rdpg.Emit.CSharp.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <!-- Makes Rdpg.Runtime a dependency of the package. The generator uses none of its types, so its
+         assembly references no Runtime, and GetDependencyTargetPaths leaves it out of the analyzers. -->
+    <ProjectReference Include="..\Rdpg.Runtime\Rdpg.Runtime.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.3.0" PrivateAssets="all" />
@@ -45,7 +68,7 @@
        them. -->
   <Target Name="GetDependencyTargetPaths" DependsOnTargets="ResolveProjectReferences">
     <ItemGroup>
-      <TargetPathWithTargetPlatformMoniker Include="@(_ResolvedProjectReferencePaths)" IncludeRuntimeDependency="false" />
+      <TargetPathWithTargetPlatformMoniker Include="@(_ResolvedProjectReferencePaths)" Condition="'%(Filename)' != 'Rdpg.Runtime'" IncludeRuntimeDependency="false" />
     </ItemGroup>
   </Target>
 

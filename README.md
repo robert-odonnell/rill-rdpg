@@ -26,6 +26,16 @@ public sealed partial class Parser
 
 ```xml
 <ItemGroup>
+  <PackageReference Include="Rdpg.SourceGenerator" Version="0.1.0" />
+  <AdditionalFiles Include="Grammar.ebnf" />
+</ItemGroup>
+```
+
+`Rdpg.SourceGenerator` brings `Rdpg.Runtime`, which the generated code compiles
+against. From source, reference the two projects instead:
+
+```xml
+<ItemGroup>
   <ProjectReference Include="..\rdpg\Rdpg.Runtime\Rdpg.Runtime.csproj" />
   <ProjectReference Include="..\rdpg\Rdpg.SourceGenerator\Rdpg.SourceGenerator.csproj"
                     OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
