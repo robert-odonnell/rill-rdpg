@@ -1,0 +1,12 @@
+@tokens
+{
+  Literal
+  {
+    Identifier: Identifier;
+  }
+}
+
+@ll
+{
+  Root @start = Missing, $EndOfInput ;
+}

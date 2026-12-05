@@ -1,0 +1,126 @@
+// A generated lexer that uses every feature the runtime lexer interprets
+// (RDPG-LEX), as Rdpg.Runtime.Tests executes it: trivia, keywords and soft
+// words, spellings with actions and conditions, a loose recovery form, a
+// regular expression decided by the previous token, and templates whose holes
+// nest.
+@tokens
+{
+  Special
+  {
+    EndOfInput: EndOfInput;
+    Error: Error;
+  }
+
+  Literal
+  {
+    Word: Word;
+    Sigil: Sigil;
+    Number: Number;
+    Text: Text;
+    Regex: Regex;
+    TemplateStart: TemplateStart;
+    TemplateText: TemplateText;
+    HoleStart: HoleStart;
+    HoleEnd: HoleEnd;
+    TemplateEnd: TemplateEnd;
+    "true": True;
+  }
+
+  Keyword
+  {
+    "let": Let;
+    "if": If;
+  }
+
+  Soft @soft($Word)
+  {
+    "mut": Mut;
+  }
+
+  Punctuation
+  {
+    "(": LeftParen;
+    ")": RightParen;
+    "{": LeftBrace;
+    "}": RightBrace;
+    ".": Dot;
+    "..": DotDot;
+    "?": Question;
+    "?.": QuestionDot;
+    "/": Slash;
+    "/=": SlashEqual;
+    "=": Equal;
+  }
+}
+
+@ll
+{
+  Program @start = { Item }, $EndOfInput ;
+  Item = $Word | $Sigil | $Number | $Text | $Regex | Template | $Error | "true" | "let" | "if"
+       | "(" | ")" | "{" | "}" | "." | ".." | "?" | "?." | "/" | "/=" | "=" ;
+  Template = $TemplateStart, { $TemplateText | Hole }, $TemplateEnd ;
+  Hole = $HoleStart, { Item }, $HoleEnd ;
+}
+
+@lexer
+{
+  @class Digit     = '0'..'9' ;
+  @class LineBreak = '\n' | '\r' | '\u{2028}' ;
+  @class Space     = ' ' | '\t' | @unicode(Zs) ;
+  @class WordStart = @unicode(L) | '_' ;
+  @class WordPart  = WordStart | Digit ;
+
+  @fragment Digits = Digit, { Digit } ;
+  @fragment TextUnit = ~( '"' | '\\' | LineBreak ) | '\\', ~LineBreak ;
+
+  @newline LineBreak ;
+
+  // After a token that can end an expression `/` divides.
+  @tokenset ExpressionEnd = $Word, @soft($Word), $Number, ")", "true" ;
+
+  @mode Default
+  {
+    @trivia
+    {
+      Shebang      = "#!", { ~LineBreak } @bof ;
+      Blank        = ( Space | LineBreak ), { Space | LineBreak } ;
+      LineComment  = "//", { ~LineBreak } ;
+      BlockComment = "/*", @upto("*/"), "*/"
+                   | "/*", @upto("*/") @error(UnterminatedComment) ;
+    }
+
+    $Word @keywords = WordStart, { WordPart } ;
+    $Sigil = '@', WordStart, { WordPart } ;
+
+    // The loose form ties with the strict one on a well-formed number and
+    // loses by order.
+    $Number = Digits, [ '.', Digits ]
+            | Digit, { Digit | WordStart } @error(MalformedNumber) ;
+
+    $Text = '"', { TextUnit }, '"'
+          | '"', { TextUnit }, [ '\\' ] @error(UnterminatedText) ;
+
+    $Regex @after(!ExpressionEnd) = '/', ~( '/' | LineBreak ), { ~( '/' | LineBreak ) }, '/' ;
+
+    $TemplateStart = '`' @push(Template) ;
+
+    @spellings Punctuation ;
+    "{" @open ;
+    "}" @close ;
+    "?." @ahead(!Digit) ;
+  }
+
+  // Template text runs up to a backtick or a `${`.
+  @mode Template @eof(UnterminatedTemplate)
+  {
+    $TemplateText = ( ~'`', { ~'`' } ) - ( { Any }, "${", { Any } ) @ahead(!'{') ;
+    $HoleStart = "${" @push(Hole) ;
+    $TemplateEnd = '`' @pop ;
+  }
+
+  // Code inside a hole, until the `}` that closes it at depth 0.
+  @mode Hole : Default
+  {
+    $HoleEnd = '}' @depth(0) @pop ;
+  }
+}

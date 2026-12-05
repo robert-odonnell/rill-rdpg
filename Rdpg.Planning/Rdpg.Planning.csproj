@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Shared\Pipeline.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\Rdpg.Core\Rdpg.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,39 @@
+@tokens
+{
+  Keyword
+  {
+    "class": Class;
+    "fn": Fn;
+  }
+
+  Literal
+  {
+    Identifier: Identifier;
+  }
+}
+
+@split
+{
+  angle: ">>" -> ">", ">";
+}
+
+@ll
+{
+  // The compilation unit root.
+  // spec: LANG-GRAM-004
+  Module @start = { Decl }@loop, $EndOfInput ;
+
+  Decl = "class", $Identifier | "fn", $Identifier ;
+
+  Expr @op = $Identifier ;
+}
+
+@op Expr
+{
+  @left 10: "+";
+  @suffix 20: CallSuffix;
+  @suffix 20: IndexSuffix;
+
+  CallSuffix = "(", ")" ;
+  IndexSuffix = "[", "]" ;
+}

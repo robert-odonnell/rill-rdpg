@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The smallest whole use of rdpg: a grammar, two attributed partial
+       classes, and a build. Nothing else runs the generator. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <!-- Keep a copy of the generated source under obj/ to read. -->
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Rdpg.Runtime\Rdpg.Runtime.csproj" />
+    <ProjectReference Include="..\..\Rdpg.SourceGenerator\Rdpg.SourceGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <AdditionalFiles Include="TinyLanguage.ebnf" />
+  </ItemGroup>
+
+</Project>

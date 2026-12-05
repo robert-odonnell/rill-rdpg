@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- rdpg on .NET Framework: the source generator run
+       by Roslyn on .NET Framework, as Visual Studio and Framework MSBuild run
+       it, and the checked-in fixture parsers compiled and run against the
+       runtime's netstandard2.0 build. Windows only. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+    <!-- It still builds elsewhere, against the reference assemblies, but
+         .NET Framework only runs on Windows, so dotnet test skips it there. -->
+    <IsTestProject Condition="'$(OS)' != 'Windows_NT'">false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.6.0" />
+    <PackageReference Include="xunit.v3" Version="3.2.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Rdpg.Runtime\Rdpg.Runtime.csproj" />
+    <ProjectReference Include="..\Rdpg.SourceGenerator\Rdpg.SourceGenerator.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Rdpg.Runtime.Tests\Generated\*.g.cs" Link="Generated\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

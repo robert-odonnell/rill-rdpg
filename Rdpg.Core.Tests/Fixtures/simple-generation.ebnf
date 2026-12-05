@@ -1,0 +1,13 @@
+@tokens
+{
+  Main
+  {
+    "a": A;
+    "b": B;
+  }
+}
+
+@ll
+{
+  Start @start = "a", ["b"];
+}

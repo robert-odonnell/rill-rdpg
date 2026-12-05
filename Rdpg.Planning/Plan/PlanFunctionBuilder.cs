@@ -1,0 +1,73 @@
+using Rdpg.Planning.Grammar;
+using Rdpg.Planning.Grammar.LL;
+
+namespace Rdpg.Planning.Plan;
+
+public sealed class PlanFunctionBuilder(PlanDecisionLowerer decisionLowerer, PlanSpecialRuleBuilder specialRuleBuilder)
+{
+    public void Plan(PlanBuildContext ctx)
+    {
+        var reachable = ctx.GrammarModel.ReachableRules;
+        var emitter = new PlanProductionOperationEmitter(ctx, specialRuleBuilder);
+
+        foreach (var bnfRule in ctx.GrammarModel.BnfRules)
+        {
+            var ruleId = bnfRule.Rule.Value;
+            if (reachable.Count > 0 && !reachable.Contains(ruleId))
+            {
+                continue;
+            }
+
+            // Optionals and repeats are inlined at each use, except those that
+            // guards decide, which keep a function of their own.
+            var isOptionalOrRepeat = ctx.RepeatRules.Contains(ruleId) || ctx.OptionalRules.Contains(ruleId);
+            if (isOptionalOrRepeat &&
+                !(ctx.DecisionByRule.TryGetValue(ruleId, out var decision) && decision.Kind == LLDecisionKind.Guarded))
+            {
+                continue;
+            }
+
+            var rule = ctx.GrammarModel.Rules[ruleId];
+            var kind = rule.Scope == RuleScope.OPLocal ? PlanFunctionKind.OPLocalRule : PlanFunctionKind.LLRule;
+            var ops = new List<PlanOperation> { new PlanMarkNode(rule.Id) };
+            if (ctx.GrammarModel.RuleSplitScopes.TryGetValue(ruleId, out var splitMode) && splitMode.Value >= 0)
+            {
+                ops.Add(new PlanBeginSplit(splitMode.Value));
+            }
+
+            if (bnfRule.Productions.Count == 1)
+            {
+                var prod = bnfRule.Productions[0];
+                ops.AddRange(emitter.Build(prod));
+            }
+            else if (specialRuleBuilder.TryBuildOptional(bnfRule, out var optional))
+            {
+                ops.Add(optional);
+            }
+            else
+            {
+                // Choosing no production of an optional or a repeat is how it
+                // matches nothing, not an error to recover from.
+                ops.AddRange(decisionLowerer.Lower(ctx, bnfRule, emitter).Select(op =>
+                    isOptionalOrRepeat && op is PlanDispatch dispatch
+                        ? dispatch with { NoMatch = new PlanNoMatchPlan(PlanNoMatchActionKind.None, bnfRule.Rule) }
+                        : op));
+            }
+
+            if (ctx.GrammarModel.RuleSplitScopes.TryGetValue(ruleId, out splitMode) && splitMode.Value >= 0)
+            {
+                ops.Add(new PlanEndSplit());
+            }
+            ops.Add(new PlanCommitNode(rule.Id));
+            if (ctx.GrammarModel.SealedRules.Contains(ruleId))
+            {
+                ops.Add(new PlanSeal());
+            }
+            ops.Add(new PlanReturn());
+            ctx.Functions.Add(new(kind, rule.Id, [.. ops]));
+        }
+    }
+}
+
+
+

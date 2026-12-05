@@ -1,0 +1,41 @@
+// P2: boolean siblings restart at the same cursor, atoms sequence internally.
+// P3: equal precedence across prefix, left/right infix, postfix and suffix.
+@tokens {
+ Special { EndOfInput: EndOfInput; Error: Error; }
+ Main {
+  A: A; B: B; C: C;
+  And: And; Or: Or; Sequence: Sequence; Trial: Trial;
+  Limited: Limited; Unlimited: Unlimited; Not: Not; ExprMarker: ExprMarker;
+  "-": Minus; "^": Caret; "+": Plus; "!": Bang; "(": LeftParen; ")": RightParen;
+ }
+}
+@ll {
+ Start @start = (AndCase | OrCase | SequenceCase | TrialCase | LimitedCase | UnlimitedCase | NotCase | Expression), $EndOfInput;
+ AndCase = $And, (AndGuard | Pair);
+ AndGuard @guard { @sequence($A) && @sequence($B) } = $A, $B;
+ OrCase = $Or, (OrGuard | Pair);
+ OrGuard @guard { @sequence($C) || @sequence($A, $B) } = $A, $B;
+ SequenceCase = $Sequence, (SequenceGuard | Pair);
+ SequenceGuard @guard { @sequence($A, $B) } = $A, $B;
+ TrialCase = $Trial, (TrialGuard | Pair);
+ TrialGuard @guard { @try(One, $B) } = $A, $B;
+ LimitedCase = $Limited, (LimitedGuard | Pair);
+ LimitedGuard @guard @limit(1) { @try(One, $B) } = $A, $B;
+ UnlimitedCase = $Unlimited, (UnlimitedGuard | Pair);
+ UnlimitedGuard @guard { @try(One, $B) } = $A, $B;
+ NotCase = $Not, (NotGuard | Pair);
+ NotGuard @guard { !@sequence($B) && @sequence($A, $B) } = $A, $B;
+ Pair = $A, $B;
+ One = $A;
+ Expression = $ExprMarker, Expr;
+ Expr @op @first($A, "-") = ;
+}
+@op Expr {
+ @prefix 10: "-";
+ @left 10: "+";
+ @right 10: "^";
+ @postfix 10: "!";
+ @suffix 10: "(" -> Call;
+ Atom @atom = $A;
+ Call = "(", ")";
+}

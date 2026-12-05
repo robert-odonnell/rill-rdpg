@@ -1,0 +1,5 @@
+section Decisions
+  decision-fn rule=0 plan=0
+  plan 0 IfChain1 lookahead=Lookahead1 default=2 coverage=-1 ordered=[0, 1, 2] gates=[]
+    entry token=0 -> prod=0
+    entry token=1 -> prod=1

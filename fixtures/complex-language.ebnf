@@ -1,0 +1,372 @@
+// Complex-language rdpg generator fixture.
+//
+// This is deliberately broad enough to exercise contextual tokens, declarations,
+// generic angle splitting, recoverable repetitions, Pratt expressions, suffixes,
+// statements, and nested type syntax in generated C# and C++ output. It is not a
+// language specification and must not be treated as the authoritative grammar of
+// any compiler hosted in this repository.
+
+@tokens
+{
+  Special
+  {
+    EndOfInput: EndOfInput;
+    EndOfFile: EndOfFile;
+    Error: Error;
+  }
+
+  Literal
+  {
+    Identifier: Identifier;
+    IntegerLiteral: IntegerLiteral;
+    StringLiteral: StringLiteral;
+    "true": True;
+    "false": False;
+    "null": Null;
+  }
+
+  Keyword
+  {
+    "async": Async;
+    "fn": Fn;
+    "let": Let;
+    "mut": Mut;
+    "return": Return;
+    "if": If;
+    "else": Else;
+    "while": While;
+    "foreach": Foreach;
+    "break": Break;
+    "continue": Continue;
+    "try": Try;
+    "catch": Catch;
+    "finally": Finally;
+    "throw": Throw;
+    "in": In;
+    "defer": Defer;
+    "yield": Yield;
+    "await": Await;
+    "spawn": Spawn;
+    "join": Join;
+    "struct": Struct;
+    "record": Record;
+    "class": Class;
+    "interface": Interface;
+    "implements": Implements;
+    "static": Static;
+    "using": Using;
+    "export": Export;
+    "type": Type;
+    "enum": Enum;
+    "new": New;
+    "intrinsic": Intrinsic;
+    "namespace": Namespace;
+    "with": With;
+    "as": As;
+    "token": TokenKw;
+    "Token": TokenTypeName;
+  }
+
+  Punctuation
+  {
+    "(": LeftParenthesis;
+    ")": RightParenthesis;
+    "[": LeftBracket;
+    "]": RightBracket;
+    "{": LeftBrace;
+    "}": RightBrace;
+    ",": Comma;
+    ";": Semicolon;
+    ":": Colon;
+    "::": ColonColon;
+    ".": Dot;
+  }
+
+  Operator
+  {
+    "=": Equal;
+    "->": Arrow;
+    "|": Pipe;
+    "&": Ampersand;
+    "+": Plus;
+    "-": Minus;
+    "*": Star;
+    "/": Slash;
+    "%": Percent;
+    "==": EqualEqual;
+    "!=": BangEqual;
+    "<": Less;
+    "<=": LessEqual;
+    ">": Greater;
+    ">=": GreaterEqual;
+    "<<": ShiftLeft;
+    ">>": ShiftRight;
+    "!": Bang;
+    "&&": AndAnd;
+    "||": OrOr;
+  }
+}
+
+// Exercise contextual splitting when nested generic argument lists close with
+// one composite shift token (for example, `array<array<i32>>`).
+@split
+{
+  angle: ">>" -> ">", ">";
+}
+
+@ll
+{
+  // --- Module / top-level declarations ------------------------------------
+
+  Module @start @recover($EndOfInput)
+    = { Decl }@loop, $EndOfInput
+    ;
+
+  // The deliberately uneven prefix combinations exercise nested choices and
+  // contextual declaration starts without defining a production language.
+  Decl @recover(";", "}", "namespace", "using", "type", "class", "struct", "record", "interface", "enum", "fn")
+    = "export",
+      ( "fn", FuncBody
+      | "async", "fn", FuncBody
+      | "class", ClassBody
+      | "struct", StructBody
+      | "record", RecordBody
+      | "type", TypeAliasBody
+      | "intrinsic", "fn", IntrinsicFuncBody
+      | "token", TokenBody
+      )
+    | "using", QualifiedIdent, ";"
+    | "namespace", QualifiedIdent, ";"
+    | "intrinsic",
+      ( "fn", IntrinsicFuncBody
+      | "interface", InterfaceBody
+      )
+    | "class", ClassBody
+    | "interface", InterfaceBody
+    | "struct", StructBody
+    | "record", RecordBody
+    | "type", TypeAliasBody
+    | "async", "fn", FuncBody
+    | "enum", EnumBody
+    | "token", TokenBody
+    | "fn", FuncBody
+    ;
+
+  QualifiedIdent = $Identifier, { ".", $Identifier }@loop ;
+
+  // --- Functions, methods, interface members ------------------------------
+
+  FuncBody
+    = $Identifier, [ GenericParams ], "(", [ ParamList ], ")", [ "->", Type ], Block
+    ;
+
+  IntrinsicFuncBody
+    = $Identifier, [ GenericParams ], "(", [ ParamList ], ")", [ "->", Type ], ";"
+    ;
+
+  GenericParams = "<", $Identifier, { ",", $Identifier }@loop, ">" ;
+
+  ParamList = Param, { ",", Param }@loop ;
+  Param = $Identifier, [ ":", Type ] ;
+
+  // --- Class -------------------------------------------------------------
+
+  ClassBody
+    = $Identifier, [ GenericParams ],
+      [ ":", Type ],
+      [ "implements", Type, { ",", Type }@loop ],
+      "{", { ClassMember }@loop, "}"
+    ;
+
+  ClassMember
+    = "static", [ "async" ], "fn", MethodRest
+    | "async", "fn", MethodRest
+    | "fn", MethodRest
+    | ClassFieldDecl
+    ;
+
+  MethodRest
+    = $Identifier, [ GenericParams ], "(", [ ParamList ], ")", [ "->", Type ], Block
+    ;
+
+  // Class fields have no `let` prefix (unlike struct/record fields below).
+  ClassFieldDecl = $Identifier, ":", Type, ";" ;
+
+  // --- Struct (deliberately without generic parameters) -------------------
+
+  StructBody
+    = $Identifier, "{", { StructField }@loop, "}"
+    ;
+
+  StructField = "let", $Identifier, ":", Type, ";" ;
+
+  // --- Record --------------------------------------------------------------
+
+  RecordBody
+    = $Identifier, [ GenericParams ],
+      "(", [ RecordParam, { ",", RecordParam }@loop ], ")",
+      [ "{", { StructField }@loop, "}" ]
+    ;
+
+  // Constructor-position fields: no `let`, no trailing semicolon.
+  RecordParam = $Identifier, ":", Type ;
+
+  // --- Interface -----------------------------------------------------------
+
+  InterfaceBody
+    = $Identifier, [ GenericParams ], "{", { InterfaceMember }@loop, "}"
+    ;
+
+  // The field-shaped alternative exercises an interface member that begins
+  // directly with an identifier.
+  InterfaceMember
+    = "async", "fn", IfaceMethodRest
+    | "fn", IfaceMethodRest
+    | ClassFieldDecl
+    ;
+
+  IfaceMethodRest
+    = $Identifier, [ GenericParams ], "(", [ ParamList ], ")", [ "->", Type ], ";"
+    ;
+
+  // --- Type alias / token / enum --------------------------------------------
+
+  TypeAliasBody = $Identifier, "=", Type, ";" ;
+
+  TokenBody = $Identifier, ":", "Token", "<", Type, ">", ";" ;
+
+  EnumBody = $Identifier, "{", [ $Identifier, { ",", $Identifier }@loop ], "}" ;
+
+  // --- Types ---------------------------------------------------------------
+
+  Type
+    = "(", [ TypeList ], ")", "->", Type
+    | TypeAtom, { ArraySuffix }@loop
+    ;
+
+  TypeAtom = QualifiedIdent, [ TypeArgs ] ;
+
+  TypeArgs @split(angle) = "<", TypeList, ">" ;
+
+  ArraySuffix = "[", "]" ;
+
+  TypeList = Type, { ",", Type }@loop ;
+
+  // --- Statements ----------------------------------------------------------
+
+  // Block appears in both Stmt and Body; factored out as its own alternative
+  // in each so it is not reachable two different ways from Body.
+  Stmt @recover(";", "}", "catch", "finally", "else")
+    = Block
+    | SimpleStmt
+    ;
+
+  Body
+    = Block
+    | SimpleStmt
+    ;
+
+  SimpleStmt
+    = "let", [ "mut" ], $Identifier, [ ":", Type ], [ "=", Expr ], ";"
+    | "return", [ Expr ], ";"
+    | "break", ";"
+    | "continue", ";"
+    | IfStmt
+    | "while", "(", Expr, ")", Body
+    | "foreach", "(", $Identifier, "in", Expr, ")", Body
+    | TryStmt
+    | "throw", [ $Identifier ], ";"
+    | "defer", Body
+    | WithStmt
+    | "yield", ";"
+    | Expr, ";"
+    ;
+
+  Block @recover("}") = "{", { Stmt }@loop, "}" ;
+
+  // The guarded optional branch exercises classic dangling-else handling.
+  IfStmt @ll(2)
+    = "if", "(", Expr, ")", Body, [ "else", Body ]@guarded
+    ;
+
+  TryStmt
+    = "try", Body, { CatchClause }@loop, [ "finally", Body ]
+    ;
+
+  // Catch names a trap code (e.g. DivByZero), not a typed exception variable.
+  CatchClause = "catch", "(", $Identifier, ")", Body ;
+
+  // The resource expression intentionally uses the general expression rule.
+  WithStmt = "with", Expr, [ "as", $Identifier ], Block ;
+
+  // --- Expressions: entry point and FIRST set for callers that inline Expr --
+
+  Expr @op @first($Identifier, $IntegerLiteral, $StringLiteral, "true", "false", "null",
+                  "(", "[", "new", "await", "spawn", "join", "-", "!", "||", "|")
+    =
+    ;
+}
+
+@op Expr
+{
+  // Exercise a right-associative assignment tier below the binary ladder.
+  @right 10: "=";
+
+  @left 20: "||";
+  @left 30: "&&";
+  @left 40: "|";
+  @left 50: "&";
+  @left 60: "==", "!=";
+  @left 70: "<", "<=", ">", ">=";
+  @left 80: "<<", ">>";
+  @left 90: "+", "-";
+  @left 100: "*", "/", "%";
+
+  // All prefix operators share one precedence tier and may stack.
+  @prefix 110: "await", "spawn", "join", "-", "!";
+
+  @suffix 120:
+    "." -> MemberSuffix,
+    "(" -> CallSuffix,
+    "[" -> IndexSuffix,
+    "{" -> InitSuffix;
+  // A generic-call suffix is selected only when speculative parsing finds a
+  // type-argument list immediately followed by `(`.
+  @suffix 120: TypeArgsCallSuffix @virtual @guard @limit(64)
+  {
+    @split(angle, @any("<") && @try(TypeArgs, "("))
+  };
+
+  Atom @atom
+    = $StringLiteral
+    | $IntegerLiteral
+    | "true"
+    | "false"
+    | "null"
+    | "(", Expr, ")"
+    | ArrayLiteral
+    | NewExpr
+    | ZeroArgLambda
+    | ParamLambda
+    | $Identifier
+    ;
+
+  ArrayLiteral = "[", [ Expr, { ",", Expr }@loop ], "]" ;
+
+  // Constructor arguments are optional in this fixture.
+  NewExpr = "new", Type, [ "(", [ ArgList ], ")" ] ;
+
+  ZeroArgLambda = "||", LambdaBody ;
+  ParamLambda = "|", [ ParamList ], "|", LambdaBody ;
+  LambdaBody = Block | Expr ;
+
+  MemberSuffix = ".", $Identifier ;
+  CallSuffix = "(", [ ArgList ], ")" ;
+  IndexSuffix = "[", Expr, "]" ;
+  // A brace-led initializer exercises suffix dispatch alongside calls/indexing.
+  InitSuffix = "{", [ FieldInit, { ",", FieldInit }@loop ], "}" ;
+  TypeArgsCallSuffix = TypeArgs, "(", [ ArgList ], ")" ;
+
+  ArgList = Expr, { ",", Expr }@loop ;
+  FieldInit = $Identifier, "=", Expr ;
+}

@@ -1,0 +1,101 @@
+@tokens
+{
+  Special
+  {
+    EndOfInput: EndOfInput;
+    Error: Error;
+  }
+
+  Main
+  {
+    Identifier: Identifier;
+    "n": NestedMarker;
+    "g": GreaterEqualMarker;
+    "s": ShiftRightMarker;
+    "q": ShiftRightEqualMarker;
+    "u": UnsplitMarker;
+    "x": GuardMarker;
+    "r": RecoveryMarker;
+    "l": ListMarker;
+    "z": TrialMarker;
+    "a": A;
+    "b": B;
+    "<": Less;
+    ">": Greater;
+    "=": Equal;
+    ">=": GreaterEqual;
+    ">>": ShiftRight;
+    ">>=": ShiftRightEqual;
+    "(": LeftParenthesis;
+    ")": RightParenthesis;
+    "[": LeftBracket;
+    "]": RightBracket;
+  }
+}
+
+@split
+{
+  angle: ">=" -> ">", "=";
+  angle: ">>" -> ">", ">";
+  angle: ">>=" -> ">", ">", "=";
+}
+
+@ll
+{
+  Start @start
+    = Nested
+    | GreaterEqualParts
+    | ShiftRightParts
+    | ShiftRightEqualParts
+    | UnsplitOperators
+    | GuardScenario
+    | RecoverComposite
+    | RecoveringList
+    | TrialThroughSplit
+    ;
+
+  Nested = "n", OuterAngles, $EndOfInput;
+  OuterAngles @split(angle) = "<", InnerAngles, ">";
+  InnerAngles @split(angle) = "<", $Identifier, ">";
+
+  GreaterEqualParts = "g", GreaterEqualSplit, $EndOfInput;
+  GreaterEqualSplit @split(angle) = ">", "=";
+
+  ShiftRightParts = "s", ShiftRightSplit, $EndOfInput;
+  ShiftRightSplit @split(angle) = ">", ">";
+
+  ShiftRightEqualParts = "q", ShiftRightEqualSplit, $EndOfInput;
+  ShiftRightEqualSplit @split(angle) = ">", ">", "=";
+
+  UnsplitOperators = "u", ">=", ">>", ">>=", $EndOfInput;
+
+  GuardScenario = "x", Expr;
+
+  RecoverComposite = "r", RecoverCompositeBody;
+  RecoverCompositeBody @split(angle) = ">", RecoverItem, $EndOfInput;
+  RecoverItem @recover("=", $EndOfInput) = $Identifier | "a";
+
+  RecoveringList = "l", "[", { RecoveringItem }@loop, "]", $EndOfInput;
+  RecoveringItem @recover("]", $EndOfInput) = "a" | $Identifier;
+
+  // The guard's trial parse splits `>>` inside OuterAngles, whose own split
+  // then closes before the guard reads `)`.
+  TrialThroughSplit = "z", ( AnglesThenParen | "<", "<", $Identifier, ">>", "=" ), $EndOfInput;
+  AnglesThenParen @guard { @try(OuterAngles, ")") } = OuterAngles, ")";
+
+  Expr @op @first($Identifier) = ;
+}
+
+@op Expr
+{
+  @suffix 95: TypeArgsCall @virtual @guard @limit(64)
+  {
+    @split(angle, @any("<") && @try(TypeArgs, "("))
+  };
+
+  Atom @atom = $Identifier;
+  TypeRef = $Identifier, [ TypeArgs ];
+  TypeArgs @split(angle) = "<", TypeRef, ">";
+  // The call's own tokens parse outside the guard's split: `>=` stays whole.
+  TypeArgsCall = TypeArgs, "(", [ ">=" ], ")";
+}

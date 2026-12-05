@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Shared\Pipeline.props" />
+  <ItemGroup>
+    <!-- The emit model is all the emitter reads (RDPG-CONTRACT-001(3)). -->
+    <ProjectReference Include="..\Rdpg.Core\Rdpg.Core.csproj" />
+  </ItemGroup>
+</Project>

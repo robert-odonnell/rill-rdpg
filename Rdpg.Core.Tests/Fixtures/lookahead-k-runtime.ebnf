@@ -1,0 +1,43 @@
+@tokens
+{
+  Special
+  {
+    EndOfInput: EndOfInput;
+    Error: Error;
+  }
+
+  Main
+  {
+    "a": A;
+    "b": B;
+    "c": C;
+    "d": D;
+    "f": FourMarker;
+    "t": TailMarker;
+    ";": Semicolon;
+  }
+}
+
+@ll
+{
+  Start @start
+    = Three, ";", $EndOfInput
+    | "f", Four, ";", $EndOfInput
+    | "t", Tail
+    ;
+
+  Three @ll(3)
+    = "a", "b", "c"
+    | "a", "b", "d"
+    | "a", "c"
+    | "b"
+    ;
+
+  Four @ll(4)
+    = "a", "a", "a", "b"
+    | "a", "a", "a", "c"
+    ;
+
+  // Input may end after the "a", which only the first production allows.
+  Tail @ll(2) = "a" | "a", "b" ;
+}

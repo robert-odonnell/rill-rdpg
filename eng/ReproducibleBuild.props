@@ -1,0 +1,23 @@
+<Project>
+  <!--
+    Reproducible .NET artefacts across checkout paths.
+
+    A deterministic build still embeds the paths it was built from: the portable PDB's source document
+    names, the PDB path in each assembly's debug directory, and the paths a source generator passes to
+    #line. The same commit built in two directories then differs byte for byte (about 15 bytes per
+    assembly, the length of the path, and with it the assembly's MVID and every hash of it, such as
+    dotnet.boot.js).
+
+    A release build sets ContinuousIntegrationBuild, and this file then maps rdpg's root to /_/ in
+    everything the compiler writes. A development build does not set it, so a debugger still finds the
+    sources.
+  -->
+  <PropertyGroup Condition="'$(ContinuousIntegrationBuild)' == 'true'">
+    <RdpgRepositoryRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</RdpgRepositoryRoot>
+    <DeterministicSourcePaths>false</DeterministicSourcePaths>
+    <PathMap>$(RdpgRepositoryRoot)=/_/</PathMap>
+    <!-- The SDK's built-in Source Link writes the Git remote's URL into the PDB, so the same commit cloned from
+         GitHub and from a local path would differ. The commit hash in the informational version stays. -->
+    <EnableSourceLink>false</EnableSourceLink>
+  </PropertyGroup>
+</Project>

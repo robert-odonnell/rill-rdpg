@@ -1,0 +1,20 @@
+ @tokens
+  {
+    Main
+    {
+      Identifier: Ident;
+      "(": LeftParen;
+      ")": RightParen;
+      "[": LeftBracket;
+      "]": RightBracket;
+    }
+  }
+
+  @ll
+  {
+    Start @start = Expr ;
+    Expr @ll(2)
+      = $Identifier, "(", ")"
+      | $Identifier, "[", "]"
+      ;
+  }

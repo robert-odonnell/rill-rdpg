@@ -1,0 +1,18 @@
+<Project>
+  <!-- The grammar pipeline (Rdpg.Core, Rdpg.Planning, Rdpg.Emit.CSharp) runs
+       inside Roslyn hosts, some of which are .NET Framework, so it targets
+       netstandard2.0. Polyfills.cs supplies the newer
+       members it uses. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Language-support types (init, records, nullable and caller attributes). -->
+    <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
+    <!-- The version every Roslyn host carries; a newer one would fail to load under .NET Framework. -->
+    <PackageReference Include="System.Memory" Version="4.5.5" />
+    <Compile Include="$(MSBuildThisFileDirectory)Polyfills.cs" Link="Shared\Polyfills.cs" />
+    <Using Include="Rdpg.Polyfills" />
+  </ItemGroup>
+</Project>

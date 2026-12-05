@@ -1,0 +1,78 @@
+// A tiny language: statements that bind and print arithmetic expressions.
+//
+//   let answer = 6 * (3 + 4);
+//   print answer - 2;
+
+@tokens
+{
+  Special
+  {
+    EndOfInput: EndOfInput;
+    Error: Error;
+  }
+
+  Literal
+  {
+    Name: Name;
+    Number: Number;
+  }
+
+  Keyword
+  {
+    "let": Let;
+    "print": Print;
+  }
+
+  Punctuation
+  {
+    "=": Equal;
+    ";": Semicolon;
+    "(": LeftParen;
+    ")": RightParen;
+    "+": Plus;
+    "-": Minus;
+    "*": Star;
+    "/": Slash;
+  }
+}
+
+@ll
+{
+  Program @start = { Statement }, $EndOfInput ;
+  Statement = Let | Print ;
+  Let = "let", $Name, "=", Expr, ";" ;
+  Print = "print", Expr, ";" ;
+  Expr @op = ;
+}
+
+@op Expr
+{
+  @left 10: "+";
+  @left 10: "-";
+  @left 20: "*";
+  @left 20: "/";
+  @prefix 30: "-";
+
+  Atom @atom = $Number | $Name | "(", Expr, ")" ;
+}
+
+@lexer
+{
+  @class Digit = '0'..'9' ;
+  @class Letter = 'a'..'z' | 'A'..'Z' | '_' ;
+  @class Space = ' ' | '\t' | '\r' | '\n' ;
+
+  @mode Default
+  {
+    @trivia
+    {
+      Blank = Space, { Space } ;
+      Comment = "//", { ~'\n' } ;
+    }
+
+    $Name @keywords = Letter, { Letter | Digit } ;
+    $Number = Digit, { Digit } ;
+
+    @spellings Punctuation ;
+  }
+}

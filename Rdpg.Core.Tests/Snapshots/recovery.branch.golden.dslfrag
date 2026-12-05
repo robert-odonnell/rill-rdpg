@@ -1,0 +1,2 @@
+section Recovery
+  rule=1 follow=1 sync=1 expected=1

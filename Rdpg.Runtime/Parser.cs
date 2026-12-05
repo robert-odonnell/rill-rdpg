@@ -1,0 +1,643 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+namespace Rdpg.Runtime;
+
+// Where a Pratt loop stood before it parsed a left operand: the open node, how
+// many children it had, and where the operand starts (RDPG-CONTRACT-013(2)).
+public readonly record struct NodeMark(int Node, int FirstChild, int Start);
+
+// The base of every generated parser (RDPG-CONTRACT-009). It reads tokens
+// through @split views and guard cursors, accepts soft tokens where their base
+// is expected, recovers, and reports the parse to a sink as it goes. The
+// generated subclass supplies the grammar: its decisions, rules and tables.
+public abstract class Parser<TToken, TNode>
+    where TToken : unmanaged, Enum
+    where TNode : unmanaged, Enum
+{
+    // A guard cursor packs a physical token offset from the parser's position
+    // and a part within that token, so cursors order as the tokens do.
+    private const int CursorPartBits = 3;
+
+    private readonly TokenBuffer tokens;
+    private readonly IParseSink sink;
+    private readonly ParserTables tables;
+    private readonly List<OpenNode> open = [];
+    private readonly List<ushort> splitModes = [];
+    private int rootChildren;
+    private int nextNode = 1;
+    private int nextRun;
+    private int guardDepth;
+    private int lastConsumedEnd;
+    private bool endConsumed;
+
+    // Set when a `@sealed` rule finishes, and cleared by the next token the
+    // parser, or a trial parse, takes (RDPG-RECOVERY-019).
+    private bool sealedOperand;
+    private bool guardSealed;
+    private long work;
+    private Dictionary<GuardMemoKey, bool>? guardMemo;
+    private long guardMemoHits;
+
+    // The parser's position: a physical token, and when a split has begun
+    // presenting that token in parts, the part it has reached.
+    private int position;
+    private SplitMapping? pending;
+    private int partIndex;
+
+    protected Parser(TokenBuffer tokens, IParseSink sink, ParserTables tables)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        ArgumentNullException.ThrowIfNull(sink);
+        ArgumentNullException.ThrowIfNull(tables);
+        if (Unsafe.SizeOf<TToken>() != sizeof(ushort) || Unsafe.SizeOf<TNode>() != sizeof(ushort))
+            throw new InvalidOperationException("Generated token and node enums must have underlying type ushort.");
+        if (tokens.EndOfInput != tables.EndOfInput)
+            throw new ArgumentException("The token buffer ends with another EndOfInput kind than the grammar's.", nameof(tokens));
+
+        this.tokens = tokens;
+        this.sink = sink;
+        this.tables = tables;
+        WorkLimit = ParseLimits.WorkFor(tokens.Count);
+    }
+
+    // Open nodes plus active guard trial parses may not reach this
+    // (RDPG-RECOVERY-017).
+    public int NestingLimit { get; init; } = 512;
+
+    // The steps this parser may take, counted over everything it does: nodes
+    // opened, tokens consumed or skipped, and every step of every guard trial
+    // parse, whether or not the trial held (RDPG-RECOVERY-020). Zero or less
+    // is no limit. The default is ParseLimits.WorkFor the buffer's tokens.
+    public long WorkLimit { get; init; }
+
+
+    // The steps taken so far. It only grows.
+    public long Work => work;
+
+    // Whether a guard's answer is kept and given again when the same guard is
+    // asked at the same place (RDPG-RECOVERY-021).
+    public bool MemoizeGuards { get; init; } = true;
+
+    // The answers kept at most. Past it a guard is evaluated each time it is
+    // asked, as it is without the memo.
+    public int GuardMemoLimit { get; init; } = 1 << 18;
+
+    // Answers kept, and guards answered from them, so far.
+    public int GuardMemoEntries => guardMemo?.Count ?? 0;
+
+    public long GuardMemoHits => guardMemoHits;
+
+    // The physical token the parser stands at.
+    public int Position => position;
+
+    // Null by default. Ordinary generated parsers contain no observation calls.
+    public IParseObserver? Observer { get; init; }
+
+    protected int ObserveChoice(int rule, int alternative, bool speculative = false, int cursor = 0)
+    {
+        if (Observer is { } observer)
+        {
+            var view = speculative ? GuardView(cursor) : Peek(0);
+            observer.Observe(new ParseObservation("choice", rule, alternative, -1, alternative >= 0,
+                speculative, Event(view, view.Kind)));
+        }
+        return alternative;
+    }
+
+    protected bool ObserveGuard(int guard, bool result, bool speculative = false, int cursor = 0)
+    {
+        if (Observer is { } observer)
+        {
+            var view = speculative ? GuardView(cursor) : Peek(0);
+            observer.Observe(new ParseObservation("guard", -1, -1, guard, result,
+                speculative, Event(view, view.Kind)));
+        }
+        return result;
+    }
+
+    // The splits in force.
+    public int SplitDepth => splitModes.Count;
+
+    // True while the parser is part-way through a composite token.
+    public bool InsidePart => pending is not null;
+
+    private ushort EndOfInput => tables.EndOfInput;
+
+    // ---- token views (RDPG-RECOVERY-012) --------------------------------
+
+    protected TToken PeekKind(int lookahead = 0) => AsToken(Peek(lookahead).Kind);
+
+    protected bool Accepts(TToken expected, TToken actual) => Accepts(Raw(expected), Raw(actual));
+
+    protected bool InSet(TToken kind, TToken[] set) => InSet(Raw(kind), set);
+
+    // ---- structure (RDPG-RECOVERY-015) ----------------------------------
+
+    protected void Enter(TNode kind)
+    {
+        Charge();
+        CheckDepth();
+        var start = Peek(0).Start;
+        AddChild();
+        open.Add(new OpenNode(Raw(kind), start, 0, nextNode++));
+        sink.StartNode(Raw(kind), start);
+    }
+
+    protected NodeMark Mark() =>
+        open.Count == 0
+            ? new NodeMark(0, rootChildren, Peek(0).Start)
+            : new NodeMark(open[^1].Id, open[^1].Children, Peek(0).Start);
+
+    // Opens a node over the children the open node gained since `mark`: the
+    // left operand an operator has just bound.
+    protected void EnterAt(NodeMark mark, TNode kind)
+    {
+        Charge();
+        CheckDepth();
+        var (node, children) = open.Count == 0 ? (0, rootChildren) : (open[^1].Id, open[^1].Children);
+        if (mark.Node != node || mark.FirstChild > children)
+            throw new InvalidOperationException("A node mark was used outside the node it was taken in.");
+
+        SetChildren(mark.FirstChild + 1);
+        open.Add(new OpenNode(Raw(kind), mark.Start, children - mark.FirstChild, nextNode++));
+        sink.StartNodeAt(mark.FirstChild, Raw(kind), mark.Start);
+    }
+
+    protected void Exit(TNode kind)
+    {
+        if (open.Count == 0 || open[^1].Kind != Raw(kind))
+            throw new InvalidOperationException($"The parser exited node kind {Raw(kind)} without entering it.");
+
+        var node = open[^1];
+        open.RemoveAt(open.Count - 1);
+        sink.FinishNode(Math.Max(node.Start, lastConsumedEnd));
+    }
+
+    // ---- consuming (RDPG-RECOVERY-014, RDPG-RECOVERY-016) -----------------
+
+    protected void Expect(TToken kind)
+    {
+        var expected = Raw(kind);
+        var view = Peek(0);
+        if (Accepts(expected, view.Kind))
+        {
+            Consume(view, expected);
+            return;
+        }
+
+        sink.Problem(new ParseProblem(ProblemKind.ExpectedToken, [expected], Event(view, view.Kind)));
+        if (expected == EndOfInput)
+        {
+            // What follows the start rule is skipped so every token is reported.
+            var run = -1;
+            for (var rest = Peek(0); rest.Kind != EndOfInput; rest = Peek(0))
+            {
+                if (run < 0)
+                    run = nextRun++;
+                Skip(rest, run, SkipKind.TrailingInput);
+            }
+
+            Consume(Peek(0), expected);
+            return;
+        }
+
+        sink.Missing(MissingKind.Token, [expected], view.Start);
+        AddChild();
+    }
+
+    protected bool Match(TToken kind)
+    {
+        var expected = Raw(kind);
+        var view = Peek(0);
+        if (!Accepts(expected, view.Kind))
+            return false;
+
+        Consume(view, expected);
+        return true;
+    }
+
+    // ---- sealed rules (RDPG-RECOVERY-019) --------------------------------
+
+    protected void Seal() => sealedOperand = true;
+
+    protected bool Sealed => sealedOperand;
+
+    protected void GuardSeal() => guardSealed = true;
+
+    protected bool GuardSealed => guardSealed;
+
+    // ---- guard memo (RDPG-RECOVERY-021) ----------------------------------
+
+    // Everything a guard's answer depends on: the guard, the token and part it
+    // starts at, the split that part was reached in, the split in force, and
+    // where its lookahead ends. Positions are the buffer's, so an answer found
+    // during a trial parse serves the parser when it arrives there.
+    protected GuardMemoKey GuardKey(int plan, int cursor, int limitCursor)
+    {
+        Charge();
+        var (at, mapping, part) = GuardState(cursor);
+        var limit = limitCursor == int.MaxValue
+            ? long.MaxValue
+            : ((long)(position + (limitCursor >> CursorPartBits)) << CursorPartBits) | (uint)(limitCursor & ((1 << CursorPartBits) - 1));
+        return new GuardMemoKey(
+            plan,
+            at,
+            part,
+            mapping?.Mode ?? -1,
+            splitModes.Count == 0 ? -1 : splitModes[^1],
+            limit,
+            guardSealed);
+    }
+
+    protected bool GuardRecall(in GuardMemoKey key, out bool held)
+    {
+        held = false;
+        if (guardMemo is null || !guardMemo.TryGetValue(key, out held))
+            return false;
+
+        guardMemoHits++;
+        return true;
+    }
+
+    // A guard is a question, so asking it leaves a trial parse as sealed or
+    // unsealed as it was. An answer is kept only when the guard finished: a
+    // limit that stops the parse throws past this.
+    protected bool GuardRemember(in GuardMemoKey key, bool held)
+    {
+        guardSealed = key.WasSealed;
+        if (MemoizeGuards && (guardMemo ??= []).Count < GuardMemoLimit)
+            guardMemo[key] = held;
+        return held;
+    }
+
+    // A guard that takes tokens without the memo leaves a trial parse as sealed
+    // as it found it, as GuardRemember does for one with it.
+    protected bool GuardKeepSeal(bool wasSealed, bool held)
+    {
+        guardSealed = wasSealed;
+        return held;
+    }
+
+    // ---- recovery (RDPG-RECOVERY-016) -----------------------------------
+
+    // A decision found no production for the token at the parser's position.
+    protected void SetExpected(TToken[] expected)
+    {
+        var kinds = Raw(expected);
+        var view = Peek(0);
+        sink.Problem(new ParseProblem(ProblemKind.NoAlternative, kinds, Event(view, view.Kind)));
+        sink.Missing(MissingKind.Production, kinds, view.Start);
+        AddChild();
+    }
+
+    // Skips as one run up to a token `follow` accepts, which stays, or through
+    // a token `sync` accepts.
+    protected void Recover(TToken[] sync, TToken[] follow)
+    {
+        var run = -1;
+        while (true)
+        {
+            var view = Peek(0);
+            if (view.Kind == EndOfInput || InSet(view.Kind, follow))
+                return;
+
+            if (run < 0)
+                run = nextRun++;
+            Skip(view, run, SkipKind.Recovery);
+            if (InSet(view.Kind, sync))
+                return;
+        }
+    }
+
+    protected long CaptureRecoveryPosition() =>
+        ((long)position << 32) | (uint)(pending is null ? 0 : partIndex + 1);
+
+    // Skips one token when the parser has not moved since `checkpoint`.
+    protected void EnsureRecoveryProgress(long checkpoint)
+    {
+        if (CaptureRecoveryPosition() != checkpoint)
+            return;
+
+        var view = Peek(0);
+        if (view.Kind != EndOfInput)
+            Skip(view, nextRun++, SkipKind.Progress);
+    }
+
+    // ---- scopes ---------------------------------------------------------
+
+    protected SplitScope SplitOn(ushort mode)
+    {
+        if (!tables.HasSplitMode(mode))
+            throw new ArgumentOutOfRangeException(nameof(mode), mode, "The grammar declares no split in this mode.");
+
+        splitModes.Add(mode);
+        return new SplitScope(this, splitModes.Count);
+    }
+
+    // Evaluates part of a guard with `mode` in force (RDPG-RECOVERY-018(4)).
+    protected bool GuardInSplit(ushort mode, Func<bool> test)
+    {
+        ArgumentNullException.ThrowIfNull(test);
+        using var scope = SplitOn(mode);
+        return test();
+    }
+
+    // A guard trial parse counts toward the nesting limit (RDPG-RECOVERY-017).
+    protected GuardScope EnterGuard()
+    {
+        Charge();
+        CheckDepth();
+        guardDepth++;
+        return new GuardScope(this);
+    }
+
+    public readonly struct SplitScope : IDisposable
+    {
+        private readonly Parser<TToken, TNode> parser;
+        private readonly int depth;
+
+        internal SplitScope(Parser<TToken, TNode> parser, int depth)
+        {
+            this.parser = parser;
+            this.depth = depth;
+        }
+
+        public void Dispose()
+        {
+            if (parser.splitModes.Count != depth)
+                throw new InvalidOperationException("Split scopes must close in the order they opened.");
+            parser.splitModes.RemoveAt(depth - 1);
+        }
+    }
+
+    public readonly struct GuardScope : IDisposable
+    {
+        private readonly Parser<TToken, TNode> parser;
+
+        internal GuardScope(Parser<TToken, TNode> parser) => this.parser = parser;
+
+        public void Dispose() => parser.guardDepth--;
+    }
+
+    // ---- guard cursors (RDPG-RECOVERY-013): never consume, never report ----
+
+    protected TToken GuardPeek(int cursor, int limitCursor) =>
+        AsToken(cursor >= limitCursor ? EndOfInput : GuardView(cursor).Kind);
+
+    protected TToken GuardPeekAhead(int cursor, int ahead, int limitCursor)
+    {
+        for (var index = 0; index < ahead; index++)
+            cursor = CursorAfter(cursor);
+        return GuardPeek(cursor, limitCursor);
+    }
+
+    protected bool GuardExpect(ref int cursor, int limitCursor, TToken kind)
+    {
+        Charge();
+        if (cursor >= limitCursor || !Accepts(Raw(kind), GuardView(cursor).Kind))
+            return false;
+
+        guardSealed = false;
+        cursor = CursorAfter(cursor);
+        return true;
+    }
+
+    // Takes the token at the cursor, as a trial parse does.
+    protected int GuardAdvance(int cursor)
+    {
+        Charge();
+        guardSealed = false;
+        return CursorAfter(cursor);
+    }
+
+    private int CursorAfter(int cursor)
+    {
+        var (at, mapping, part) = GuardState(cursor);
+        Advance(ref at, ref mapping, ref part, Create(at, mapping, part));
+        var offset = at - position;
+        var packedPart = mapping is null ? 0 : offset == 0 && pending is not null ? part - partIndex : part;
+        return (offset << CursorPartBits) | packedPart;
+    }
+
+    // `count` whole physical tokens past the cursor.
+    protected static int GuardLimit(int cursor, int count) =>
+        ((cursor >> CursorPartBits) + count) << CursorPartBits;
+
+    // A part after the first never has a line terminator before it.
+    protected bool GuardNewlineBefore(int cursor) => GuardView(cursor).NewlineBefore;
+
+    private View GuardView(int cursor)
+    {
+        var (at, mapping, part) = GuardState(cursor);
+        return Create(at, mapping, part);
+    }
+
+    private (int Position, SplitMapping? Mapping, int Part) GuardState(int cursor)
+    {
+        var offset = cursor >> CursorPartBits;
+        var part = cursor & ((1 << CursorPartBits) - 1);
+        var at = position + offset;
+        if (offset == 0 && pending is not null)
+            return (at, pending, partIndex + part);
+        if (part == 0)
+            return (at, null, 0);
+
+        // Inside a composite: the mapping the split in force declares for it,
+        // or failing that, whichever does.
+        var composite = tokens.At(at).Kind;
+        var mapping = (splitModes.Count == 0 ? null : tables.SplitOf(splitModes[^1], composite))
+            ?? tables.AnySplitOf(composite)
+            ?? throw new InvalidOperationException($"A guard cursor is inside token {composite}, which no split declares.");
+        return (at, mapping, part);
+    }
+
+    // ---- internals ------------------------------------------------------
+
+    private View Peek(int lookahead)
+    {
+        if (pending is null && splitModes.Count == 0)
+            return Create(position + lookahead, null, 0);
+
+        var at = position;
+        var mapping = pending;
+        var part = partIndex;
+        var current = Create(at, mapping, part);
+        for (var offset = 0; offset < lookahead; offset++)
+        {
+            Advance(ref at, ref mapping, ref part, current);
+            current = Create(at, mapping, part);
+        }
+
+        return current;
+    }
+
+    private View Create(int at, SplitMapping? mapping, int part)
+    {
+        var index = Math.Min(at, tokens.Count - 1);
+        ref readonly var physical = ref tokens.At(index);
+        if (mapping is null && splitModes.Count > 0)
+        {
+            mapping = tables.SplitOf(splitModes[^1], physical.Kind);
+            part = 0;
+        }
+
+        if (mapping is null)
+            return new View(physical.Kind, index, -1, physical.Start, physical.End, physical.NewlineBefore, null);
+
+        var start = physical.Start;
+        var width = 0;
+        for (var each = 0; each < mapping.PartWidths.Length; each++)
+        {
+            if (each < part)
+                start += mapping.PartWidths[each];
+            width += mapping.PartWidths[each];
+        }
+
+        if (width != physical.Length)
+            throw new InvalidOperationException($"Token {physical.Kind} at {physical.Start} does not have the width its split declares.");
+
+        return new View(
+            mapping.Parts[part],
+            index,
+            part,
+            start,
+            start + mapping.PartWidths[part],
+            part == 0 && physical.NewlineBefore,
+            mapping);
+    }
+
+    private static void Advance(ref int at, ref SplitMapping? mapping, ref int part, in View view)
+    {
+        if (view.Mapping is { } split && view.Part + 1 < split.Parts.Length)
+        {
+            mapping = split;
+            part = view.Part + 1;
+            return;
+        }
+
+        mapping = null;
+        part = 0;
+        at++;
+    }
+
+    private void Consume(in View view, ushort accepted)
+    {
+        Charge();
+        if (view.Kind == EndOfInput)
+        {
+            // EndOfInput is not source text: it is reported once and moves no
+            // node's end.
+            if (endConsumed)
+                return;
+            endConsumed = true;
+            sink.Token(Event(view, accepted));
+            AddChild();
+            return;
+        }
+
+        sink.Token(Event(view, accepted));
+        AddChild();
+        lastConsumedEnd = Math.Max(lastConsumedEnd, view.End);
+        sealedOperand = false;
+        guardSealed = false;
+        Advance(ref position, ref pending, ref partIndex, view);
+    }
+
+    private void Skip(in View view, int run, SkipKind kind)
+    {
+        Charge();
+        sink.Skipped(Event(view, view.Kind), run, kind);
+        AddChild();
+        lastConsumedEnd = Math.Max(lastConsumedEnd, view.End);
+        sealedOperand = false;
+        guardSealed = false;
+        Advance(ref position, ref pending, ref partIndex, view);
+    }
+
+    private bool Accepts(ushort expected, ushort actual) =>
+        expected == actual || tables.BaseOf(actual) == expected;
+
+    private bool InSet(ushort kind, TToken[] set)
+    {
+        var kinds = MemoryMarshal.Cast<TToken, ushort>(set.AsSpan());
+        if (kinds.Contains(kind))
+            return true;
+        var soft = tables.BaseOf(kind);
+        return soft != kind && kinds.Contains(soft);
+    }
+
+    private void CheckDepth()
+    {
+        if (open.Count + guardDepth < NestingLimit)
+            return;
+
+        var view = Peek(0);
+        sink.Problem(new ParseProblem(ProblemKind.NestingLimit, [], Event(view, view.Kind)));
+        throw new NestingLimitException($"The parse nested past its limit of {NestingLimit}.");
+    }
+
+    // One step of work. The count is never given back: a trial that fails, a
+    // guard that is asked again and a recovery that skips all pay like any
+    // other step. Once the budget is spent every further step throws, so a
+    // caller that catches the exception cannot go on with the parse.
+    private void Charge()
+    {
+        if (WorkLimit <= 0 || work < WorkLimit)
+        {
+            work++;
+            return;
+        }
+
+        if (!workLimitReported)
+        {
+            // The token the parser stands at, read whole: a trial that holds a
+            // split must not make it a part.
+            ref readonly var token = ref tokens.At(position);
+            var found = new TokenEvent(Math.Min(position, tokens.Count - 1), -1, token.Kind, token.Kind, token.Start, token.Length, token.NewlineBefore);
+            workLimitReported = true;
+            sink.Problem(new ParseProblem(ProblemKind.WorkLimit, [], found));
+        }
+
+        throw new WorkLimitException($"The parse spent its work limit of {WorkLimit} steps.");
+    }
+
+    private bool workLimitReported;
+
+    private void AddChild() => SetChildren((open.Count == 0 ? rootChildren : open[^1].Children) + 1);
+
+    private void SetChildren(int count)
+    {
+        if (open.Count == 0)
+        {
+            rootChildren = count;
+            return;
+        }
+
+        open[^1] = open[^1] with { Children = count };
+    }
+
+    private static TokenEvent Event(in View view, ushort accepted) =>
+        new(view.Index, view.Part, view.Kind, accepted, view.Start, view.End - view.Start, view.NewlineBefore);
+
+    private static ushort Raw(TToken kind) => Unsafe.BitCast<TToken, ushort>(kind);
+
+    private static ushort Raw(TNode kind) => Unsafe.BitCast<TNode, ushort>(kind);
+
+    private static ushort[] Raw(TToken[] kinds) => MemoryMarshal.Cast<TToken, ushort>(kinds.AsSpan()).ToArray();
+
+    private static TToken AsToken(ushort kind) => Unsafe.BitCast<ushort, TToken>(kind);
+
+    // A token as the parser reads it: whole, or one part of a composite, which
+    // then carries the mapping that split it.
+    private readonly record struct View(
+        ushort Kind,
+        int Index,
+        int Part,
+        int Start,
+        int End,
+        bool NewlineBefore,
+        SplitMapping? Mapping);
+
+    private readonly record struct OpenNode(ushort Kind, int Start, int Children, int Id);
+}

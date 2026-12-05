@@ -1,0 +1,50 @@
+// Soft acceptance, operator binding, trailing input, and the nesting limit, as
+// Rdpg.Runtime.Tests executes them.
+@tokens
+{
+  Special
+  {
+    EndOfInput: EndOfInput;
+    Error: Error;
+  }
+
+  Main
+  {
+    Identifier: Identifier;
+    Number: Number;
+    ";": Semicolon;
+    "(": LeftParen;
+    ")": RightParen;
+    "+": Plus;
+    "*": Star;
+    "-": Minus;
+    "!": Bang;
+  }
+
+  // `type` declares where a name follows it and is a name everywhere else.
+  Words @soft($Identifier)
+  {
+    "type": Type;
+  }
+}
+
+@ll
+{
+  Program @start = { Statement }@loop, $EndOfInput ;
+
+  Statement = TypeDecl | ExprStatement ;
+  TypeDecl @guard { @sequence("type", $Identifier) } = "type", $Identifier, ";" ;
+  ExprStatement = Expr, ";" ;
+
+  Expr @op @first($Identifier, $Number, "(", "-") = ;
+}
+
+@op Expr
+{
+  @left 10: "+";
+  @left 20: "*";
+  @prefix 30: "-";
+  @postfix 40: "!";
+
+  Atom @atom = $Identifier | $Number | "(", Expr, ")" ;
+}

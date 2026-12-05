@@ -1,0 +1,139 @@
+using Rdpg.Core.Ast;
+using Rdpg.Core.Diag;
+using Rdpg.Core.Text;
+
+namespace Rdpg.Planning.Grammar.LL;
+
+public sealed class RulePolicyExtractor(
+    GrammarModel grammarModel,
+    DiagSink diags,
+    AttributeTokenResolver tokenResolver)
+{
+    public void Extract(in AstRuleDecl ruleDecl, RuleId ruleId)
+    {
+        var isStart = false;
+        var llk = 0;
+        var splitModeId = -1;
+        var firstTokens = new List<FirstToken>();
+        var recoverTokens = new List<RecoverToken>();
+
+        foreach (var attr in ruleDecl.Attrs)
+        {
+            switch (attr.Name)
+            {
+                case AstAttrName.Start:
+                    isStart = true;
+                    break;
+
+                case AstAttrName.LL:
+                    llk = TryReadSingleIntArg(attr, "@ll");
+                    break;
+
+                case AstAttrName.Recover:
+                    foreach (var arg in attr.Args)
+                    {
+                        if (!tokenResolver.TryResolveAttrToken(arg, "@recover", "RECOVER_BAD_ARG", out var tok))
+                        {
+                            continue;
+                        }
+
+                        recoverTokens.Add(new(tok, arg.Span));
+                    }
+
+                    break;
+
+                case AstAttrName.First:
+                    foreach (var arg in attr.Args)
+                    {
+                        if (!tokenResolver.TryResolveAttrToken(arg, "@first", "FIRST_BAD_ARG", out var tok))
+                        {
+                            continue;
+                        }
+
+                        firstTokens.Add(new(tok, arg.Span));
+                    }
+
+                    break;
+
+                case AstAttrName.Leveled:
+                    grammarModel.LeveledRules.Add(ruleId.Value);
+                    break;
+
+                case AstAttrName.Sealed:
+                    grammarModel.SealedRules.Add(ruleId.Value);
+                    break;
+
+                case AstAttrName.Split:
+                    if (attr.Args.Count != 1)
+                    {
+                        diags.Error(attr.Span, "SPLIT_ARG_COUNT", "@split expects exactly 1 mode name argument.");
+                        break;
+                    }
+
+                    splitModeId = ResolveSplitMode(attr.Args[0], attr.Span);
+                    break;
+            }
+        }
+
+        grammarModel.RulePolicies.Add(new(ruleId, isStart, llk, [.. firstTokens], [.. recoverTokens], ruleDecl.Span, splitModeId));
+
+        if (splitModeId >= 0)
+        {
+            grammarModel.RuleSplitScopes.Set(ruleId.Value, new SplitModeId(splitModeId));
+        }
+    }
+
+    private int ResolveSplitMode(AstAttrArg arg, SourceSpan attrSpan)
+    {
+        int textId;
+        if (arg is AstStringAttrArg stringArg)
+            textId = stringArg.Value.TextId;
+        else if (arg is AstRefAttrArg refArg)
+        {
+            textId = refArg.Ref switch
+            {
+                AstRuleRef ruleRef => ruleRef.Identifier.TextId,
+                AstTokenRef tokenRef => tokenRef.Identifier.TextId,
+                _ => -1
+            };
+            if (textId < 0)
+            {
+                diags.Error(arg.Span, "SPLIT_BAD_ARG", "@split argument must be a mode name (e.g., @split(angle)).");
+                return -1;
+            }
+        }
+        else
+        {
+            diags.Error(arg.Span, "SPLIT_BAD_ARG", "@split argument must be a mode name (e.g., @split(angle)).");
+            return -1;
+        }
+
+        for (var i = 0; i < grammarModel.SplitModes.Count; i++)
+        {
+            if (grammarModel.SplitModes[i].NameTextId == textId)
+                return i;
+        }
+
+        diags.Error(arg.Span, "SPLIT_UNKNOWN_MODE", "@split references an unknown split mode.");
+        return -1;
+    }
+
+    private int TryReadSingleIntArg(AstAttr attr, string attrName)
+    {
+        if (attr.Args.Count != 1)
+        {
+            diags.Error(attr.Span, "ATTR_ARG_COUNT", $"{attrName} expects exactly 1 integer argument, got {attr.Args.Count}.");
+            return 0;
+        }
+
+        if (attr.Args[0] is not AstIntAttrArg intArg)
+        {
+            diags.Error(attr.Args[0].Span, "ATTR_ARG_TYPE", $"{attrName} expects an integer argument.");
+            return 0;
+        }
+
+        return intArg.Value;
+    }
+}
+
+

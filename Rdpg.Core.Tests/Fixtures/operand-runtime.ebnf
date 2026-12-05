@@ -1,0 +1,122 @@
+// What a decision sees when the rule it may enter splits a token (ANALYSIS-018),
+// a rule that ends its operand (ANALYSIS-019), a split inside a guard
+// (RECOVERY-018(4)), and trial parses that nest (RECOVERY-020, -021).
+@tokens
+{
+  Special { EndOfInput: EndOfInput; Error: Error; }
+  Main
+  {
+    A: A; B: B;
+    "ref": RefMarker; "plain": PlainMarker; "rule": RuleMarker; "pick": PickMarker;
+    "call": CallMarker; "expr": ExprMarker; "trial": TrialMarker; "deep": DeepMarker;
+    "when": WhenMarker; "lev": LevMarker; "levtrial": LevTrialMarker;
+    "fn": Fn;
+    "<": Less; ">": Greater; "<<": ShiftLeft; ">>": ShiftRight;
+    "(": LeftParen; ")": RightParen; "[": LeftBracket; "]": RightBracket;
+    "{": LeftBrace; "}": RightBrace;
+    "+": Plus; "-": Minus; "=": Assign; "?": Question; ":": Colon; "!": Bang; ";": Semi;
+  }
+}
+
+@split
+{
+  open: "<<" -> "<", "<";
+  close: ">>" -> ">", ">";
+}
+
+@ll
+{
+  Start @start
+    = ( RefCase | PlainCase | RuleCase | PickCase | CallCase | ExprCase | TrialCase | DeepCase
+      | WhenCase | LevCase | LevTrialCase ),
+      [ Tail ], $EndOfInput
+    ;
+
+  // What follows a case is read as its caller reads it: whole.
+  Tail = "<<", $A | ">>", $A ;
+
+  // The list's `<` is read as its caller reads it; its items and its `>`
+  // are read with `>>` split.
+  List = "<", @split(close, Item, ">") ;
+  Item = Ref | Group ;
+  Group = List, $B ;
+
+  // A caller that takes `<<` as two openers says so where it calls.
+  Ref = $A, [ @split(open, List) ] ;
+  RefCase = "ref", Ref ;
+
+  // A caller that does not keeps the shift.
+  Plain = $A, [ List ] ;
+  PlainCase = "plain", Plain ;
+
+  // A rule that declares the split itself.
+  Pair @split(open) = "<", "<", $A, ">", ">" ;
+  RuleCase = "rule", $A, [ Pair ] ;
+
+  // A dispatch among alternatives, one of them led by a split.
+  PickCase = "pick", ( $A | @split(open, List), $A | Plus ) ;
+  Plus = "+", $A ;
+
+  // A split inside a guard, and a guard that fails after reading parts.
+  CallCase = "call", $A, ( TypedCall | Shift ) ;
+  TypedCall @guard { @any("<<") && @split(open, @try(List, "(")) } = @split(open, List), "(", ")" ;
+  Shift = "<<", $A, [ ">", $B ], [ ">", $A ] ;
+
+  ExprCase = "expr", Expr, { [ ";" ], Expr }@loop ;
+
+  // A guard whose trial parse meets a sealed rule, as the parse after it does.
+  TrialCase = "trial", ( Banged | Two ) ;
+  Banged @guard { @try(Expr, "!") } = Expr, "!" ;
+  Two = Expr, Expr, "!" ;
+
+  // A guard inside the operand of its own trial: each level asks again.
+  DeepCase = "deep", Nest ;
+  Nest @guard { @try(NestHead) } = NestHead, $A ;
+  NestHead = "(", [ Nest ], ")" ;
+
+  // A guard on part of a production: no rule of its own, so no node (GRAMMAR-013).
+  WhenCase = "when", $A, [ @when({ @sequence("<", $A) }, List) ], [ "<", $B ] ;
+
+  // A table whose suffixes bind only to an operand as tight as themselves (ANALYSIS-020).
+  LevCase = "lev", Lev, { ";", Lev }@loop ;
+  LevTrialCase = "levtrial", ( LevEnded | LevCalled ) ;
+  LevEnded @guard { @try(Lev, ";") } = Lev, ";" ;
+  LevCalled = Lev, "(", ")", ";" ;
+
+  Expr @op @first($A, "fn", "(", "-") = ;
+  Lev @op @leveled @first($A, "-") = ;
+}
+
+@op Lev
+{
+  @suffix 8: "?" -> Loose;
+  @left 10: "+";
+  // Takes no left operand bound tighter than itself and looser than a call.
+  @right 12 @over(30): "=";
+  @prefix 15: "-";
+  @postfix 20: "!";
+  @suffix 30: "(" -> Tight;
+
+  LevAtom @atom = $A ;
+  Loose = "?" ;
+  Tight = "(", ")" ;
+}
+
+@op Expr
+{
+  @right 5: "=";
+  @suffix 8: "?" -> Conditional;
+  @left 10: "+";
+  @prefix 20: "-";
+  @suffix 30: "(" -> Call, "[" -> Index;
+
+  Atom @atom = $A | Parenthesized | Block ;
+  Parenthesized @guard { !@try("(", ")") } = "(", Expr, ")" ;
+
+  // Whole as it stands: no operator of any table applies to it.
+  Block @sealed = "fn", "{", [ Expr ], "}" ;
+
+  Call = "(", [ Expr ], ")" ;
+  Index = "[", Expr, "]" ;
+  Conditional = "?", Expr, ":", Expr ;
+}

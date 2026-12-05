@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- rdpg as a Roslyn incremental source generator (RDPG-SOURCEGEN).
+       It completes the [RdpgParser] and [RdpgLexer] partial
+       classes of the project that references it from the project's .ebnf
+       grammar. Reference it as an analyzer only, beside Rdpg.Runtime:
+
+         <ProjectReference Include="...\Rdpg.SourceGenerator\Rdpg.SourceGenerator.csproj"
+                           OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+         <AdditionalFiles Include="Grammar.ebnf" />
+
+       Roslyn hosts include .NET Framework ones, so this and the pipeline it
+       runs target netstandard2.0. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <AnalyzerLanguage>cs</AnalyzerLanguage>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- RS2008: analyzer release tracking is for shipped packages (roadmap phase 6). -->
+    <NoWarn>$(NoWarn);RS2008</NoWarn>
+    <!-- The pipeline's assemblies load beside the generator: see GetDependencyTargetPaths. -->
+    <GetTargetPathDependsOn>$(GetTargetPathDependsOn);GetDependencyTargetPaths</GetTargetPathDependsOn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.3.0" PrivateAssets="all" />
+    <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Rdpg.Core\Rdpg.Core.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\Rdpg.Planning\Rdpg.Planning.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\Rdpg.Emit.CSharp\Rdpg.Emit.CSharp.csproj" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rdpg.SourceGenerator.Tests" />
+  </ItemGroup>
+
+  <!-- A project that references this one as an analyzer gets the pipeline's
+       assemblies as analyzer references too, so the analyzer host can load
+       them. -->
+  <Target Name="GetDependencyTargetPaths" DependsOnTargets="ResolveProjectReferences">
+    <ItemGroup>
+      <TargetPathWithTargetPlatformMoniker Include="@(_ResolvedProjectReferencePaths)" IncludeRuntimeDependency="false" />
+    </ItemGroup>
+  </Target>
+
+</Project>
