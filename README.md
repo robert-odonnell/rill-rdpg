@@ -46,7 +46,10 @@ against. From source, reference the two projects instead:
 A normal build writes the other half of each class, in your namespace and
 with your class's accessibility: the lexer from the grammar's `@lexer` block,
 the parser from its rules, and the `TokenKind` and `NodeKind` enums beside the
-parser. Then:
+parser. Because the lexer comes from the grammar's own token declarations and
+every generated lexer and parser shares `Rdpg.Runtime`, a token's spelling and
+each parser primitive exist in one place, and a fix to either reaches every
+language at once. Then:
 
 ```csharp
 var lexer = new Lexer(source.AsMemory());
@@ -108,6 +111,11 @@ on .NET Framework; `Shared/Polyfills.cs` supplies the newer .NET members they
 use. `Rdpg.Runtime` targets `net10.0` and `netstandard2.0`, and takes the same
 polyfills in its `netstandard2.0` build. `Rdpg.Framework.Tests` targets
 `net48`; everything else targets `net10.0`.
+
+rdpg runs inside whichever Roslyn host builds the project, on .NET Framework or
+a current .NET and under that machine's culture, so the generated source
+depends only on the grammar and the names it is given: rdpg carries its own
+Unicode character data and writes numbers in the invariant culture.
 
 ## Documentation map
 
