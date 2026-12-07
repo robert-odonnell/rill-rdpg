@@ -96,7 +96,7 @@ Plan building receives both the lowered model and the analysis snapshot. The sou
 
 1. Only rules transitively reachable from the grammar's `@start` rule(s) — through BNF productions and Pratt atom/local/virtual-suffix rules — feed guard-liveness computation and plan/function emission; unreachable rules are pruned from both.
 
-2. The analysis stage's own recovery-token-set computation runs before reachability is known and computes token sets for every rule unfiltered; reachability only prunes recovery sets later, when plan building compacts those per-rule token sets into the emitted recovery rule sets.
+2. The analysis stage's own recovery-token-set computation runs before reachability is known and computes token sets for every BNF rule; reachability only prunes recovery sets later, when plan building compacts those per-rule token sets into the emitted recovery rule sets.
 
 3. A grammar that declares no `@start` rule is treated as though every declared rule were reachable, rather than pruning everything to nothing.
 

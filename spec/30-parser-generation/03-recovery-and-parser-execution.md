@@ -44,15 +44,15 @@ Left recursion is diagnosed upstream of this whole diagram, at grammar-analysis 
 
 ### RDPG-RECOVERY-001 — derived recovery sets
 
-1. A rule's Expected set is its FIRST set, extended with FOLLOW when the rule is nullable. Its Follow set is its FOLLOW set. Its Sync set is the rule's declared `@recover` token list when non-empty, otherwise its Follow set.
+1. Recovery sets are computed for rules with BNF productions. A rule's Expected set is its FIRST set, extended with FOLLOW when the rule is nullable. Its Follow set is its FOLLOW set. Its Sync set is the rule's declared `@recover` token list when non-empty, otherwise its Follow set.
 
 2. All three are computed from static FIRST/FOLLOW/Nullable facts; none is authored directly in the grammar beyond the optional `@recover` list.
 
 ### RDPG-RECOVERY-002 — interned, reachability-scoped tables
 
-1. Computed Follow/Sync/Expected token sets are deduplicated by content into one shared, interned table before reaching the emission model, so rules with token-identical sets share a table entry.
+1. Nonempty Follow, Sync, and Expected token lists share one interned table. Lists with identical token IDs in the same order share an entry. An empty list uses the sentinel ID `-1`.
 
-2. Only rules reachable from the grammar's start symbol receive an emission-level `RecoveryRuleSet`; unreachable rules receive none.
+2. Plan building creates a `RecoveryRuleSet` for each reachable rule with computed recovery sets. With no start rule, it keeps every computed set (RDPG-ANALYSIS-007(3)).
 
 ### RDPG-RECOVERY-003 — gated recovery-function emission
 
