@@ -16,6 +16,18 @@ This chapter specifies the boundary between the parser plan produced by analysis
 
 Input is a validated `ParserPlan`; output is generated C# source that completes the consumer's partial parser and lexer classes, produced by assembling the plan into an ordered, referentially-checked emit model and then rendering that model. The source compiles against the `Rdpg.Runtime` library as emitted.
 
+## Why the generated parser looks like this
+
+Parse functions report Enter/Exit events to a sink rather than returning a tree (RDPG-CONTRACT-013). The sink lets each consumer keep what it needs: a compiler builds its syntax tree, an inspector records tokens, missing input and skipped runs, from the same parser. `Mark` and `EnterAt` let a Pratt operator take its already-parsed left operand as its first child without imposing a tree class.
+
+The neutral emit model stays even with one target (RDPG-CONTRACT-001, RDPG-CONTRACT-006(1)). It gives the validator, the DSL snapshots and the C# renderer the same named tables and instructions, so the renderer works without the interner and without repeating analysis; the architecture tests enforce the dependency. It does not wait on a second backend for its justification.
+
+The runtime primitives live in the shared `Rdpg.Runtime` (RDPG-CONTRACT-009(1), (2)). Before rdpg became a Roslyn source generator, every host supplied them (RDPG-CONTRACT-005), which was brittle and error-prone: a fix to split traversal, guard cursors or recovery had to reach each copy. There is no reason to move them back. The runtime builds for `netstandard2.0` and the generator must give the same output on .NET Framework (RDPG-CONTRACT-009(8), RDPG-CONTRACT-014(3)) because Roslyn source generators require it, for as long as Roslyn does. Token and node kinds are `ushort` by design (RDPG-CONTRACT-009(3)); there is no plan to widen them.
+
+Units are ordered by call dependency (RDPG-CONTRACT-004) for reproducibility, not for C#: equivalent builds give the same sequence for source review, DSL snapshots and golden files, strongly connected components keep mutually recursive units together, and the lowest original index settles otherwise arbitrary choices. The parser carries no token spellings (RDPG-CONTRACT-009(7)) because it consumes an already-classified token buffer: prediction, soft tokens and splitting need kind IDs and part widths, which a handwritten lexer supplies as readily as a generated one.
+
+A consumer's build generates its parser from the grammar it compiles, so there is no stored copy to go stale and nothing to check in (RDPG-CONTRACT-010(3)). rdpg's own fixture parsers are different: they are test inputs and reviewable expected output, compiled and executed by the runtime suite, with a freshness test that regenerates them and detects drift (RDPG-CONFORM-008(2)).
+
 ## Model
 
 The emit model contains token, guard, decision, recovery, Pratt, and rule-unit sections. Its units must be ordered by call dependency and its references validated before rendering. The C# emitter is its only consumer.

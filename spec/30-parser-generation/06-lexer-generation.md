@@ -26,6 +26,18 @@ its own code, or how the parser reads the tokens (RDPG-RECOVERY). Parser
 analysis ignores `@lexer`: a grammar's parser plan is the same with or without
 the block.
 
+## Why the lexer is built this way
+
+The lexer is tables run by one runtime loop, while the parser is generated code (RDPG-LEX-016, RDPG-LEX-017(1)), for expediency and simplicity: each lexer mode and phase reduces to a DFA, so one matching loop can run every grammar's tables, whereas a parser plan's calls, choices, loops, Pratt recursion and recovery map directly onto C# methods. The lexer still uses generated code where it fits, such as its keyword switch.
+
+Trivia is skipped in its own phase (RDPG-LEX-010) because it has priority at a token boundary: if the mode recognises `/*x*/` as a comment, the next token in `/*x*/abc` starts at `a`, even if a token rule could have started at `/`. The separate phase also carries a skipped line break forward to the next token, which TypeScript's newline guards need.
+
+Matching works on UTF-16 code units (RDPG-LEX-003) because the lexer reads .NET `char` memory, so transitions and offsets use the same units as source slicing. `@unicode` is a one-unit class; `@property` can match a surrogate pair, which lets TypeScript's identifiers use `ID_Start` and `ID_Continue` across all planes. This is the minimum the grammars need, chosen so as not to rule out a better design later.
+
+Punctuation matches its literal spelling through `@spellings`; a keyword must first respect the boundary of the whole word, so it goes through `@keywords` lookup on the word rule (RDPG-LEX-007(1), RDPG-LEX-008(1)). That way `if` becomes a keyword while `iffy` stays one identifier, and the grammar chooses which modes and keyword groups reclassify. Lookup compares the raw matched text (RDPG-LEX-008(3)): `if` takes the keyword kind while `if` stays an identifier, as TypeScript requires, and decoding escapes first would impose one language's escape policy on every generated lexer. At equal length, a mode's own alternative beats an inherited one and an explicit rule beats a mechanically supplied spelling (RDPG-LEX-012(2)), so a mode can specialise its parent locally; declaration order then settles what is left in a way the author controls.
+
+`@tokens` is the one vocabulary shared by analysis, the parser and whichever lexer fills the buffer, so the lexer block adds no kinds and analysis never reads it (RDPG-LEX-001(5), RDPG-LEX-013): adding a generated lexer cannot change parser prediction. A declared kind that a requested lexer never produces is unreachable from source text and usually means a missing lexical rule, so it is an error (RDPG-LEX-001(6)); `EndOfInput` and `Error` are exempt. `@depth` takes only `0` because depth zero is the boundary interpolation needs: a `}` inside nested braces closes a brace, while a `}` at depth zero can end the interpolation (RDPG-LEX-006(6)).
+
 ## Terminology
 
 - **Code unit.** One UTF-16 `char` of the source text. Lexical expressions

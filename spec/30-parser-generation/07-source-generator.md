@@ -24,6 +24,18 @@ A consumer declares a partial class for the parser and, if it wants one,
 for the lexer, marks each with an attribute, and adds one grammar to the
 project. An ordinary build generates the rest. There is no other step.
 
+## Why the source generator works this way
+
+A project has one grammar (RDPG-SOURCEGEN-001(2), RDPG-SOURCEGEN-003(1)), which gives the parser and lexer one token vocabulary and one owner for the generated enums, and lets the generator analyse the grammar once and render both targets from it. A grammar per target would need association and naming rules that this design does not define. The grammar is found as the one `.ebnf` file in `AdditionalFiles` (RDPG-SOURCEGEN-001(1)), which registers it as a build input Roslyn tracks; a path in an attribute would be a second place to update when the file moves. One class may not carry both attributes (RDPG-SOURCEGEN-001(3)): it could, but keeping the roles apart leaves consumers free to use their own lexer.
+
+Any grammar error means nothing is generated (RDPG-SOURCEGEN-004(2)). Both targets come from one validated grammar, and the lexer may use a `TokenKind` enum emitted beside the parser; generating a supposedly healthy target after an error would need a separate contract for which shared artifacts are trustworthy. The gate gives one predictable outcome per compilation.
+
+Each grammar diagnostic is reported under one of two Roslyn IDs by severity, with rdpg's own code in the message (RDPG-SOURCEGEN-005(1)). This follows from how Roslyn reports warnings and errors, and how the compiler behaves when warnings are treated as errors.
+
+Roslyn stays out of the pipeline assemblies (RDPG-SOURCEGEN-008(1)) because Roslyn is only the host: grammar parsing, analysis, planning, rendering and the generated parser are used by tests and tools such as the grammar inspector without it, and the architecture tests check the references. C# 12 is the floor (RDPG-SOURCEGEN-007(1)) because it was the current version when rdpg was first written; it may rise, at a cost to consumers who cannot follow.
+
+A target is a partial, top-level, non-generic, non-static, non-file-local class (RDPG-SOURCEGEN-002) because the generator emits a separate namespace-level `partial class` with an instance constructor and a runtime base class. A non-partial declaration cannot merge; a record cannot merge with a class declaration; a file-local type is not the same type from the generated file; a nested type would need its containing declarations reproduced, and a generic one its type parameters; a static class can have neither the constructor nor the base class.
+
 ## Terminology
 
 - **Target.** A class that carries `[RdpgParser]` or `[RdpgLexer]`.

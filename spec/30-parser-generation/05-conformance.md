@@ -16,6 +16,16 @@ This chapter specifies the evidence required to assess grammar parsing, analysis
 
 Evidence is classified as structural validation, golden or snapshot comparison, generated-runtime execution, or downstream integration. A conformance claim must identify the category it covers; static output comparison does not establish executed behavior.
 
+## Why conformance is split this way
+
+The consumer owns the integration evidence for its language (RDPG-CONFORM-009(1), (3)). Only the consumer combines its real grammar, token handling, sink and later compiler stages. A fixture can prove that rdpg executes a split or an operator correctly; only the Rill compiler can show that real programs produce the syntax and diagnostics Rill promises, and keeping those tests there keeps their expected results under the authority that can change the language.
+
+Whether a failure is a diagnostic or an exception depends on who can fix the input (RDPG-CONFORM-004(3), RDPG-CONFORM-005(3), RDPG-CONFORM-006(2)). A grammar author can correct an invalid split or guard argument, so rdpg reports a diagnostic at that construct. A dangling ID or illegal terminator in a plan rdpg built means generation itself broke an invariant; the validator throws, and the Roslyn adapter reports it as `RDPG900`. Contract validation builds all its ID sets before the first check, so the fixed order (RDPG-CONFORM-004(2)) decides only which defect is reported first: generally a broken table before the instructions that use it.
+
+Every case ends in an explicit terminator (RDPG-CONFORM-005(1), (2)) because a token expectation or a call alone cannot say whether execution returns or continues the surrounding construct. A loop has its own continuation point, so its endings are `Return` and `LoopContinue`; `CaseTransfer` belongs to dispatch and optional cases and would give a loop the wrong control flow.
+
+The trailing-separator check is verified at two levels (RDPG-CONFORM-007(2)) because either stage could lose it. In `[1,2]` the repeat owns the comma; in `[1,]` it must leave the comma for the optional trailing separator. The plan test checks that comma-plus-item enters the loop and comma-plus-`]` exits; the emitted-source test checks that the C# looks at the second token before consuming the first. Stage boundaries are a conformance rule (RDPG-CONFORM-001) because empty tables are observable evidence that a stage kept its contract: a caller can inspect or rehydrate analysis facts without picking up executable decisions from an earlier run, and the tests catch such leakage even when a full build happens to render correct C#.
+
 ## Model
 
 The four evidence categories cover different properties. A claim about one category must not be used as evidence for another category without the corresponding checks.

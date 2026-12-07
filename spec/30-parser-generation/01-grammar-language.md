@@ -16,6 +16,18 @@ This chapter specifies Rdpg grammar syntax and the grammar-source parsing contra
 
 The input is grammar source text. The output is an `AstGrammar` with diagnostics, except where the failure rules below require parsing to abort. Grammar lowering, analysis, planning, and generated-parser execution are specified in the following chapters.
 
+## Why the grammar language is shaped this way
+
+A rule has one guard predicate with one optional lookahead limit (RDPG-GRAMMAR-006(1)). An author who needs two conditions writes `A && B` inside it, where both start at the same cursor; combining two separately limited guards would need a further rule about which limit applies where, so a second `@guard` is an error rather than an implicit `&&`.
+
+An `@op` block is a convenient place to define an expression's atoms and suffixes, and ordinary productions may need the same rules, so a bare reference outside the block falls back to a rule declared inside one (RDPG-GRAMMAR-005(4)). An `@ll` definition still wins, and two matching blocks give the generator no basis for choosing, hence the error. `#name` says explicitly "read this as a rule reference"; a bare identifier already means that, so `#Expr` and `Expr` are deliberately the same reference (RDPG-GRAMMAR-005(1), (2)). The sigil changes neither scope nor lookup order.
+
+`@postfix` and `@suffix` are separate fixities because they do different work (RDPG-GRAMMAR-007). A postfix operator such as Rill's `++` is complete at its token; a suffix such as Rill's call must go on to parse arguments and a closing `)`, which is what `"(" -> CallSuffix` supplies. `@over(N)` constrains the left operand of an infix operator. A marker where its operation has no meaning is an error rather than ignored (RDPG-GRAMMAR-007(2), (4)), because a grammar that looks restrictive but accepts something else is worse than one that does not compile.
+
+`@when` guards exactly the optional piece that is ambiguous, in place, without adding a helper node to every consumer's parse events (RDPG-GRAMMAR-013(2)). TypeScript's `TypeReference` always parses the type name and takes its type arguments only when no line break intervenes. An empty right-hand side has a concrete use too (RDPG-GRAMMAR-006(1), RDPG-GRAMMAR-010(2)): operator entry points take their productions from a Pratt table, and TypeScript's `ImplicitEos @virtual` recognises a permitted statement boundary without consuming a token. `@virtual` is what distinguishes that successful empty match from a declaration with no productions.
+
+Guard atoms test something: `@any` the current token against alternatives, `@sequence` successive tokens. An argument-free atom is an error (RDPG-GRAMMAR-008(3)) so that an empty test is caught rather than given a constant truth value. Only `@try` runs a trial parser, so only there does a parenthesised LL alternative have a defined meaning (RDPG-GRAMMAR-008(4)).
+
 ## Model
 
 ```mermaid

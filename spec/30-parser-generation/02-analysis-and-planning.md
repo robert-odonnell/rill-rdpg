@@ -22,6 +22,18 @@ rdpg generates recursive-descent parsers for LL(k) grammars. It accepts some amb
 
 A production that recurses on its own leftmost symbol would recurse before consuming any input, so left recursion is an error (RDPG-RECOVERY-009). A grammar usually needs left recursion to build an operator expression tree. For that, rdpg provides a safe escape from LL parsing into a Pratt binding-power parse through the `@op` block (RDPG-GRAMMAR-007, RDPG-ANALYSIS-006, RDPG-ANALYSIS-017).
 
+## Why analysis and planning are separate
+
+Analysis runs the conflict planner so that a grammar author gets `LL_CONFLICT` even when only analysis is requested, then keeps facts rather than plans (RDPG-ANALYSIS-001(1), (2), RDPG-ANALYSIS-002(1), (2)). Persisting only facts lets planning reproduce its decisions on a clean model without inheriting mutable planner state. A fresh model is supported, not required: a normal build passes the same model and its snapshot on to planning.
+
+The Pratt candidate order and tie rules (RDPG-ANALYSIS-017(1), (2)) follow the usual way of writing a Pratt parser. Binding power decides whether an operator is eligible at the current depth; fixity order resolves competing readings at the same cursor, so that a guarded generic-call suffix such as Rill's `<T>(x)` is tried before `<` is taken as a comparison. The inclusive tie allows equal-power continuation, and `bp + 1` against `bp` on the right operand gives left against right associativity.
+
+Leveled tables and sealing change what may follow an operand. TypeScript needs leveling to keep a tight call suffix from attaching to a looser cast, and sealing for arrow functions. They are opt-in so that a grammar asking for neither keeps its old loop and pays for neither check (RDPG-ANALYSIS-019(2), RDPG-ANALYSIS-020(4)). That promise belongs to these two features; there is no general rule that a change leaves generated output unchanged, and none should be inferred.
+
+`@split` is declared, never inferred (RDPG-ANALYSIS-009). Spellings can show that a decomposition is possible, but only the grammar can say where it is legal and which one it wants: Rill's angle mode splits `>>=` into `>`, `>`, `=` while ordinary expressions still see one assignment operator. Exact concatenation and fixed widths let the runtime give each part its real source span. The three limits on split rules in RDPG-ANALYSIS-018(4) are by design; there is no commitment to remove them unless a case is made.
+
+Only a virtual suffix takes a `@guard` (RDPG-ANALYSIS-006(2)). Other operators are selected by their token; a virtual suffix needs a predicate to recognise what a token alone cannot, such as TypeScript's postfix increment only when no line break intervenes. A guard on another fixity would claim to constrain a path that never consults it.
+
 ## Model
 
 ```mermaid

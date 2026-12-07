@@ -16,6 +16,12 @@ This part owns the Rdpg grammar language and the contract by which a grammar
 becomes a deterministic generated parser. It does not own Rill source
 semantics.
 
+## Why rdpg is shaped this way
+
+rdpg serves more than one language. The same generator gives Rill and TypeScript their lookahead, binding power and recovery, while each grammar makes its own decisions about types, operators and statement boundaries. A Rill rule owned by rdpg would become part of the tool that also compiles TypeScript, so rdpg owns no language's semantics.
+
+The chapters, not the grammar sources or the generated parsers, define what a change must preserve. A generated parser and its snapshot can acquire the same bug, and their agreement would then certify it; an independent contract tells a reviewer which artifact needs correcting. The consuming grammar remains the authority on the syntax it declares.
+
 ## Chapters
 
 | No. | Chapter | Current authority | Scope |
