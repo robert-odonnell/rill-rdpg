@@ -33,7 +33,7 @@ flowchart TD
     D --> T
 ```
 
-Rdpg owns structural and generated-text checks. A downstream consumer owns freshness and language-integration evidence for its generated parser.
+Rdpg owns structural, generated-text, and generated-runtime checks for its fixtures. A downstream consumer owns freshness and language-integration evidence for its generated parser.
 
 ## Rules and invariants
 
@@ -93,7 +93,7 @@ Rdpg owns structural and generated-text checks. A downstream consumer owns fresh
 
 2. A specific planning decision — the two-token boundary check before consuming a separator in a Pratt-local separated repeat with a trailing separator — must be verified directly at the plan level and in the emitted C# text.
 
-3. Every golden file must have exactly one update path, gated by an environment variable, and its verification tests must be skipped whenever that variable is set, making update-mode and verify-mode mutually exclusive within one test run.
+3. Every golden file must have exactly one update path, gated by `RDPG_UPDATE_SNAPSHOTS`. The update and skip conditions both require the exact value `1`, making update mode and verify mode mutually exclusive within one test run.
 
 ### RDPG-CONFORM-008 — Executed generated-runtime evidence
 

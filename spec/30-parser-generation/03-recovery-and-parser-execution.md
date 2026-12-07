@@ -120,9 +120,9 @@ Left recursion is diagnosed upstream of this whole diagram, at grammar-analysis 
 
 2. A composite whose length differs from the sum of its part widths is a runtime error, not a parse error.
 
-3. Split scopes nest, and each closes in the order it opened. A composite the parser has begun to read in parts goes on reading in parts after the split that began it closes.
+3. Split scopes close from innermost to outermost. A composite the parser has begun to read in parts goes on reading in parts after the split that began it closes.
 
-4. Outside every split, and for a token no mode in force declares, the parser reads the physical token whole.
+4. The innermost split mode decides how an untouched token reads. The parser reads it whole when that mode has no mapping or no mode is active.
 
 ### RDPG-RECOVERY-013 — guard cursors
 
@@ -146,11 +146,11 @@ Left recursion is diagnosed upstream of this whole diagram, at grammar-analysis 
 
 2. `Enter(kind)` delivers `StartNode(kind, start)`, where `start` is the start of the token at the parser's position. `Exit(kind)` delivers `FinishNode(end)`, where `end` is the greater of that start and the end of the last token consumed or skipped. `EndOfInput` is not source text and moves no node's end. Exiting a kind other than the one open is a runtime error.
 
-3. Each `StartNode`, `StartNodeAt`, `Token`, `Skipped`, and `Missing` event adds one child to the node open when it is delivered. `Mark()` records the open node's number of children and the start of the token at the parser's position. `EnterAt(mark, kind)` delivers `StartNodeAt(firstChild, kind, start)` from that record. The new node takes the open node's children from `firstChild` on, which must be in the same open node the mark was taken in.
+3. The runtime counts each `StartNode`, `StartNodeAt`, `Token`, `Skipped`, and `Missing` event as a child of the node open when it is delivered. The indices in `StartNodeAt` use this event count. `Mark()` records the open node's number of children and the start of the token at the parser's position. `EnterAt(mark, kind)` delivers `StartNodeAt(firstChild, kind, start)` from that record. The new node takes the open node's children from `firstChild` on, which must be in the same open node the mark was taken in.
 
 4. A consumed token is delivered as `Token`, with the kind the parser accepted it as, and, for a split token, its part. A skipped token is delivered as `Skipped`, with a run number and why it was skipped: by a rule's recovery, to make progress, or as input after the start rule. The tokens one recovery skips share a run, and each run has a new number.
 
-5. A parse delivers every token of the buffer at most once, as `Token` or `Skipped`. The start rule's parse delivers each exactly once.
+5. A consumed or skipped token is delivered once, or once per part when the parser reads it in parts. Parsing the start rule reports trailing input when the rule expects `EndOfInput` and reaches that expectation.
 
 6. Reference: `Problem` and `Missing` events report failures (RDPG-RECOVERY-016).
 
@@ -168,7 +168,7 @@ Left recursion is diagnosed upstream of this whole diagram, at grammar-analysis 
 
 ### RDPG-RECOVERY-017 — nesting limit
 
-1. The open nodes plus the active guard trial parses may not exceed the parser's nesting limit, 512 unless the host sets another. Reaching it delivers `Problem` with the nesting-limit kind and throws `NestingLimitException`. The parse delivers nothing after that.
+1. The open nodes plus the active guard trial parses may not exceed the parser's nesting limit, 512 unless the host sets another. Trying to open another node or enter another trial parse at that depth delivers `Problem` with the nesting-limit kind and throws `NestingLimitException`. The parse delivers nothing after that.
 
 ### RDPG-RECOVERY-018 — guard evaluation
 
@@ -196,7 +196,7 @@ Left recursion is diagnosed upstream of this whole diagram, at grammar-analysis 
 
 2. When the count has reached the parser's `WorkLimit`, the next step delivers `Problem` with the work-limit kind and throws `WorkLimitException`. The problem is delivered once and nothing is delivered after it; every later step of that parser throws again. The exception is not a failed alternative: it passes through every guard, trial and decision, and the split and guard scopes it passes close as they would have. A parse it ends has no result.
 
-3. The default limit is `ParseLimits.WorkFor(n)` for a buffer of `n` tokens: 1,000,000 steps and 256 more for each token. A host may set another; zero or less is no limit. Every source of the corpora measured is more than thirty times under its default limit (`engineering/typescript-evolution/phase-1-closure/03-work-budget-and-memo.md`).
+3. The default limit is `ParseLimits.WorkFor(n)` for a buffer of `n` tokens: 1,000,000 steps and 256 more for each token, including `EndOfInput`. A host may set another limit. Zero or less disables it.
 
 4. Reference: The nesting limit (RDPG-RECOVERY-017) bounds how deep a parse goes and the work limit bounds how much it does; neither implies the other. A host turns both into its own diagnostic (CMP-LEX-011).
 
@@ -216,7 +216,7 @@ Left recursion is diagnosed upstream of this whole diagram, at grammar-analysis 
 
 ## Conformance
 
-<!-- Generated by eng/generate-conformance.ps1 from the // spec: links in tests. Do not edit by hand. -->
+<!-- Evidence references correspond to // spec: links in tests. -->
 
 | Rule | Evidence | Level |
 |---|---|---|

@@ -12,7 +12,7 @@ depends-on:
 
 # Analysis and planning
 
-This chapter specifies the Analysis and Plan-building stages of the Rdpg pipeline: turning a lowered `GrammarModel` into an immutable `AnalysisResult` snapshot of derived grammar facts, and then — by rehydrating that snapshot into a fresh model — an immutable `ParserPlan` ready for neutral-model emission. In scope: LL(1)/LL(k) lookahead computation and dispatch-conflict resolution, Pratt/`@op` precedence lowering, guard-expression liveness and required-surface computation, `@start`-rooted reachability pruning, `@split` composite-token decomposition, structural grammar validation, and the plan-stage dispatch/loop/optional lowering and terminal-action materialization that turns those facts into executable dispatch.
+This chapter specifies the Analysis and Plan-building stages of the Rdpg pipeline: turning a lowered `GrammarModel` into an `AnalysisResult` snapshot of derived grammar facts, then applying the snapshot to a lowered model to build a `ParserPlan` ready for neutral-model emission. In scope: LL(1)/LL(k) lookahead computation and dispatch-conflict resolution, Pratt/`@op` precedence lowering, guard-expression liveness and required-surface computation, `@start`-rooted reachability pruning, `@split` composite-token decomposition, structural grammar validation, and the plan-stage dispatch/loop/optional lowering and terminal-action materialization that turns those facts into executable dispatch.
 
 It does not own the grammar meta-language's own lexing/syntax/attribute extraction that produces the `GrammarModel` in the first place (chapter 01), nor the generated parser's runtime recovery/execution contract or host-facing emitted contract (chapters 03-04). Guard evaluation and trial parsing at runtime are outside this chapter; this chapter specifies the compile-time representation supplied to that runtime.
 
@@ -20,7 +20,7 @@ It does not own the grammar meta-language's own lexing/syntax/attribute extracti
 
 ```mermaid
 flowchart TB
-    GM["GrammarModel (from ch.01 lowering)"]
+    GM["GrammarModel (from lowering)"]
     subgraph Analysis["AnalysisPipeline.Analyze (fixed order)"]
         P1["Split-policy validation"] --> P2["LL-set computation"]
         P2 --> P3["Recovery-token-set computation"]
@@ -30,9 +30,10 @@ flowchart TB
         P6 --> CD["ConflictPlanner (emitDiagnostics: true)\nLL_CONFLICT surfaced, plans discarded"]
     end
     GM --> Analysis
-    CD --> AR["AnalysisResult.Capture\n(immutable snapshot)"]
+    CD --> AR["AnalysisResult.Capture\n(snapshot)"]
 
-    AR -. HydrateAnalyzedFactsInto .-> GM2["GrammarModel (fresh lowering)"]
+    AR -. HydrateAnalyzedFactsInto .-> GM2["GrammarModel for planning"]
+    GM --> GM2
     subgraph Plan["PlanBuilder.Build"]
         CD2["ConflictPlanner (emitDiagnostics: false)\ndecision plans persisted"] --> RE["Recovery emission sets"]
         RE --> GC["GuardCompactor + GuardDispatchPlanner"]
@@ -43,7 +44,7 @@ flowchart TB
     VAL --> PP["ParserPlan (immutable)"]
 ```
 
-Analysis and plan building share one mutable `GrammarModel` type but never share a live instance across the process boundary shown above: the model is fixed-order deterministic within each stage, and the only channel between the two stages is the immutable `AnalysisResult` snapshot.
+Plan building receives both the lowered model and the analysis snapshot. The source generator passes the model it analyzed. Plan building reapplies the snapshot before it shapes executable decisions.
 
 ## Rules and invariants
 
@@ -63,7 +64,7 @@ Analysis and plan building share one mutable `GrammarModel` type but never share
 
 1. NULLABLE, FIRST, and FOLLOW are each computed to a fixed point over per-rule token sets, in that order; a rule carrying an explicit `@first(...)` declaration is seeded into FIRST directly rather than derived from its productions, and that seeded set then propagates into any BNF rule referencing the rule.
 
-2. Each fixed point — including the separate FIRST2 pair computation used by the trailing-separator repeat split and the FIRST_k and FOLLOW_k string computations used by `@ll(k)` — is bounded by an iteration budget and raises a hard error rather than returning a partial result if the grammar's structure prevents convergence within it.
+2. NULLABLE, FIRST, and FOLLOW over BNF, the separate FIRST2 pair computation used by the trailing-separator repeat split, and the FIRST_k and FOLLOW_k string computations used by `@ll(k)` each have an iteration budget. Exhausting it raises a hard error. The subsequent FIRST propagation and the FOLLOW propagation through operator tables run until their sets stop changing.
 
 3. FOLLOW also flows through operator tables, which no BNF production expresses. An operator rule is followed by whatever follows it where productions name it. That, together with every infix, postfix and suffix operator token and the FIRST tokens of each virtual suffix's backing rule, follows the table's atom rule and each of its suffix rules. So a rule an operator table calls recovers toward the tokens that can really come after it, not toward nothing.
 
@@ -208,7 +209,7 @@ Every analysis run checks four independent structural properties: at most one `@
 
 ## Conformance
 
-<!-- Generated by eng/generate-conformance.ps1 from the // spec: links in tests. Do not edit by hand. -->
+<!-- Evidence references correspond to // spec: links in tests. -->
 
 | Rule | Evidence | Level |
 |---|---|---|
