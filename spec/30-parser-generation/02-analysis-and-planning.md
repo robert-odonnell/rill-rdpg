@@ -16,6 +16,12 @@ This chapter specifies the Analysis and Plan-building stages of the Rdpg pipelin
 
 It does not own the grammar meta-language's own lexing/syntax/attribute extraction that produces the `GrammarModel` in the first place (chapter 01), nor the generated parser's runtime recovery/execution contract or host-facing emitted contract (chapters 03-04). Guard evaluation and trial parsing at runtime are outside this chapter; this chapter specifies the compile-time representation supplied to that runtime.
 
+## Why LL, and where it stops
+
+rdpg generates recursive-descent parsers for LL(k) grammars. It accepts some ambiguity and settles it by fixed rules. In the dangling `else`, an optional part that can take a token takes it, so the `else` binds to the nearest `if` (RDPG-ANALYSIS-004(2)); and a production that takes a token only conditionally is tried before the unconditional choice (RDPG-ANALYSIS-015). Other ambiguity the grammar settles itself, with `@ll(k)` lookahead, guards and soft tokens. Whatever is left is an `LL_CONFLICT` error (RDPG-ANALYSIS-004(4)).
+
+A production that recurses on its own leftmost symbol would recurse before consuming any input, so left recursion is an error (RDPG-RECOVERY-009). A grammar usually needs left recursion to build an operator expression tree. For that, rdpg provides a safe escape from LL parsing into a Pratt binding-power parse through the `@op` block (RDPG-GRAMMAR-007, RDPG-ANALYSIS-006, RDPG-ANALYSIS-017).
+
 ## Model
 
 ```mermaid
