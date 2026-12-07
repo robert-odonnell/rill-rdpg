@@ -22,7 +22,8 @@ dotnet test Rdpg.sln --nologo
 ## Local Generation Smoke Checks
 `examples/tiny-language` gets its lexer and parser from an ordinary build,
 with `Rdpg.SourceGenerator` as an analyzer reference. It writes a copy of the
-generated source under its `obj/` directory.
+generated source under `obj/`, named `TinyLanguage.Parser.Rdpg.g.cs` and
+`TinyLanguage.Lexer.Rdpg.g.cs`.
 
 ```bash
 dotnet run --project examples/tiny-language -- "let x = 1 + 2 * 3; print -x;"
@@ -58,17 +59,17 @@ Notes:
 - Parser DSL snapshots (`Rdpg.Core.Tests/Snapshots/*.dsl*`)
 - Dispatch and token-set snapshot fragments
 - Generated C# output (`Rdpg.Core.Tests/Snapshots/Generation/*.golden`)
-- Freshness of the parsers checked in under `Rdpg.Runtime.Tests/Generated`
+- Freshness of the parsers and lexer checked in under `Rdpg.Runtime.Tests/Generated`
   (`GeneratedFixtureFreshnessTests`)
-- The Unicode data rdpg carries (`Rdpg.Planning/Lexing/*.Data.g.cs`): the general
+- The Unicode data Rdpg carries (`Rdpg.Planning/Lexing/*.Data.g.cs`): the general
   category of each code unit for `@unicode` (`UnicodeCategoryDataTests`), and the
   ID_Start and ID_Continue ranges for `@property` (`UnicodePropertyDataTests`), both from
   the running .NET's `CharUnicodeInfo`. A newer .NET whose data differs fails them until
   the update command above rewrites the files (RDPG-LEX-003).
 
 The snapshot and parity tests verify emitted text contracts. `Rdpg.Runtime.Tests`
-compiles the checked-in fixture parsers against `Rdpg.Runtime` and executes
-them. After an emitter change, regenerate them with the snapshot update
+compiles the checked-in fixture parsers and lexer against `Rdpg.Runtime` and
+executes them. After an emitter change, regenerate them with the snapshot update
 command above; the freshness tests fail until they are current.
 
 ## Architecture Guardrails
@@ -90,7 +91,8 @@ as the IDE's Build command does.
 CI (`.github/workflows/ci.yml`) tests on Linux and Windows, packs
 `Rdpg.Runtime` and `Rdpg.SourceGenerator`, and builds the tiny-language
 example from the packages alone (`eng/package-smoke.sh`). Every build keeps
-its packages as an artifact, versioned `<VersionPrefix>-ci.<run>`.
+its packages as an artifact. Untagged builds use `<VersionPrefix>-ci.<run>`;
+a `vX.Y.Z` tag gives the packages version `X.Y.Z`.
 
 To release, raise `VersionPrefix` in `Directory.Build.props` if needed and push
 a tag `vX.Y.Z`: CI publishes X.Y.Z to nuget.org from the `nuget` environment

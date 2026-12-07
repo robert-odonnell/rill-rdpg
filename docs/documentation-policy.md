@@ -2,7 +2,7 @@
 
 Each specification chapter declares its authority (DRAFT, APPROVED or
 NORMATIVE) and conformance in its front matter. The Rdpg grammar language and
-generated-parser semantics are being consolidated under
+generated-parser semantics are specified under
 [`spec/30-parser-generation`](../spec/30-parser-generation/README.md).
 
 Files under `docs/` are operational and contributor documentation. They

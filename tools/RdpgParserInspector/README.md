@@ -1,8 +1,9 @@
 # RDPG parser inspector
 
-Inspect any grammar with an `@lexer` block against a source corpus. The runner
-compiles the grammar once, then streams one `rdpg-inspector/v1` JSONL record per
-file.
+Inspect a grammar with an `@lexer` block and a `@start` rule against a source
+corpus. The runner compiles the grammar once, then streams a
+`rdpg-inspector/v1` JSONL header followed by one record per file. Omit
+`--out` to write JSONL to standard output.
 
 ```sh
 dotnet run --project tools/RdpgParserInspector -- --grammar my.ebnf --out run.jsonl \
@@ -17,16 +18,17 @@ Recovery and trailing unconsumed tokens make a file fail.
 `--summary` retains counters and diagnostics without sources or trees, for large
 corpora.
 
-The native CLI additionally accepts `--trace-limit N` (default 20,000; zero keeps
+The CLI also accepts `--trace-limit N` (default 20,000; zero keeps
 only counters) and `--no-observer` for parsing parity. `--work-limit N` replaces the
-parser's work limit (RDPG-RECOVERY-020; a negative number removes it) and
+parser's work limit (RDPG-RECOVERY-020). Zero keeps the default, and a negative number
+removes the limit.
 `--no-guard-memo` turns the guard memo off (RDPG-RECOVERY-021). Every record carries
 `tokenCount`, `work`, `guardMemoEntries` and `guardMemoHits`; a parse the work limit
 stopped has a `WorkLimit` diagnostic and a `crash` naming `WorkLimitException`. Directory traversal skips
 `.git`, `node_modules`, `bin`, `obj`, `dist`, `build`, generated directories and
-symlinked directories. Caller-selected explicit files bypass extension filtering.
-`--root` stabilizes identities; duplicate identities and input/output collisions
-are rejected.
+symlinked directories. Explicit file arguments bypass pattern filtering.
+`--root` makes file identities relative to that directory. The inspector
+rejects duplicate identities and an output path that matches a corpus file.
 
 ## Comparing two grammars
 
@@ -36,8 +38,8 @@ synthetic rules left out, their children given to the nearest named rule). `tree
 names tokens by kind, `shapeHash` by text. Two grammars parse a source alike when the
 hashes agree.
 
-Set `RDPG_INSPECTOR_DUMP` to a directory to keep the generated parser and lexer the
-inspector compiled.
+Set `RDPG_INSPECTOR_DUMP` to a directory to keep the generated `Parser.g.cs`
+and `Lexer.g.cs` the inspector compiled.
 
 ## Evidence contract
 
@@ -59,6 +61,6 @@ text, whichever is later. An empty child (an optional that matched nothing, a vi
 and a missing element stand at the token that follows them and do not extend their parent.
 
 Instrumentation is opt-in; ordinary generated text remains byte-identical.
-Compaction preserves rule/alternative counts, typed-kind totals, diagnostics,
-reference totals and unclassified kinds, while dropping sources and trees.
-Typed-node provenance is correlated by source spans only.
+Summary output retains rule, alternative and guard counts, diagnostics and
+parse hashes. It omits the source text and emits empty arrays for nodes,
+tokens and observations.

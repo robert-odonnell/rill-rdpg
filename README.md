@@ -43,10 +43,12 @@ against. From source, reference the two projects instead:
 </ItemGroup>
 ```
 
-A normal build writes the other half of each class, in your namespace and
-with your class's accessibility: the lexer from the grammar's `@lexer` block,
+A normal build adds one `{Namespace}.{Name}.Rdpg.g.cs` file to the
+compilation for each marked class, with the namespace omitted for a class in
+the global namespace. It generates the lexer from the grammar's `@lexer` block,
 the parser from its rules, and the `TokenKind` and `NodeKind` enums beside the
-parser. Because the lexer comes from the grammar's own token declarations and
+parser. The enums use the accessibility of their declaring class. Because the
+lexer comes from the grammar's own token declarations and
 every generated lexer and parser shares `Rdpg.Runtime`, a token's spelling and
 each parser primitive exist in one place, and a fix to either reaches every
 language at once. Then:
@@ -57,9 +59,10 @@ var parser = new Parser(lexer.Tokenize(), sink);
 parser.Parse();          // parses the grammar's @start rule
 ```
 
-`Parse_Program()` and its siblings, one for each rule the grammar declares,
-parse a single rule; the rules rdpg makes for `[ ]`, `{ }` and `( )` are
-private.
+`Parse_Program()` and its siblings parse individual reachable, named rules
+declared in `@ll`, including operator-table targets. Rules Rdpg synthesizes
+and functions local to operator tables are private. `Parse()` is emitted
+when the grammar declares a `@start` rule.
 
 The generated code is C# 12, so a project on an older `LangVersion` (.NET
 Framework projects default to 7.3) gets `RDPG107` until it sets one.
@@ -73,8 +76,8 @@ listens.
 A mistake in the grammar is a build error located in the `.ebnf` file
 (`RDPG001`). A mistake in the setup (no grammar, two grammars, a class that
 is not `partial`, too old a `LangVersion`) is an error on the class
-(`RDPG100` to `RDPG107`). The generated source is ordinary C#; set
-`EmitCompilerGeneratedFiles` to keep a copy under `obj/`.
+(`RDPG100` to `RDPG107`). Grammar warnings use `RDPG002`. Set
+`EmitCompilerGeneratedFiles` to keep a copy of the generated C# under `obj/`.
 
 `examples/tiny-language` is the smallest complete use:
 
@@ -112,10 +115,10 @@ use. `Rdpg.Runtime` targets `net10.0` and `netstandard2.0`, and takes the same
 polyfills in its `netstandard2.0` build. `Rdpg.Framework.Tests` targets
 `net48`; everything else targets `net10.0`.
 
-rdpg runs inside whichever Roslyn host builds the project, on .NET Framework or
-a current .NET and under that machine's culture, so the generated source
-depends only on the grammar and the names it is given: rdpg carries its own
-Unicode character data and writes numbers in the invariant culture.
+Rdpg runs inside whichever Roslyn host builds the project, on .NET Framework or
+a current .NET. Generated source depends on the grammar text, its file name,
+and the target names and accessibility. Rdpg carries its own Unicode character
+data and writes numbers in the invariant culture.
 
 ## Documentation map
 
@@ -133,8 +136,8 @@ Unicode character data and writes numbers in the invariant culture.
 dotnet test Rdpg.sln --nologo
 ```
 
-Snapshot update mode rewrites the golden files and the fixture parsers
-checked in under `Rdpg.Runtime.Tests/Generated`:
+Snapshot update mode rewrites the golden files and the generated parsers and
+lexer checked in under `Rdpg.Runtime.Tests/Generated`:
 
 ```bash
 dotnet test Rdpg.Core.Tests/Rdpg.Core.Tests.csproj -e RDPG_UPDATE_SNAPSHOTS=1 --nologo

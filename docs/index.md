@@ -6,7 +6,7 @@ parser semantics.
 
 The sole semantic destination is the
 [Parser Generation specification](../spec/30-parser-generation/README.md).
-That part is currently `DRAFT`; its absent chapters have no authority.
+The index is `NORMATIVE`. Each chapter declares its own authority.
 
 ## Guides
 
@@ -23,6 +23,6 @@ That part is currently `DRAFT`; its absent chapters have no authority.
   projection used by tooling.
 
 Implementation notes describe the repository so it can be maintained. A
-semantic change first updates an owning draft chapter under
+semantic change first updates the owning chapter under
 `spec/30-parser-generation`; implementation and operational documentation then
 follow that accepted direction.

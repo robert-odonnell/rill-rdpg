@@ -4,8 +4,8 @@ This document describes the current Rdpg architecture from grammar source text t
 
 ## Pipeline Overview
 `Rdpg.SourceGenerator` runs the flow inside a Roslyn build
-(`Pipeline/GrammarBuild.cs` for steps 1 to 6, `Pipeline/Renderer.cs` for step
-8). The pipeline projects target `netstandard2.0` and know nothing of Roslyn:
+(`Pipeline/GrammarBuild.cs` for steps 1 to 6, `Pipeline/Renderer.cs` for steps
+7 and 8). The pipeline projects target `netstandard2.0` and know nothing of Roslyn:
 
 
 1. Parse source grammar (`Rdpg.Core.Parsing`)
@@ -20,19 +20,19 @@ This document describes the current Rdpg architecture from grammar source text t
      separator/trailing-separator lookahead, and validation diagnostics.
    - Ignores the `@lexer` block, which does not change the parser.
 4. Build the lexer, when the grammar has a `@lexer` block (`Rdpg.Planning.Lexing.LexerBuilder`)
-   - Resolves classes, fragments, token sets, modes, spellings, and keywords against `@tokens`, and reports every RDPG-LEX check.
+   - Resolves classes, fragments, token sets, modes, spellings, and keywords against `@tokens`, and reports lexer diagnostics.
    - Partitions the code units into classes, builds a Thompson NFA per mode and phase (a difference `A - B` becomes a product automaton), determinizes and minimizes it, and lays every mode's automata into one transition table (`EmitLexer`).
 5. Build executable plan (`Rdpg.Planning.Plan.PlanBuilder`)
    - Hydrates captured analysis facts into grammar model via `AnalysisResult.HydrateAnalyzedFactsInto(...)`.
    - Produces `ParserPlan`.
 6. Build emit program sections (`Rdpg.Planning.Emit.EmitParserProgramBuilder`)
-   - Converts `ParserPlan` into emit sections (`EmitSection` set), and appends the lexer's `EmitLexer` section.
-   - Runs `EmitProgramContractValidator` to enforce cross-section referential integrity before emission.
+   - Converts `ParserPlan` into an ordered sequence of emit sections.
+   - Runs `EmitProgramContractValidator` on the parser sections, then appends the lexer's `EmitLexer` section when present.
 7. Build the parser DSL view (`Rdpg.Core.Emit`)
    - `ParserDslProgram.Build` groups the emit sections into the view the renderer and the DSL snapshots read.
 8. Render C# source (`Rdpg.Emit.CSharp`)
    - `ParserDslRenderer` shapes parser control flow, including the Pratt algorithm; `CSharpDialect` supplies the C# syntax and names.
-   - `CSharpCodeGenerator.Render` returns one file for the parser's partial class and one for the lexer's, in the namespaces and with the accessibility of the classes the consumer declared.
+   - `CSharpCodeGenerator.Render` returns one file for each requested partial class, in the namespaces and with the accessibility of the classes the consumer declared.
    - `CSharpDialect.Lexer.cs` renders the lexer's error enum and class.
 9. Run: a generated lexer derives from `Rdpg.Runtime.Lexer` and turns text into
    a `TokenBuffer`; a generated parser derives from
@@ -52,11 +52,11 @@ Defined in `Rdpg.Planning/Grammar/GrammarPipeline.cs` and `Rdpg.Planning/Grammar
 ### AnalysisPipeline Pass Order
 Defined in `Rdpg.Planning/Grammar/AnalysisPipeline.cs`:
 
-1. `LLSetComputationPass`
-2. `RecoveryTokenSetPass`
-3. `ReachabilityPass`
-4. `GuardOptimizationPass`
-5. `SplitPolicyAnalysisPass`
+1. `SplitPolicyAnalysisPass`
+2. `LLSetComputationPass`
+3. `RecoveryTokenSetPass`
+4. `ReachabilityPass`
+5. `GuardOptimizationPass`
 6. `GrammarValidationPass`
 7. `ConflictPlanner.BuildDecisionPlans()` (diagnostics-only analysis step)
 
@@ -82,7 +82,7 @@ Stage chain:
 
 ### GrammarModel -> AnalysisResult
 - Analysis computes derived sets/policies and captures them in `AnalysisResult`.
-- `AnalysisResult` can be re-applied before planning (`HydrateAnalyzedFactsInto`).
+- The source generator passes the same model and its `AnalysisResult` to planning, which applies the snapshot with `HydrateAnalyzedFactsInto`.
 
 ### GrammarModel + AnalysisResult -> ParserPlan
 - `PlanBuilder` lowers structural/semantic facts into executable parser operations and runtime tables.
@@ -101,14 +101,14 @@ Stage chain:
 - `CSharpDialect` is responsible for C# syntax and naming, not semantic recomputation.
 
 ## Diagnostics Gating
-Diagnostics are collected in a shared `DiagSink` during parse/lower/analyze.
+A shared `DiagSink` collects grammar diagnostics from parsing through planning.
 
 Gate in `GrammarBuild`:
 
 - Diagnostics become Roslyn diagnostics located in the grammar file
   (`RDPG001` errors, `RDPG002` warnings).
-- Any error diagnostic prevents planning and generation.
-- The no-error path proceeds to `PlanBuilder` and rendering.
+- Errors from parsing, lowering, analysis, or lexer construction prevent planning and generation.
+- Errors from `PlanBuilder` prevent emit program assembly and rendering.
 
 The grammar lexer's errors (`LEX`, reported through the `TokenStream` given
 the sink), parser recovery diagnostics (`PARSE`) and planning/validation

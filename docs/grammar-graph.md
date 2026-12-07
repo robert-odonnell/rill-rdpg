@@ -1,15 +1,15 @@
 # GrammarGraph Projection
 
-`GrammarModel` remains the execution model for planning and emission.
+`GrammarModel` holds the facts used to build a `ParserPlan`.
 
 `GrammarGraph` is a read-only projection of that model for analysis/navigation scenarios.
 
 ## Implementation relationship
-- Planning and emission model: `GrammarModel`
+- Planning input: `GrammarModel` and `AnalysisResult`
 - Read-only navigation projection: `GrammarGraph`
 - Direction: one-way (`GrammarModel -> GrammarGraph`)
-- Mutability: projection is immutable once built
-- Planner/emitter usage: planning and backend generation continue to consume `GrammarModel` directly
+- The projection exposes its collections through read-only interfaces.
+- The emit program builder reads the parser plan, and the C# backend reads the resulting emit sections.
 
 ## Materialization and Caching
 Use `GrammarGraphView.GetOrBuild(grammarModel, interner)`.
@@ -17,7 +17,7 @@ Use `GrammarGraphView.GetOrBuild(grammarModel, interner)`.
 Behavior:
 
 - First call for a specific `GrammarModel` instance builds the graph.
-- Subsequent calls for that same instance return cached projection.
+- Subsequent calls with that model and the same interner return the cached projection. Supplying a different interner for the same model throws `InvalidOperationException`.
 - Caching is instance-scoped using `ConditionalWeakTable` (no global retention of model lifetime).
 
 ## Projection Scope
@@ -46,4 +46,4 @@ Use `GrammarModel` when you need:
 
 - Any production lowering/planning behavior
 - Runtime table computation
-- Emission and backend generation inputs
+- Building the parser plan that feeds emission
