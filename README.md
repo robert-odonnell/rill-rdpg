@@ -1,5 +1,9 @@
 # Rdpg
 
+[![NuGet Rdpg.SourceGenerator](https://shields.io)](https://nuget.org)
+[![NuGet Rdpg.Runtime](https://shields.io)](https://nuget.org)
+[![License: MIT](https://shields.io)](LICENSE)
+
 Rdpg is a deterministic lexer and parser generator for C#, run as a Roslyn
 incremental source generator. It supports LL parsing, Pratt expressions,
 contextual tokens, bounded speculation, recovery and token splitting.
