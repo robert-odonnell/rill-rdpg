@@ -11,7 +11,7 @@ public sealed class InspectorTests
     {
         using var grammar = new GrammarCompiler
         {
-            Hash = "test", Metadata = new { }, Rules = new() { [0] = "Start" },
+            Metadata = new { }, Rules = new() { [0] = "Start" },
             Tokens = new() { [0] = "EndOfInput" }, ProductionCounts = new() { [0] = 2 }
         };
         var sink = new InspectionSink(grammar, 10);

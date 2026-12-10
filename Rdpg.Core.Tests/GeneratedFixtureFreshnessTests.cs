@@ -63,8 +63,7 @@ public sealed class GeneratedFixtureFreshnessTests
         {
             Parser = new CSharpPartialType(ns, parserName, IsPublic: false),
             Lexer = program.OfType<EmitLexer>().Any() ? new CSharpPartialType(ns, lexerName, IsPublic: false) : null,
-            GrammarName = grammarFileName,
-            GrammarSha256 = CSharpEmitOptions.HashGrammar(grammar)
+            GrammarName = grammarFileName
         });
 
         var rendered = new List<(string, string)> { (OutputPath(parserName), files.Parser!) };

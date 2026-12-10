@@ -44,10 +44,9 @@ and `Lexer.g.cs` the inspector compiled.
 ## Evidence contract
 
 Metadata comes from the same planned grammar that emits the inspected parser:
-grammar/build hashes, tokens, rules, lowered alternatives, source spans,
+grammar source, tokens, rules, lowered alternatives, source spans,
 nullable/FIRST/FOLLOW/FOLLOW₂, hints, decision and guard plans, split and soft-token
-policies, recovery sets and Pratt plans. Numeric identities belong to that
-grammar hash.
+policies, recovery sets and Pratt plans. Numeric identities are scoped to the capture.
 
 The sink retains token, missing and skipped events, and reparents existing
 children for Pratt expressions. Observations record real choices and already

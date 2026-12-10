@@ -21,7 +21,6 @@ namespace RdpgParserInspector;
 public sealed class GrammarCompiler : IDisposable
 {
     readonly AssemblyLoadContext context = new("rdpg-inspected-grammar", isCollectible: true);
-    public required string Hash { get; init; }
     public required object Metadata { get; init; }
     public required Dictionary<int, string> Rules { get; init; }
     public required Dictionary<int, string> Tokens { get; init; }
@@ -31,7 +30,6 @@ public sealed class GrammarCompiler : IDisposable
     public static GrammarCompiler Build(string path, bool inspection = true)
     {
         var source = File.ReadAllText(path);
-        var hash = CSharpEmitOptions.HashGrammar(source);
         var interner = new StringInterner();
         var diags = new DiagSink(throwOnLimit: false);
         var memory = source.AsMemory();
@@ -60,10 +58,9 @@ public sealed class GrammarCompiler : IDisposable
         var metadata = new
         {
             name = Path.GetFileName(path),
-            hash,
             source,
             offsetEncoding = "utf-16",
-            identityScope = "grammar-sha256",
+            identityScope = "capture",
             tokens = graph.Tokens.Select(t => new { id = t.TokenId.Value, name = t.KindName, spelling = t.KeyText, span = Span(t.Span) }),
             rules = graph.Rules.Select(r =>
             {
@@ -90,7 +87,7 @@ public sealed class GrammarCompiler : IDisposable
                     virtualRule = model.VirtualRules.Contains(id),
                     productions = b?.Productions.Select((a, i) => new
                     {
-                        id = $"{hash}:r{id}:a{i}",
+                        id = $"r{id}:a{i}",
                         index = i,
                         span = Span(a.Span),
                         symbols = a.Symbols.Select(s => new { kind = s.Kind.ToString(), id = s.Id, span = Span(s.Span) })
@@ -112,7 +109,6 @@ public sealed class GrammarCompiler : IDisposable
             Parser = new("Inspector.Generated", "BoundParser", true),
             Lexer = new("Inspector.Generated", "BoundLexer", true),
             GrammarName = Path.GetFileName(path),
-            GrammarSha256 = hash,
             EmitInspection = inspection
         });
         const string host = """
@@ -151,7 +147,7 @@ public sealed class GrammarCompiler : IDisposable
         }
         var refs = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
             .Append(typeof(TokenBuffer).Assembly.Location).Distinct().Select(p => MetadataReference.CreateFromFile(p));
-        var compilation = CSharpCompilation.Create("RdpgInspected_" + hash[..12] + Guid.NewGuid().ToString("N"),
+        var compilation = CSharpCompilation.Create("RdpgInspected_" + Guid.NewGuid().ToString("N"),
             new[] { generated.Parser!, generated.Lexer!, host }.Select(s => CSharpSyntaxTree.ParseText(s, new CSharpParseOptions(LanguageVersion.Preview))),
             refs, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release));
         using var dll = new MemoryStream();
@@ -160,7 +156,6 @@ public sealed class GrammarCompiler : IDisposable
         dll.Position = 0;
         var result = new GrammarCompiler
         {
-            Hash = hash,
             Metadata = metadata,
             Rules = rules,
             Tokens = tokens,

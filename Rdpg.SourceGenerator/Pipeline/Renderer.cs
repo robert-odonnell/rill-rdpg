@@ -28,8 +28,7 @@ internal static class Renderer
             {
                 Parser = Partial(request.Parser),
                 Lexer = Partial(request.Lexer),
-                GrammarName = build.FileName,
-                GrammarSha256 = build.Sha256
+                GrammarName = build.FileName
             });
 
             var sources = new List<GeneratedSource>();

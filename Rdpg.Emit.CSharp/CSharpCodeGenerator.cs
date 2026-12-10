@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using Rdpg.Core.Emit;
 
 namespace Rdpg.Emit.CSharp;
@@ -23,16 +22,8 @@ public sealed record CSharpEmitOptions
     // generates no lexer (RDPG-LEX-016(1)).
     public CSharpPartialType? Lexer { get; init; }
 
-    // The grammar file name and hash the headers record.
+    // The grammar file name the headers record.
     public string? GrammarName { get; init; }
-
-    public string? GrammarSha256 { get; init; }
-
-    // A grammar's hash as the header records it: SHA-256 of its UTF-8 text
-    // with line endings normalized, so every checkout of a grammar agrees.
-    public static string HashGrammar(string grammarText) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            grammarText.Replace("\r\n", "\n", StringComparison.Ordinal))));
 }
 
 // The generated source: one file for the parser's part and one for the

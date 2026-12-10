@@ -62,14 +62,11 @@ try
     Console.Error.WriteLine($"Compiling {grammarPath} for {files.Count} sources…");
     using var grammar = GrammarCompiler.Build(grammarPath, observe);
     using var writer = output is null ? Console.Out : new StreamWriter(Path.GetFullPath(output), false, new UTF8Encoding(false));
-    var buildHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(";", new[] { typeof(GrammarCompiler).Assembly, typeof(Rdpg.Runtime.TokenBuffer).Assembly, typeof(Rdpg.Planning.Grammar.GrammarPipeline).Assembly, typeof(Rdpg.Core.Text.StringInterner).Assembly, typeof(Rdpg.Emit.CSharp.CSharpCodeGenerator).Assembly }.Select(a => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(a.Location))))))));
     writer.WriteLine(JsonSerializer.Serialize(new
     {
         schema = "rdpg-inspector/v1",
         name = Path.GetFileName(grammarPath) + " corpus",
-        parserVersion = "rdpg-inspector/0.1:" + buildHash[..16],
-        buildHash,
-        grammarVersion = grammar.Hash,
+        parserVersion = "rdpg-inspector/0.1",
         createdAt = DateTimeOffset.UtcNow,
         fileCount = files.Count,
         grammar = grammar.Metadata,
@@ -117,7 +114,6 @@ try
             path = display,
             source = summary ? null : source,
             capture = summary ? "summary" : "full",
-            sourceHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source))),
             parseStatus = failed ? "failed" : "parsed",
             treeHash = TreeHash(sink.Nodes, source, kinds: true),
             shapeHash = TreeHash(sink.Nodes, source, kinds: false),

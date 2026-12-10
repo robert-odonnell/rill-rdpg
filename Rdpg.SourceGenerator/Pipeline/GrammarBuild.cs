@@ -4,7 +4,6 @@ using Rdpg.Core.Diag;
 using Rdpg.Core.Emit;
 using Rdpg.Core.Parsing;
 using Rdpg.Core.Text;
-using Rdpg.Emit.CSharp;
 using Rdpg.Planning.Emit;
 using Rdpg.Planning.Grammar;
 using Rdpg.Planning.Lexing;
@@ -21,12 +20,11 @@ namespace Rdpg.SourceGenerator.Pipeline;
 // grammar changes. It is never compared by what it holds.
 internal sealed class GrammarBuild : IEquatable<GrammarBuild>
 {
-    private GrammarBuild(GrammarText grammar, EmitParserProgram? program, bool hasLexer, string sha256, EquatableArray<LocatedDiagnostic> diagnostics)
+    private GrammarBuild(GrammarText grammar, EmitParserProgram? program, bool hasLexer, EquatableArray<LocatedDiagnostic> diagnostics)
     {
         Grammar = grammar;
         Program = program;
         HasLexer = hasLexer;
-        Sha256 = sha256;
         Diagnostics = diagnostics;
     }
 
@@ -39,8 +37,6 @@ internal sealed class GrammarBuild : IEquatable<GrammarBuild>
 
     public bool HasLexer { get; }
 
-    public string Sha256 { get; }
-
     // RDPG001, RDPG002 and RDPG900, located in the grammar file.
     public EquatableArray<LocatedDiagnostic> Diagnostics { get; }
 
@@ -49,10 +45,9 @@ internal sealed class GrammarBuild : IEquatable<GrammarBuild>
         cancellationToken.ThrowIfCancellationRequested();
         if (grammar.Text is not { } source)
         {
-            return Failed(grammar, "", new LocatedDiagnostic(Descriptors.GrammarError, At(grammar, SourceText.From(""), new SourceSpan(0, 0)), new(["READ", "the grammar file cannot be read"])));
+            return Failed(grammar, new LocatedDiagnostic(Descriptors.GrammarError, At(grammar, SourceText.From(""), new SourceSpan(0, 0)), new(["READ", "the grammar file cannot be read"])));
         }
 
-        var sha256 = CSharpEmitOptions.HashGrammar(source);
         try
         {
             var memory = source.AsMemory();
@@ -80,11 +75,11 @@ internal sealed class GrammarBuild : IEquatable<GrammarBuild>
                     At(grammar, text, diag.Span),
                     new([diag.Code, diag.Message])))
                 .ToList();
-            return new GrammarBuild(grammar, program, lexer is not null, sha256, new EquatableArray<LocatedDiagnostic>(diagnostics));
+            return new GrammarBuild(grammar, program, lexer is not null, new EquatableArray<LocatedDiagnostic>(diagnostics));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return Failed(grammar, sha256, Failure(grammar, exception));
+            return Failed(grammar, Failure(grammar, exception));
         }
     }
 
@@ -98,8 +93,8 @@ internal sealed class GrammarBuild : IEquatable<GrammarBuild>
 
     public override int GetHashCode() => Grammar.GetHashCode();
 
-    private static GrammarBuild Failed(GrammarText grammar, string sha256, LocatedDiagnostic diagnostic) =>
-        new(grammar, null, false, sha256, new EquatableArray<LocatedDiagnostic>([diagnostic]));
+    private static GrammarBuild Failed(GrammarText grammar, LocatedDiagnostic diagnostic) =>
+        new(grammar, null, false, new EquatableArray<LocatedDiagnostic>([diagnostic]));
 
     private static bool HasErrors(DiagSink diags) => diags.Items.Any(diag => diag.Severity == DiagSeverity.Error);
 
