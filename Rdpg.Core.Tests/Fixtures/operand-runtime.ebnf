@@ -1,6 +1,6 @@
-// What a decision sees when the rule it may enter splits a token (ANALYSIS-018),
-// a rule that ends its operand (ANALYSIS-019), a split inside a guard
-// (RECOVERY-018(4)), and trial parses that nest (RECOVERY-020, -021).
+// What a decision sees when the rule it may enter splits a token (RDPG-ANALYSIS-018),
+// a rule that ends its operand (RDPG-ANALYSIS-019), a split inside a guard
+// (RDPG-RECOVERY-018(4)), and trial parses that nest (RDPG-RECOVERY-020, RDPG-RECOVERY-021).
 @tokens
 {
   Special { EndOfInput: EndOfInput; Error: Error; }
@@ -74,10 +74,10 @@
   Nest @guard { @try(NestHead) } = NestHead, $A ;
   NestHead = "(", [ Nest ], ")" ;
 
-  // A guard on part of a production: no rule of its own, so no node (GRAMMAR-013).
+  // A guard on part of a production: no rule of its own, so no node (RDPG-GRAMMAR-013).
   WhenCase = "when", $A, [ @when({ @sequence("<", $A) }, List) ], [ "<", $B ] ;
 
-  // A table whose suffixes bind only to an operand as tight as themselves (ANALYSIS-020).
+  // A table whose suffixes bind only to an operand as tight as themselves (RDPG-ANALYSIS-020).
   LevCase = "lev", Lev, { ";", Lev }@loop ;
   LevTrialCase = "levtrial", ( LevEnded | LevCalled ) ;
   LevEnded @guard { @try(Lev, ";") } = Lev, ";" ;
