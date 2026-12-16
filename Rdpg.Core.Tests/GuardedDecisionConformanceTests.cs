@@ -124,6 +124,45 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Contains(ambiguous.Items, d => d.Code == "REF_AMBIG_RULE");
     }
 
+    // spec: RDPG-GRAMMAR-005(1), RDPG-GRAMMAR-005(4)
+    [Fact]
+    public void AHashReferenceInsideAnOperatorBlockNamesTheSameRuleAsABareOne()
+    {
+        var (model, diagnostics, interner) = Analyze("""
+            @ll
+            {
+              Start @start = Expr ;
+              Expr @op @first($Identifier) = ;
+              Shared = $C ;
+            }
+            @op Expr
+            {
+              @left 10: $A;
+              Atom @atom = $Identifier, #Pair, #Shared ;
+              Pair = $B ;
+            }
+            """);
+
+        Assert.DoesNotContain(diagnostics.Items, d => d.Severity == DiagSeverity.Error);
+        var atom = model.BnfRules.Single(rule => interner.Get(model.Rules[rule.Rule.Value].NameTextId) == "Atom");
+        var names = atom.Productions[0].Symbols.Skip(1).Select(symbol => interner.Get(model.Rules[symbol.Id].NameTextId));
+        Assert.Equal(["Pair", "Shared"], names);
+    }
+
+    // spec: RDPG-GRAMMAR-012(1), RDPG-GRAMMAR-014(1)
+    [Theory]
+    [InlineData("@sealed(5)", "SEALED_ARG_COUNT")]
+    [InlineData("@leveled(5)", "LEVELED_ARG_COUNT")]
+    public void AnArgumentToAnAttributeThatTakesNoneIsAnError(string attribute, string code)
+    {
+        var (_, diagnostics, _) = Analyze($$"""
+            @ll { Start @start = Expr ; Expr @op {{attribute}} @first($Identifier) = ; }
+            @op Expr { @left 10: $A; Atom @atom = $Identifier ; }
+            """);
+
+        Assert.Contains(diagnostics.Items, d => d.Code == code && d.Severity == DiagSeverity.Error);
+    }
+
     // spec: RDPG-ANALYSIS-004(2)
     [Fact]
     public void AnOptionalOverSeveralAlternativesEntersWhicheverClaimsTheToken()

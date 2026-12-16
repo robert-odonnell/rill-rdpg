@@ -51,6 +51,9 @@ public static class PlanDispatchCaseValidator
             {
                 throw new InvalidOperationException($"Rule {ruleId} dispatch case {decisionCase.ProdIndex} must end with {ExpectedTerminalText(context)}.");
             }
+
+            // A case's actions can hold an inlined loop, optional or dispatch of their own.
+            ValidateOps(ruleId, decisionCase.Actions);
         }
     }
 

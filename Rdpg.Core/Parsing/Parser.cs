@@ -960,6 +960,7 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
     {
         if (!diags.Error(current.Span, ex.Code, ex.Message))
         {
+            SkipToEnd();
             return;
         }
 
@@ -970,6 +971,7 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
     {
         if (!diags.Error(current.Span, ex.Code, ex.Message))
         {
+            SkipToEnd();
             return;
         }
 
@@ -978,6 +980,10 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
             Sync();
         }
     }
+
+    // Past the error cap nothing more is recorded or repaired. The caller's loop
+    // must still end, so the rest of the file is passed over (RDPG-GRAMMAR-009(5)).
+    private void SkipToEnd() => SyncUntil(_ => false);
 
     private bool SyncToTokenGroupBoundary()
     {

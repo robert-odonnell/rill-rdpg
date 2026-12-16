@@ -98,7 +98,7 @@ left, as a template or interpolation hole is.
 4. Class, fragment, token-set, and mode names share one namespace. A name
    declared twice is a `LEX_DUPLICATE_NAME` error, and so is a class or
    fragment named `Any`. A name that is referenced and not declared is a
-   `LEX_UNKNOWN_NAME` error.
+   `LEX_UNKNOWN_NAME` error, within the limit of RDPG-LEX-002(7).
 
 5. The block cannot add token kinds. Every token kind its rules produce is a
    kind `@tokens` declares.
@@ -147,6 +147,10 @@ left, as a template or interpolation hole is.
    classes and fragments. Such a cycle is a `LEX_RECURSIVE` error. Every
    lexical expression therefore denotes a regular language.
 
+7. The body of a class or fragment is checked when a rule, an annotation or
+   `@newline` reaches its name, directly or through other classes and
+   fragments. An error in one that nothing reaches is not reported.
+
 ### RDPG-LEX-003 — Unicode categories
 
 1. `@unicode` takes one or more general-category names. A two-letter name
@@ -189,7 +193,8 @@ left, as a template or interpolation hole is.
 1. `@tokenset Name = ref, ...;` names a set of token kinds for `@after`. A
    `ref` is `$Kind`, a quoted spelling, or `@soft($Kind)`, which means every
    soft token of `$Kind` (RDPG-GRAMMAR-004(3)). A kind or spelling `@tokens`
-   does not declare is a `LEX_UNKNOWN_TOKEN` error.
+   does not declare is a `LEX_UNKNOWN_TOKEN` error in a set some `@after`
+   names; a set none names is not checked.
 
 2. `@newline expr;` names the code units that count as line breaks. It may
    appear at most once; a second is a `LEX_DUPLICATE_NAME` error.
@@ -461,11 +466,12 @@ carry errors (RDPG-LEX-014) or `Error` tokens (RDPG-LEX-012(3)).
 | RDPG-LEX-002(4) | `LexerGenerationConformanceTests.UptoTakesANonEmptyString` | structural |
 | RDPG-LEX-002(5) | `LexerGenerationConformanceTests.APropertyMatchesOneCodePointAndSoIsNoClass`, `LexerGenerationConformanceTests.ClassesMatchOnlySingleCodeUnits` | structural |
 | RDPG-LEX-002(6) | `LexerGenerationConformanceTests.FragmentsCannotReferToThemselves` | structural |
+| RDPG-LEX-002(7) | `LexerGenerationConformanceTests.ADeclarationNothingReachesIsNotChecked` | structural |
 | RDPG-LEX-003(1) | `LexerGenerationConformanceTests.UnicodeTakesGeneralCategoryNames` | structural |
 | RDPG-LEX-003(2) | `LexerTests.UnicodeCategoriesClassifyEachCodeUnit`, `UnicodeCategoryDataTests.EveryCodeUnitHasItsRuntimeCategory`, `UnicodeCategoryDataTests.TheCarriedTableIsThisRuntimesCharacterData` | structural |
 | RDPG-LEX-003(3) | `LexerGenerationConformanceTests.AFileWhoseLexerUsesAPropertyNamesItsCharacterData`, `LexerGenerationConformanceTests.AFileWhoseLexerUsesUnicodeNamesItsCharacterData` | structural |
 | RDPG-LEX-003(4) | `LexerGenerationConformanceTests.AFileWhoseLexerUsesAPropertyNamesItsCharacterData`, `LexerGenerationConformanceTests.APropertyMatchesOneCodePointAndSoIsNoClass`, `LexerGenerationConformanceTests.APropertyTakesASupplementaryCodePointAsItsSurrogatePair`, `LexerGenerationConformanceTests.PropertyTakesTheIdentifierPropertyNames`, `UnicodePropertyDataTests.EveryStartingCharacterContinuesAndNoSurrogateIsEither`, `UnicodePropertyDataTests.IdentifierPropertiesFollowUnicodesDerivation`, `UnicodePropertyDataTests.TheCarriedRangesAreThisRuntimesDerivation` | structural |
-| RDPG-LEX-004(1) | `LexerGenerationConformanceTests.ARuleProducesOnlyADeclaredKind` | structural |
+| RDPG-LEX-004(1) | `LexerGenerationConformanceTests.ARuleProducesOnlyADeclaredKind`, `LexerGenerationConformanceTests.ADeclarationNothingReachesIsNotChecked` | structural |
 | RDPG-LEX-004(2) | `LexerGenerationConformanceTests.ANewlineGuardNeedsNewlineDeclared` | structural |
 | RDPG-LEX-004(3) | `LexerGenerationConformanceTests.ANewlineGuardNeedsNewlineDeclared` | structural |
 | RDPG-LEX-005(1) | `LexerGenerationConformanceTests.AModesTriviaIsEveryTriviaBlocksRules` | structural |

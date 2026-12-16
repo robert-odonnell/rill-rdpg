@@ -165,6 +165,31 @@ public sealed class PlanDispatchCaseMaterializationTests
         Assert.Contains("must end with Return or LoopContinue", ex.Message);
     }
 
+    // spec: RDPG-CONFORM-005(3)
+    [Fact]
+    public void Validator_Rejects_A_Loop_Case_Nested_In_Another_Case()
+    {
+        var loop = new PlanLoop(
+            new RuleId(1),
+            [new PlanDecisionEntry(new TokenId(0), 0)],
+            [],
+            [],
+            [new PlanDecisionCase(0, [new PlanCaseTransfer()])],
+            -1);
+        var function = new PlanFunction(
+            PlanFunctionKind.LLRule,
+            new RuleId(0),
+            [
+                new PlanDispatch(
+                    new PlanDispatchPlan(PlanDispatchKind.Switch1, 1, [new PlanDecisionEntry(new TokenId(0), 0)], [], [0], -1, -1, []),
+                    [new PlanDecisionCase(0, [loop, new PlanReturn()])],
+                    new PlanNoMatchPlan(PlanNoMatchActionKind.Sync, new RuleId(0)))
+            ]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => PlanDispatchCaseValidator.Validate(CreateProgram(function)));
+        Assert.Contains("must end with Return or LoopContinue", ex.Message);
+    }
+
     private static ParserPlan CreateProgram(PlanFunction function)
         => new(
             [function],

@@ -129,7 +129,7 @@ Rdpg owns structural, generated-text, and generated-runtime checks for its fixtu
 | RDPG-CONFORM-002 | `PipelineIdempotencyTests`, `AnalysisHydrationTests` | structural |
 | RDPG-CONFORM-003 | `GrammarGraphProjectionTests` (5 methods: production/rule links, Pratt/guard suffix links, packed-HIR count parity, build determinism, per-model view caching) | structural |
 | RDPG-CONFORM-004 | `EmitProgramContractValidator` + `EmitProgramContractValidatorTests` (4 corruption cases, exact messages) | structural |
-| RDPG-CONFORM-005 | `PlanDispatchCaseValidator` + `PlanDispatchCaseMaterializationTests` (accept across dispatch/loop/optional + 3 reject shapes) | structural |
+| RDPG-CONFORM-005 | `PlanDispatchCaseValidator` + `PlanDispatchCaseMaterializationTests` (accept across dispatch/loop/optional + 4 reject shapes, one nested in another case) | structural |
 | RDPG-CONFORM-006 | `SplitPolicyAnalysisTests`, `GuardAtomValidationTests`, `ParserRecoveryTests`, `TokenStreamMarkLifecycleTests` | structural |
 | RDPG-CONFORM-007 | `GenerationOutputParityTests`, `ParserDslGoldenTests`, `DispatchPlanGoldenTests`, `TokenSetSnapshotTests`, `TrailingSeparatorListPlanningTests`, `SnapshotUpdateTests` (single gated path); proves generated text only, never executed behavior (see RDPG-CONFORM-008) | structural |
 | RDPG-CONFORM-008 | `Rdpg.Runtime.Tests` compiles checked-in generated parsers against the runtime and runs them; `GeneratedFixtureFreshnessTests` keeps them current | executable |

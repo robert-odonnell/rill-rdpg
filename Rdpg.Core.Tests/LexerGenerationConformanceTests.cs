@@ -129,6 +129,21 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains("LEX_RECURSIVE", Codes(Lexer("@fragment A = 'a', [ B ] ; @fragment B = A ;", "$Word = A ;")));
     }
 
+    // spec: RDPG-LEX-002(7), RDPG-LEX-004(1)
+    [Theory]
+    [InlineData("@class C = \"ab\" ;")]
+    [InlineData("@fragment A = 'a', [ B ] ; @fragment B = A ;")]
+    [InlineData("@fragment F = Missing ;")]
+    [InlineData("@tokenset S = $Missing ;")]
+    public void ADeclarationNothingReachesIsNotChecked(string declaration)
+    {
+        var codes = Codes(Lexer(declaration, ""));
+        Assert.DoesNotContain("LEX_NOT_A_CLASS", codes);
+        Assert.DoesNotContain("LEX_RECURSIVE", codes);
+        Assert.DoesNotContain("LEX_UNKNOWN_NAME", codes);
+        Assert.DoesNotContain("LEX_UNKNOWN_TOKEN", codes);
+    }
+
     // spec: RDPG-LEX-003(1)
     [Theory]
     [InlineData("Xx", true)]

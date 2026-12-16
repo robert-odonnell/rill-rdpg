@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using Rdpg.Core.Ast;
 using Rdpg.Core.Diag;
 using Rdpg.Core.Parsing;
@@ -175,6 +176,26 @@ public sealed class GrammarClauseConformanceTests
         Assert.True(diagnostics.Warn(SourceSpan.Empty, "WARN", "first"));
         Assert.False(diagnostics.Warn(SourceSpan.Empty, "WARN", "second"));
         Assert.Equal(2, diagnostics.Items.Count);
+    }
+
+    // Each block loop meets an error after the cap; the parse must still end.
+    // spec: RDPG-GRAMMAR-009(5)
+    [Theory]
+    [InlineData("1 2 3 @ll { }")]
+    [InlineData("@tokens { 1 2 }")]
+    [InlineData("@tokens { Main { 1: A; 2: B; } }")]
+    [InlineData("@split { 1; 2; }")]
+    [InlineData("@ll { A = ( ; B = ( ; }")]
+    [InlineData("@op E { @left x; @left y; }")]
+    public async Task ParsingEndsAfterTheNonThrowingCap(string source)
+    {
+        var diagnostics = new DiagSink(errorLimit: 0, throwOnLimit: false);
+        var interner = new StringInterner();
+        var text = source.AsMemory();
+        var parse = Task.Run(() => new Parser(new TokenStream(new Lexer(text, interner), diagnostics), text, diagnostics, interner).Parse());
+
+        await parse.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Empty(diagnostics.Items);
     }
 
     private static Lexer Lex(string source) => new(source.AsMemory(), new StringInterner());

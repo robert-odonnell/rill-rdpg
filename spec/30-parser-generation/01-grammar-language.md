@@ -130,7 +130,7 @@ AST nodes carry monotonically increasing identifiers. Leaf nodes use token spans
 
 4. With the default `throwOnLimit: true`, exceeding either cap must abort parsing with `DiagException`.
 
-5. With `throwOnLimit: false`, recovery must stop resynchronizing once the cap is exceeded; subsequent malformed constructs need not be repaired.
+5. With `throwOnLimit: false`, nothing more is recorded or repaired once the error cap is exceeded: the parser passes over the rest of the file, so the parse always ends.
 
 ### RDPG-GRAMMAR-010 — A `@virtual` rule is chosen by its guard alone
 
@@ -146,7 +146,7 @@ AST nodes carry monotonically increasing identifiers. Leaf nodes use token spans
 
 ### RDPG-GRAMMAR-012 — A `@sealed` rule ends its operand
 
-1. `@sealed` takes no argument and may be declared on any rule, in `@ll` or inside `@op`. It says that what the rule parses is whole: no operator of any operator table applies to it. What that means for a parse is RDPG-ANALYSIS-019 and RDPG-RECOVERY-019.
+1. `@sealed` takes no argument (one is a `SEALED_ARG_COUNT` error) and may be declared on any rule, in `@ll` or inside `@op`. It says that what the rule parses is whole: no operator of any operator table applies to it. What that means for a parse is RDPG-ANALYSIS-019 and RDPG-RECOVERY-019.
 
 ### RDPG-GRAMMAR-013 — `@when` guards part of a production
 
@@ -158,7 +158,7 @@ AST nodes carry monotonically increasing identifiers. Leaf nodes use token spans
 
 ### RDPG-GRAMMAR-014 — A `@leveled` operator rule
 
-1. `@leveled` takes no argument. On an operator-table target, it makes the table bind by level, as RDPG-ANALYSIS-020 says.
+1. `@leveled` takes no argument; one is a `LEVELED_ARG_COUNT` error. On an operator-table target, it makes the table bind by level, as RDPG-ANALYSIS-020 says.
 
 ## Conformance
 
@@ -179,10 +179,10 @@ AST nodes carry monotonically increasing identifiers. Leaf nodes use token spans
 | RDPG-GRAMMAR-004(1) | `SplitPolicyAnalysisTests.Analyze_DerivesSplitMappings_FromExplicitDeclarations` | structural |
 | RDPG-GRAMMAR-004(2) | `SplitPolicyAnalysisTests.Analyze_DerivesSplitMappings_FromExplicitDeclarations` | structural |
 | RDPG-GRAMMAR-004(3) | `GrammarExtensionConformanceTests.ALookaheadStringThatBeginsWithABaseTokenBeginsWithItsSoftTokens`, `GrammarExtensionConformanceTests.ASoftGroupMustNameAToken`, `GrammarExtensionConformanceTests.ASoftTokenIsTakenWhereverItsBaseTokenIs` | structural |
-| RDPG-GRAMMAR-005(1) | `AstGraphShapeTests.OpBlock_EmbedsPrecDeclItemsAndSuffixRuleRef`, `GrammarLlLoweringComponentsTests.EbnfToBnfLowerer_LowersSingleSequenceWithTokenAndRuleRef`, `GuardAtomValidationTests.AnyAndSequenceTokenArgs_AreAllowed`, `GuardAtomValidationTests.AnyPatternArg_IsRejected`, `GuardAtomValidationTests.SequencePatternArg_IsRejected`, `GuardAtomValidationTests.TryPatternArg_IsAllowed` | structural |
+| RDPG-GRAMMAR-005(1) | `AstGraphShapeTests.OpBlock_EmbedsPrecDeclItemsAndSuffixRuleRef`, `GrammarLlLoweringComponentsTests.EbnfToBnfLowerer_LowersSingleSequenceWithTokenAndRuleRef`, `GuardAtomValidationTests.AnyAndSequenceTokenArgs_AreAllowed`, `GuardAtomValidationTests.AnyPatternArg_IsRejected`, `GuardAtomValidationTests.SequencePatternArg_IsRejected`, `GuardAtomValidationTests.TryPatternArg_IsAllowed`, `GuardedDecisionConformanceTests.AHashReferenceInsideAnOperatorBlockNamesTheSameRuleAsABareOne` | structural |
 | RDPG-GRAMMAR-005(2) | `AstGraphShapeTests.ExplicitAndImplicitRuleReferencesHaveTheSameAstShape` | structural |
 | RDPG-GRAMMAR-005(3) | `GrammarClauseConformanceTests.SigilsRequireANameAndKeepTheIdentifierTokenKind` | structural |
-| RDPG-GRAMMAR-005(4) | `GuardedDecisionConformanceTests.AnLLRuleReachesARuleDeclaredInsideAnOperatorBlockByName` | structural |
+| RDPG-GRAMMAR-005(4) | `GuardedDecisionConformanceTests.AnLLRuleReachesARuleDeclaredInsideAnOperatorBlockByName`, `GuardedDecisionConformanceTests.AHashReferenceInsideAnOperatorBlockNamesTheSameRuleAsABareOne` | structural |
 | RDPG-GRAMMAR-006(1) | `GrammarLlLoweringComponentsTests.RulePolicyExtractor_ExtractsStartLlkFirstAndRecover`, `GuardedDecisionConformanceTests.AVirtualRuleClaimsNoTokenAndItsGuardDecidesAnyOther`, `LeveledTableGrammarTests.LeveledIsAnOperatorRuleAttributeWithNoArgument`, `OperandPlanningTests.OnlyALeveledTableTracksHowTightlyItsOperandIsBound`, `OperandPlanningTests.SealedIsARuleAttributeWithNoArgument` | structural |
 | RDPG-GRAMMAR-006(2) | `AstGraphShapeTests.LlRule_EmbedsGroupOptionalRepeatChildren`, `GrammarLlLoweringComponentsTests.EbnfToBnfLowerer_LowersSingleSequenceWithTokenAndRuleRef` | structural |
 | RDPG-GRAMMAR-006(3) | `GuardedProductionConformanceTests.ARuleDeclarationCarriesAtMostOneGuardClauseAmongItsAttributes` | structural |
@@ -198,13 +198,13 @@ AST nodes carry monotonically increasing identifiers. Leaf nodes use token spans
 | RDPG-GRAMMAR-009(2) | `ParserRecoveryTests.ParseOPBlock_RecoversMalformedGuardAndParsesFollowingRules` | structural |
 | RDPG-GRAMMAR-009(3) | `GrammarClauseConformanceTests.DefaultErrorAndWarningCapsAreIndependentAndAbortWhenExceeded` | structural |
 | RDPG-GRAMMAR-009(4) | `GrammarClauseConformanceTests.DefaultErrorAndWarningCapsAreIndependentAndAbortWhenExceeded` | structural |
-| RDPG-GRAMMAR-009(5) | `GrammarClauseConformanceTests.NonThrowingDiagnosticCapsSignalRecoveryToStop` | structural |
+| RDPG-GRAMMAR-009(5) | `GrammarClauseConformanceTests.NonThrowingDiagnosticCapsSignalRecoveryToStop`, `GrammarClauseConformanceTests.ParsingEndsAfterTheNonThrowingCap` | structural |
 | RDPG-GRAMMAR-010(1) | `GuardedDecisionConformanceTests.AVirtualRuleClaimsNoTokenAndItsGuardDecidesAnyOther`, `GuardedDecisionConformanceTests.AVirtualRuleWithoutAGuardIsAnError` | structural |
 | RDPG-GRAMMAR-010(2) | `DecisionTests.GuardedDecisionsChooseAsTheGrammarSays` | structural |
 | RDPG-GRAMMAR-011(1) | `RuntimeContractEmissionTests.HostNodeKindsFollowTheRulesKinds` | structural |
 | RDPG-GRAMMAR-011(2) | `RuntimeContractEmissionTests.AHostNodeKindMayNotRepeatANodeKind` | structural |
-| RDPG-GRAMMAR-012 | `OperandPlanningTests.SealedIsARuleAttributeWithNoArgument` | structural |
+| RDPG-GRAMMAR-012 | `OperandPlanningTests.SealedIsARuleAttributeWithNoArgument`, `GuardedDecisionConformanceTests.AnArgumentToAnAttributeThatTakesNoneIsAnError` | structural |
 | RDPG-GRAMMAR-013(1) | `OperandPlanningTests.AGuardedPartIsARuleOfRdpgsOwnWithItsGuard`, `OperandTests.AGuardedPartIsTakenWhereItsGuardHoldsAndMakesNoNode` | structural |
 | RDPG-GRAMMAR-013(2) | `OperandTests.AGuardedPartIsTakenWhereItsGuardHoldsAndMakesNoNode` | structural |
 | RDPG-GRAMMAR-013(3) | `OperandPlanningTests.AGuardedPartIsARuleOfRdpgsOwnWithItsGuard` | structural |
-| RDPG-GRAMMAR-014 | `LeveledTableGrammarTests.LeveledIsAnOperatorRuleAttributeWithNoArgument` | structural |
+| RDPG-GRAMMAR-014 | `LeveledTableGrammarTests.LeveledIsAnOperatorRuleAttributeWithNoArgument`, `GuardedDecisionConformanceTests.AnArgumentToAnAttributeThatTakesNoneIsAnError` | structural |

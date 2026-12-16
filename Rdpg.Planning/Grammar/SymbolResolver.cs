@@ -70,17 +70,21 @@ public sealed class SymbolResolver(SymbolContext sym, IInterner interner, DiagSi
 
     public RuleId ResolveRuleInOPScope(OPSpecId spec, int nameTextId, SourceSpan span)
     {
-        if (sym.OPLocalRuleByName.TryGetValue((spec, nameTextId), out var local))
+        // `#Name` and a bare `Name` are the same reference (RDPG-GRAMMAR-005(1)).
+        var strippedText = StripPrefix(interner.Get(nameTextId));
+        var strippedTextId = interner.Intern(strippedText);
+
+        if (sym.OPLocalRuleByName.TryGetValue((spec, strippedTextId), out var local))
         {
             return local;
         }
 
-        if (sym.GlobalRuleByName.TryGetValue(nameTextId, out var global))
+        if (sym.GlobalRuleByName.TryGetValue(strippedTextId, out var global))
         {
             return global;
         }
 
-        diags.Error(span, "REF_UNK_RULE", $"Unknown rule '#{interner.Get(nameTextId)}'.");
+        diags.Error(span, "REF_UNK_RULE", $"Unknown rule '#{strippedText}'.");
         return default;
     }
 

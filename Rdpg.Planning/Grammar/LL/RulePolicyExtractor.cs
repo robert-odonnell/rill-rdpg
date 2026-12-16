@@ -55,11 +55,25 @@ public sealed class RulePolicyExtractor(
 
                     break;
 
+                // RDPG-GRAMMAR-014(1)
                 case AstAttrName.Leveled:
+                    if (attr.Args.Count != 0)
+                    {
+                        diags.Error(attr.Span, "LEVELED_ARG_COUNT", "@leveled takes no argument.");
+                        break;
+                    }
+
                     grammarModel.LeveledRules.Add(ruleId.Value);
                     break;
 
+                // RDPG-GRAMMAR-012(1)
                 case AstAttrName.Sealed:
+                    if (attr.Args.Count != 0)
+                    {
+                        diags.Error(attr.Span, "SEALED_ARG_COUNT", "@sealed takes no argument.");
+                        break;
+                    }
+
                     grammarModel.SealedRules.Add(ruleId.Value);
                     break;
 

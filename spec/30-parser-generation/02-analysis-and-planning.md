@@ -30,7 +30,7 @@ The Pratt candidate order and tie rules (RDPG-ANALYSIS-017(1), (2)) follow the u
 
 Leveled tables and sealing change what may follow an operand. TypeScript needs leveling to keep a tight call suffix from attaching to a looser cast, and sealing for arrow functions. They are opt-in so that a grammar asking for neither keeps its old loop and pays for neither check (RDPG-ANALYSIS-019(2), RDPG-ANALYSIS-020(4)). That promise belongs to these two features; there is no general rule that a change leaves generated output unchanged, and none should be inferred.
 
-`@split` is declared, never inferred (RDPG-ANALYSIS-009). Spellings can show that a decomposition is possible, but only the grammar can say where it is legal and which one it wants: Rill's angle mode splits `>>=` into `>`, `>`, `=` while ordinary expressions still see one assignment operator. Exact concatenation and fixed widths let the runtime give each part its real source span. The three limits on split rules in RDPG-ANALYSIS-018(4) are by design; there is no commitment to remove them unless a case is made.
+`@split` is declared, never inferred (RDPG-ANALYSIS-009). Spellings can show that a decomposition is possible, but only the grammar can say where it is legal and which one it wants: Rill's angle mode splits `>>=` into `>`, `>`, `=` while ordinary expressions still see one assignment operator. Exact concatenation and fixed widths let the runtime give each part its real source span. The two limits on split rules in RDPG-ANALYSIS-018(4) are by design; there is no commitment to remove them unless a case is made.
 
 Only a virtual suffix takes a `@guard` (RDPG-ANALYSIS-006(2)). Other operators are selected by their token; a virtual suffix needs a predicate to recognise what a token alone cannot, such as TypeScript's postfix increment only when no line break intervenes. A guard on another fixity would claim to constrain a path that never consults it.
 
@@ -80,7 +80,7 @@ Plan building receives both the lowered model and the analysis snapshot. The sou
 
 ### RDPG-ANALYSIS-003 — FIRST/FOLLOW/NULLABLE are a bounded fixed point with @first injection
 
-1. NULLABLE, FIRST, and FOLLOW are each computed to a fixed point over per-rule token sets, in that order; a rule carrying an explicit `@first(...)` declaration is seeded into FIRST directly rather than derived from its productions, and that seeded set then propagates into any BNF rule referencing the rule.
+1. NULLABLE, FIRST, and FOLLOW are each computed to a fixed point over per-rule token sets, in that order; the tokens of an explicit `@first(...)` declaration are then added to whatever FIRST the rule's productions give it (none, for an operator rule), and the result propagates into any BNF rule referencing the rule.
 
 2. NULLABLE, FIRST, and FOLLOW over BNF, the separate FIRST2 pair computation used by the trailing-separator repeat split, and the FIRST_k and FOLLOW_k string computations used by `@ll(k)` each have an iteration budget. Exhausting it raises a hard error. The subsequent FIRST propagation and the FOLLOW propagation through operator tables run until their sets stop changing.
 
@@ -98,7 +98,7 @@ Plan building receives both the lowered model and the analysis snapshot. The sou
 
 ### RDPG-ANALYSIS-005 — A trailing-separator repeat disambiguates one token past the separator
 
-1. A repeat rule with exactly one epsilon production, where every other production ends in self-recursion, splits its LL entries into a body set (continue the loop) and an exit set (stop at epsilon); when the separator token alone does not decide, the token that follows the separator does — another element continues the loop, a closing token or a second separator exits it.
+1. A repeat rule with exactly two productions, one epsilon and one that ends in self-recursion, splits its LL entries into a body set (continue the loop) and an exit set (stop at epsilon); when the separator token alone does not decide, the token that follows the separator does — another element continues the loop, a closing token or a second separator exits it. A repeat over several alternatives is dispatched as RDPG-ANALYSIS-004(2) says.
 
 2. Plan building's loop lowering realizes this split as the loop's body-continue versus exit-stop peeked entries, checking the second peeked token before consuming the separator.
 
@@ -203,7 +203,7 @@ Every analysis run checks four independent structural properties: at most one `@
 
 3. Nothing else gains the composite. A caller that reaches the same productions without the split keeps the whole token: `[ List ]` is skipped at a composite that `[ @split(open, List) ]` enters. A composite of a mode the rule does not declare, and one whose first part does not begin the rule, do not enter it.
 
-4. Reference: Three limits. A rule that declares `@first(...)` begins with exactly the tokens it lists, so a rule with both `@first` and `@split` gains a composite only by listing it. An `@ll(k)` decision of two or more tokens reads its lookahead as its caller reads it and is not extended. And the composites are added from the rule's whole FIRST set, so where the rule leads with another rule that declares a different mode, the outer mode's composites are added though the inner rule will read the token.
+4. Reference: A rule with both `@first(...)` and `@split` gains the composites of the tokens it lists as well. Two limits. An `@ll(k)` decision of two or more tokens reads its lookahead as its caller reads it and is not extended. And the composites are added from the rule's whole FIRST set, so where the rule leads with another rule that declares a different mode, the outer mode's composites are added though the inner rule will read the token.
 
 ### RDPG-ANALYSIS-019 — A `@sealed` rule is planned to end its operand
 
