@@ -106,9 +106,9 @@ AST nodes carry monotonically increasing identifiers. Leaf nodes use token spans
 
 2. Within an operator entry, a `-> ref` suffix-rule mapping is syntactically valid only under `@suffix` fixity, and is itself optional even there — using `->` under any other fixity is a hard `PARSE` error.
 
-4. In a `@left` or `@right` declaration, `@over(N)` may follow the precedence; RDPG-ANALYSIS-020(5) says what it means. On any other fixity it is a `PARSE` error.
-
 3. Each operator entry may independently carry an optional `@virtual` marker and an optional `@guard` clause, in that order, after the optional suffix mapping.
+
+4. In a `@left` or `@right` declaration, `@over(N)` may follow the precedence; RDPG-ANALYSIS-020(5) says what it means. On any other fixity it is a `PARSE` error.
 
 ### RDPG-GRAMMAR-008 — Guard clause grammar
 

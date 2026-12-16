@@ -122,11 +122,11 @@ Plan building receives both the lowered model and the analysis snapshot. The sou
 
 1. The guard plans, patterns, and rules retained for emission are exactly those reachable from guard expressions actually attached to Pratt suffixes on reachable target rules, together with those attached to reachable rules themselves: required guard-plan indices come from those live suffixes and live rule guards, required patterns from walking each required plan's expression tree, and required rules by following each required pattern's backing rule through BNF productions.
 
+2. A grammar with no live rule guards and no live suffix guards retains none of these three sets. An LL-only grammar with a reachable rule guard still retains its required guard surface. Renumbering retained guard plans into a dense index range is a plan-building concern and is not performed during analysis.
+
 3. A required rule that is an `@op` target has no BNF productions to follow, so walking it instead pulls in that operator table's atom rule and every suffix rule it can select — a token suffix by its rule and a virtual suffix by the backing rule of the pattern its guard selects — so a guard that trial-parses into an operator-precedence expression has every rule it needs.
 
 4. A rule that a required guard's trial parse reaches may carry a guard of its own, which the trial copy of a decision consults (RDPG-ANALYSIS-016(1)). That guard is required too, whether or not any production the start rule reaches names its rule, and so are the patterns and rules it requires in turn.
-
-2. A grammar with no live rule guards and no live suffix guards retains none of these three sets. An LL-only grammar with a reachable rule guard still retains its required guard surface. Renumbering retained guard plans into a dense index range is a plan-building concern and is not performed during analysis.
 
 ### RDPG-ANALYSIS-009 — @split composite-token decomposition is validated exactly, not inferred
 
