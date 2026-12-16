@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>GrammarGraph Projection</title>
+<article id="Z2TCQN1VZ2" data-kind="note">
+<h1>GrammarGraph Projection</h1>
+<p><code>GrammarModel</code> holds the facts used to build a <code>ParserPlan</code>.</p>
+<p><code>GrammarGraph</code> is a read-only projection of that model for analysis/navigation scenarios.</p>
+<section id="XR0RZWYAFS" data-kind="section">
+<h2>Implementation relationship</h2>
+<ul>
+<li>Planning input: <code>GrammarModel</code> and <code>AnalysisResult</code></li>
+<li>Read-only navigation projection: <code>GrammarGraph</code></li>
+<li>Direction: one-way (<code>GrammarModel -&gt; GrammarGraph</code>)</li>
+<li>The projection exposes its collections through read-only interfaces.</li>
+<li>The emit program builder reads the parser plan, and the C# backend reads the resulting emit sections.</li>
+</ul>
+</section>
+<section id="ACM928DW5J" data-kind="section">
+<h2>Materialization and Caching</h2>
+<p>Use <code>GrammarGraphView.GetOrBuild(grammarModel, interner)</code>.</p>
+<p>Behavior:</p>
+<ul>
+<li>First call for a specific <code>GrammarModel</code> instance builds the graph.</li>
+<li>Subsequent calls with that model and the same interner return the cached projection.
+Supplying a different interner for the same model throws <code>InvalidOperationException</code>.</li>
+<li>Caching is instance-scoped using <code>ConditionalWeakTable</code> (no global retention of model lifetime).</li>
+</ul>
+</section>
+<section id="Y00Z0V96BX" data-kind="section">
+<h2>Projection Scope</h2>
+<p>Current projected structures include:</p>
+<ul>
+<li>Symbols (tokens, rules, patterns, OP specs)</li>
+<li>BNF rules, productions, and symbols</li>
+<li>Rule policies (<code>@start</code>, <code>@ll</code>, <code>@first</code>, <code>@recover</code>)</li>
+<li>Pratt plans/operators/suffixes</li>
+<li>Guard plans and guard expression/atom payloads</li>
+<li>Recovery token/rule sets</li>
+</ul>
+</section>
+<section id="836WM8MPFE" data-kind="section">
+<h2>Non-Goals</h2>
+<ul>
+<li><code>GrammarGraph</code> is not a replacement IR for planning.</li>
+<li>No reverse synchronization (<code>GrammarGraph -&gt; GrammarModel</code>) is supported.</li>
+<li>Backend codegen is not expected to depend on <code>GrammarGraph</code>.</li>
+</ul>
+</section>
+<section id="XDY136BZG9" data-kind="section">
+<h2>Usage Guidance</h2>
+<p>Use <code>GrammarGraph</code> when you need:</p>
+<ul>
+<li>Analysis-oriented traversal ergonomics</li>
+<li>Debug tooling views</li>
+<li>Structural inspection without mutating planner state</li>
+</ul>
+<p>Use <code>GrammarModel</code> when you need:</p>
+<ul>
+<li>Any production lowering/planning behavior</li>
+<li>Runtime table computation</li>
+<li>Building the parser plan that feeds emission</li>
+</ul>
+</section>
+</article>

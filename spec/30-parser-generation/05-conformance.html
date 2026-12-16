@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>Conformance</title>
+<article id="RDPG-CONFORM" data-kind="specification">
+<h1>Conformance</h1>
+<table data-kind="front-matter">
+<tr><th>title</th><td>Conformance</td></tr>
+<tr><th>part</th><td>parser-generation</td></tr>
+<tr><th>authority</th><td>NORMATIVE</td></tr>
+<tr><th>version</th><td>0.1</td></tr>
+<tr><th>conformance</th><td>VERIFIED</td></tr>
+<tr><th>replaces</th><td></td></tr>
+<tr><th>depends-on</th><td><ul><li>RDPG-INDEX</li></ul></td></tr>
+</table>
+<p>This chapter specifies the evidence required to assess grammar parsing, analysis, planning, generated output, and consumer integration against chapters 01–04.</p>
+<p>Evidence is classified as structural validation, golden or snapshot comparison, generated-runtime execution, or downstream integration.
+A conformance claim must identify the category it covers; static output comparison does not establish executed behavior.</p>
+<section id="BNZ3GM8HK4" data-kind="section">
+<h2>Why conformance is split this way</h2>
+<p>The consumer owns the integration evidence for its language (RDPG-CONFORM-009(1), (3)).
+Only the consumer combines its real grammar, token handling, sink and later compiler stages.
+A fixture can prove that rdpg executes a split or an operator correctly; only the Rill compiler can show that real programs produce the syntax and diagnostics Rill promises, and keeping those tests there keeps their expected results under the authority that can change the language.</p>
+<p>Whether a failure is a diagnostic or an exception depends on who can fix the input (RDPG-CONFORM-004(3), RDPG-CONFORM-005(3), RDPG-CONFORM-006(2)).
+A grammar author can correct an invalid split or guard argument, so rdpg reports a diagnostic at that construct.
+A dangling ID or illegal terminator in a plan rdpg built means generation itself broke an invariant; the validator throws, and the Roslyn adapter reports it as <code>RDPG900</code>.
+Contract validation builds all its ID sets before the first check, so the fixed order (RDPG-CONFORM-004(2)) decides only which defect is reported first: generally a broken table before the instructions that use it.</p>
+<p>Every case ends in an explicit terminator (RDPG-CONFORM-005(1), (2)) because a token expectation or a call alone cannot say whether execution returns or continues the surrounding construct.
+A loop has its own continuation point, so its endings are <code>Return</code> and <code>LoopContinue</code>; <code>CaseTransfer</code> belongs to dispatch and optional cases and would give a loop the wrong control flow.</p>
+<p>The trailing-separator check is verified at two levels (RDPG-CONFORM-007(2)) because either stage could lose it.
+In <code>[1,2]</code> the repeat owns the comma; in <code>[1,]</code> it must leave the comma for the optional trailing separator.
+The plan test checks that comma-plus-item enters the loop and comma-plus-<code>]</code> exits; the emitted-source test checks that the C# looks at the second token before consuming the first.
+Stage boundaries are a conformance rule (RDPG-CONFORM-001) because empty tables are observable evidence that a stage kept its contract: a caller can inspect or rehydrate analysis facts without picking up executable decisions from an earlier run, and the tests catch such leakage even when a full build happens to render correct C#.</p>
+</section>
+<section id="94DVDR6SH8" data-kind="section">
+<h2>Model</h2>
+<p>The four evidence categories cover different properties.
+A claim about one category must not be used as evidence for another category without the corresponding checks.</p>
+<pre><code data-lang="mermaid">flowchart TD
+    A["Structural pipeline tests\n(stage boundaries, determinism,\nhydration, graph projection,\ncontract validators)"]
+    B["Golden/snapshot regression\n(DSL, dispatch/token-set\nfragments, emitted C#)"]
+    C["Executed generated-runtime test"]
+    D["Downstream freshness + Rill\nintegration evidence\n(rill-compiler)"]
+
+    A --&gt; T["Generated parser trusted"]
+    B --&gt; T
+    C --&gt; T
+    D --&gt; T</code></pre>
+<p>Rdpg owns structural, generated-text, and generated-runtime checks for its fixtures.
+A downstream consumer owns freshness and language-integration evidence for its generated parser.</p>
+</section>
+<section id="6YA83HCJRJ" data-kind="section">
+<h2>Rules and invariants</h2>
+<section id="RDPG-CONFORM-001" data-kind="rule">
+<h3>RDPG-CONFORM-001 — Pipeline stage ownership boundaries</h3>
+<ol>
+<li id="RDPG-CONFORM-001(1)" data-kind="clause">
+<p>Each stage of the grammar-to-parser pipeline produces only the artifacts that belong to it.</p>
+</li>
+<li id="RDPG-CONFORM-001(2)" data-kind="clause">
+<p>The grammar stage yields an empty LL decision-plan table, an empty recovery-rule set, and an empty guard-pattern dispatch table.</p>
+</li>
+<li id="RDPG-CONFORM-001(3)" data-kind="clause">
+<p>The analysis stage adds FIRST/FOLLOW/reachable-rule facts but still produces no dispatch plans.</p>
+</li>
+<li id="RDPG-CONFORM-001(4)" data-kind="clause">
+<p>The plan stage is the first to produce an executable <code>PlanDispatch</code> operation, and a stage that leaks another stage's artifacts or withholds its own is a conformance failure.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONFORM-002" data-kind="rule">
+<h3>RDPG-CONFORM-002 — Deterministic rebuild and fact hydration</h3>
+<ol>
+<li id="RDPG-CONFORM-002(1)" data-kind="clause">
+<p>Building the parser plan twice from the same analyzed grammar model produces an identical LL-decision-plan count and identical pretty-printed DSL text, with no error-severity diagnostics from either build.</p>
+</li>
+<li id="RDPG-CONFORM-002(2)" data-kind="clause">
+<p>Rehydrating previously-computed analysis facts onto a freshly parsed and lowered grammar model reproduces the original Nullable/First/Follow/Follow2 bitsets, rule token sets, reachable-rule ids, and the three guard-required id sets bit-for-bit.</p>
+</li>
+<li id="RDPG-CONFORM-002(3)" data-kind="clause">
+<p>Analysis and planning behave as pure functions of the grammar model: same input, same output, no accumulated residue between runs.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONFORM-003" data-kind="rule">
+<h3>RDPG-CONFORM-003 — Grammar-graph projection conformance</h3>
+<ol>
+<li id="RDPG-CONFORM-003(1)" data-kind="clause">
+<p>The projected grammar graph embeds correct parent/child links for productions, non-terminal rule references, and Pratt/guard suffix links.
+Its element counts equal the packed HIR collections it was built from, and projecting the same grammar model twice yields the same graph.</p>
+</li>
+<li id="RDPG-CONFORM-003(2)" data-kind="clause">
+<p>The graph view is cached per grammar-model instance rather than recomputed on each access.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONFORM-004" data-kind="rule">
+<h3>RDPG-CONFORM-004 — Emitted-program referential integrity</h3>
+<ol>
+<li id="RDPG-CONFORM-004(1)" data-kind="clause">
+<p>Every identifier an emitted parser program references — token, token set, decision plan, guard plan (including one reachable only via a virtual suffix), rule, and OP scope — must resolve within that same program.</p>
+</li>
+<li id="RDPG-CONFORM-004(2)" data-kind="clause">
+<p>Contract validation must check token tables, split policies, decision-plan coverage, guard-plan coverage, recovery contracts, Pratt call-ref validity, and per-unit contracts, in that order, over a <code>ParserDslProgram</code> view of the emitted sections.</p>
+</li>
+<li id="RDPG-CONFORM-004(3)" data-kind="clause">
+<p>A dangling or out-of-range reference throws <code>InvalidOperationException</code> naming the specific missing id, rather than surfacing later as a runtime surprise.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONFORM-005" data-kind="rule">
+<h3>RDPG-CONFORM-005 — Dispatch, loop, and optional-case shape validation</h3>
+<ol>
+<li id="RDPG-CONFORM-005(1)" data-kind="clause">
+<p>A dispatch case and an optional-tokens case in a parser plan must end in a <code>Return</code> or <code>CaseTransfer</code> operation; a loop case must end in a <code>Return</code> or <code>LoopContinue</code> operation.</p>
+</li>
+<li id="RDPG-CONFORM-005(2)" data-kind="clause">
+<p>Ending in any other operation — a bare token-expectation or rule-call action with no explicit terminator, or a loop case ending in <code>CaseTransfer</code> — is rejected before the plan is trusted for emission.</p>
+</li>
+<li id="RDPG-CONFORM-005(3)" data-kind="clause">
+<p>Plan validation must enforce this per-context rule across every function's dispatch, loop, and optional-tokens cases and across Pratt atom/local-rule dispatch cases, throwing <code>InvalidOperationException</code> naming the rule id and case index on violation.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONFORM-006" data-kind="rule">
+<h3>RDPG-CONFORM-006 — Mechanism-specific structural and diagnostic conformance</h3>
+<ol>
+<li id="RDPG-CONFORM-006(1)" data-kind="clause">
+<p>Conformance evidence must cover acceptance and diagnostic paths for split policies and guard-atom argument shapes, including <code>@any</code>, <code>@sequence</code>, <code>@try</code>, pattern arguments, and token arguments.</p>
+</li>
+<li id="RDPG-CONFORM-006(2)" data-kind="clause">
+<p>Diagnostic cases must include duplicate split declarations, wrong split arity, failure to reconstruct the composite token spelling, variable-width split tokens, and an unknown split mode in a guard.
+These cases must produce diagnostics rather than uncaught exceptions.</p>
+</li>
+<li id="RDPG-CONFORM-006(3)" data-kind="clause">
+<p>Grammar-source recovery tests must verify continuation past malformed <code>@tokens</code>, <code>@ll</code>, and <code>@op</code> constructs at the next token group, rule declaration, or following rule, respectively.</p>
+</li>
+<li id="RDPG-CONFORM-006(4)" data-kind="clause">
+<p>Token-stream mark tests must verify failure on commit after disposal, repeated commit, and commit or disposal outside strict nesting order.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONFORM-007" data-kind="rule">
+<h3>RDPG-CONFORM-007 — Golden and snapshot regression coverage</h3>
+<ol>
+<li id="RDPG-CONFORM-007(1)" data-kind="clause">
+<p>Parser-generation output must be regression-tested against checked-in golden text at multiple levels: parser-event DSL for base, Pratt, and split grammars; per-kind dispatch-decision and token-set/recovery-branch fragments; and full emitted C# source for three representative fixture grammars.</p>
+</li>
+<li id="RDPG-CONFORM-007(2)" data-kind="clause">
+<p>A specific planning decision — the two-token boundary check before consuming a separator in a Pratt-local separated repeat with a trailing separator — must be verified directly at the plan level and in the emitted C# text.</p>
+</li>
+<li id="RDPG-CONFORM-007(3)" data-kind="clause">
+<p>Every golden file must have exactly one update path, gated by <code>RDPG_UPDATE_SNAPSHOTS</code>.
+The update and skip conditions both require the exact value <code>1</code>, making update mode and verify mode mutually exclusive within one test run.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONFORM-008" data-kind="rule">
+<h3>RDPG-CONFORM-008 — Executed generated-runtime evidence</h3>
+<ol>
+<li id="RDPG-CONFORM-008(1)" data-kind="clause">
+<p>Executed evidence is required: generated C# parser source must be compiled and run, not merely inspected.</p>
+</li>
+<li id="RDPG-CONFORM-008(2)" data-kind="clause">
+<p>Parsers generated from the fixture grammars are checked in beside the runtime's tests and compiled against <code>Rdpg.Runtime</code> with them.
+A test regenerates each one and requires it to match the checked-in file.
+The executing tests cover nested split scopes, exact virtual-part spans, operators left unsplit outside scope, guard-lookahead rollback and commit, a virtual suffix parsing outside its guard's split, a guard's trial parse through a rule's own split, recovery reaching end-of-input within a composite token and within a repetition, several tokens of lookahead, <code>@newline</code> and conditional candidates, soft acceptance, the event stream an operator binding produces, and the nesting limit.
+A generated lexer is checked in and run the same way; its tests cover keywords, the longest match, recovery forms, trivia and line breaks, every condition, modes and frames, <code>@eof</code>, and invalid characters (RDPG-LEX).</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONFORM-009" data-kind="rule">
+<h3>RDPG-CONFORM-009 — Downstream freshness and Rill-language integration evidence</h3>
+<ol>
+<li id="RDPG-CONFORM-009(1)" data-kind="clause">
+<p>Freshness and Rill-language integration evidence must be supplied by the consuming component.
+It generates the lexer and parser it compiles with rdpg's source generator (RDPG-SOURCEGEN) on every build.</p>
+</li>
+<li id="RDPG-CONFORM-009(2)" data-kind="clause">
+<p>Reference: A parser generated by the build cannot be stale, so it needs no separate freshness check.
+A checked-in snapshot is checked by regenerating the lexer and parser and comparing their text with it.</p>
+</li>
+<li id="RDPG-CONFORM-009(3)" data-kind="clause">
+<p>Integration evidence must cover module, function, and expression recognition; generic angle-bracket splitting; contextual spellings; delimiter recovery; and parsing the three standard-library fixtures.</p>
+</li>
+<li id="RDPG-CONFORM-009(4)" data-kind="clause">
+<p>Event-sink evidence must cover parent/child ownership, end-marker and lookahead requirements, deterministic child ordering, and skipped tokens becoming typed error nodes.</p>
+</li>
+</ol>
+</section>
+</section>
+<section id="KF2C8D8XCB" data-kind="section">
+<h2>Conformance</h2>
+<table>
+<thead>
+<tr><th>Rule</th><th>Evidence</th><th>Level</th></tr>
+</thead>
+<tbody>
+<tr id="BSRMHFD8HF" data-kind="table-row"><td>RDPG-CONFORM-001</td><td><code>PipelineBoundaryTests</code> (3 dedicated methods, one per stage)</td><td>structural</td></tr>
+<tr id="AYMK27WXFX" data-kind="table-row"><td>RDPG-CONFORM-002</td><td><code>PipelineIdempotencyTests</code>, <code>AnalysisHydrationTests</code></td><td>structural</td></tr>
+<tr id="EKSAAF419K" data-kind="table-row"><td>RDPG-CONFORM-003</td><td><code>GrammarGraphProjectionTests</code> (5 methods: production/rule links, Pratt/guard suffix links, packed-HIR count parity, build determinism, per-model view caching)</td><td>structural</td></tr>
+<tr id="QZ4K99DQVB" data-kind="table-row"><td>RDPG-CONFORM-004</td><td><code>EmitProgramContractValidator</code> + <code>EmitProgramContractValidatorTests</code> (4 corruption cases, exact messages)</td><td>structural</td></tr>
+<tr id="47V1XE5FFZ" data-kind="table-row"><td>RDPG-CONFORM-005</td><td><code>PlanDispatchCaseValidator</code> + <code>PlanDispatchCaseMaterializationTests</code> (accept across dispatch/loop/optional + 4 reject shapes, one nested in another case)</td><td>structural</td></tr>
+<tr id="M5ZS965GJ6" data-kind="table-row"><td>RDPG-CONFORM-006</td><td><code>SplitPolicyAnalysisTests</code>, <code>GuardAtomValidationTests</code>, <code>ParserRecoveryTests</code>, <code>TokenStreamMarkLifecycleTests</code></td><td>structural</td></tr>
+<tr id="9A8548AS3N" data-kind="table-row"><td>RDPG-CONFORM-007</td><td><code>GenerationOutputParityTests</code>, <code>ParserDslGoldenTests</code>, <code>DispatchPlanGoldenTests</code>, <code>TokenSetSnapshotTests</code>, <code>TrailingSeparatorListPlanningTests</code>, <code>SnapshotUpdateTests</code> (single gated path); proves generated text only, never executed behavior (see RDPG-CONFORM-008)</td><td>structural</td></tr>
+<tr id="NFT65H2F38" data-kind="table-row"><td>RDPG-CONFORM-008</td><td><code>Rdpg.Runtime.Tests</code> compiles checked-in generated parsers against the runtime and runs them; <code>GeneratedFixtureFreshnessTests</code> keeps them current</td><td>executable</td></tr>
+<tr id="8RWY0YGVF7" data-kind="table-row"><td>RDPG-CONFORM-009</td><td>the compiler's syntax projects reference <code>Rdpg.SourceGenerator</code> and list their grammar as an additional file; <code>ParserIntegrationTests</code>, <code>SyntaxOwnershipTests</code> — all owned by the compiler component under <code>compiler/</code>, not by <code>rdpg/</code></td><td>structural and executable</td></tr>
+</tbody>
+</table>
+</section>
+</article>

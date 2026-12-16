@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>Analysis and planning</title>
+<article id="RDPG-ANALYSIS" data-kind="specification">
+<h1>Analysis and planning</h1>
+<table data-kind="front-matter">
+<tr><th>title</th><td>Analysis and planning</td></tr>
+<tr><th>part</th><td>parser-generation</td></tr>
+<tr><th>authority</th><td>NORMATIVE</td></tr>
+<tr><th>version</th><td>0.2</td></tr>
+<tr><th>conformance</th><td>VERIFIED</td></tr>
+<tr><th>replaces</th><td></td></tr>
+<tr><th>depends-on</th><td><ul><li>RDPG-INDEX</li></ul></td></tr>
+</table>
+<p>This chapter specifies the Analysis and Plan-building stages of the Rdpg pipeline: turning a lowered <code>GrammarModel</code> into an <code>AnalysisResult</code> snapshot of derived grammar facts, then applying the snapshot to a lowered model to build a <code>ParserPlan</code> ready for neutral-model emission.
+In scope: LL(1)/LL(k) lookahead computation and dispatch-conflict resolution, Pratt/<code>@op</code> precedence lowering, guard-expression liveness and required-surface computation, <code>@start</code>-rooted reachability pruning, <code>@split</code> composite-token decomposition, structural grammar validation, and the plan-stage dispatch/loop/optional lowering and terminal-action materialization that turns those facts into executable dispatch.</p>
+<p>It does not own the grammar meta-language's own lexing/syntax/attribute extraction that produces the <code>GrammarModel</code> in the first place (chapter 01), nor the generated parser's runtime recovery/execution contract or host-facing emitted contract (chapters 03-04).
+Guard evaluation and trial parsing at runtime are outside this chapter; this chapter specifies the compile-time representation supplied to that runtime.</p>
+<section id="2TH4GXTZNP" data-kind="section">
+<h2>Why LL, and where it stops</h2>
+<p>rdpg generates recursive-descent parsers for LL(k) grammars.
+It accepts some ambiguity and settles it by fixed rules.
+In the dangling <code>else</code>, an optional part that can take a token takes it, so the <code>else</code> binds to the nearest <code>if</code> (RDPG-ANALYSIS-004(2)); and a production that takes a token only conditionally is tried before the unconditional choice (RDPG-ANALYSIS-015).
+Other ambiguity the grammar settles itself, with <code>@ll(k)</code> lookahead, guards and soft tokens.
+Whatever is left is an <code>LL_CONFLICT</code> error (RDPG-ANALYSIS-004(4)).</p>
+<p>A production that recurses on its own leftmost symbol would recurse before consuming any input, so left recursion is an error (RDPG-RECOVERY-009).
+A grammar usually needs left recursion to build an operator expression tree.
+For that, rdpg provides a safe escape from LL parsing into a Pratt binding-power parse through the <code>@op</code> block (RDPG-GRAMMAR-007, RDPG-ANALYSIS-006, RDPG-ANALYSIS-017).</p>
+</section>
+<section id="5KWHPPZ0HY" data-kind="section">
+<h2>Why analysis and planning are separate</h2>
+<p>Analysis runs the conflict planner so that a grammar author gets <code>LL_CONFLICT</code> even when only analysis is requested, then keeps facts rather than plans (RDPG-ANALYSIS-001(1), (2), RDPG-ANALYSIS-002(1), (2)).
+Persisting only facts lets planning reproduce its decisions on a clean model without inheriting mutable planner state.
+A fresh model is supported, not required: a normal build passes the same model and its snapshot on to planning.</p>
+<p>The Pratt candidate order and tie rules (RDPG-ANALYSIS-017(1), (2)) follow the usual way of writing a Pratt parser.
+Binding power decides whether an operator is eligible at the current depth; fixity order resolves competing readings at the same cursor, so that a guarded generic-call suffix such as Rill's <code>&lt;T&gt;(x)</code> is tried before <code>&lt;</code> is taken as a comparison.
+The inclusive tie allows equal-power continuation, and <code>bp + 1</code> against <code>bp</code> on the right operand gives left against right associativity.</p>
+<p>Leveled tables and sealing change what may follow an operand.
+TypeScript needs leveling to keep a tight call suffix from attaching to a looser cast, and sealing for arrow functions.
+They are opt-in so that a grammar asking for neither keeps its old loop and pays for neither check (RDPG-ANALYSIS-019(2), RDPG-ANALYSIS-020(4)).
+That promise belongs to these two features; there is no general rule that a change leaves generated output unchanged, and none should be inferred.</p>
+<p><code>@split</code> is declared, never inferred (RDPG-ANALYSIS-009).
+Spellings can show that a decomposition is possible, but only the grammar can say where it is legal and which one it wants: Rill's angle mode splits <code>&gt;&gt;=</code> into <code>&gt;</code>, <code>&gt;</code>, <code>=</code> while ordinary expressions still see one assignment operator.
+Exact concatenation and fixed widths let the runtime give each part its real source span.
+The two limits on split rules in RDPG-ANALYSIS-018(4) are by design; there is no commitment to remove them unless a case is made.</p>
+<p>Only a virtual suffix takes a <code>@guard</code> (RDPG-ANALYSIS-006(2)).
+Other operators are selected by their token; a virtual suffix needs a predicate to recognise what a token alone cannot, such as TypeScript's postfix increment only when no line break intervenes.
+A guard on another fixity would claim to constrain a path that never consults it.</p>
+</section>
+<section id="64XA5ZTRTA" data-kind="section">
+<h2>Model</h2>
+<pre><code data-lang="mermaid">flowchart TB
+    GM["GrammarModel (from lowering)"]
+    subgraph Analysis["AnalysisPipeline.Analyze (fixed order)"]
+        P1["Split-policy validation"] --&gt; P2["LL-set computation"]
+        P2 --&gt; P3["Recovery-token-set computation"]
+        P3 --&gt; P4["Reachability"]
+        P4 --&gt; P5["Guard-liveness optimization"]
+        P5 --&gt; P6["Structural validation"]
+        P6 --&gt; CD["ConflictPlanner (emitDiagnostics: true)\nLL_CONFLICT surfaced, plans discarded"]
+    end
+    GM --&gt; Analysis
+    CD --&gt; AR["AnalysisResult.Capture\n(snapshot)"]
+
+    AR -. HydrateAnalyzedFactsInto .-&gt; GM2["GrammarModel for planning"]
+    GM --&gt; GM2
+    subgraph Plan["PlanBuilder.Build"]
+        CD2["ConflictPlanner (emitDiagnostics: false)\ndecision plans persisted"] --&gt; RE["Recovery emission sets"]
+        RE --&gt; GC["GuardCompactor + GuardDispatchPlanner"]
+        GC --&gt; FN["Functions / loops / optionals / Pratt tables"]
+        FN --&gt; VAL["PlanDispatchCaseValidator.Validate"]
+    end
+    GM2 --&gt; Plan
+    VAL --&gt; PP["ParserPlan (immutable)"]</code></pre>
+<p>Plan building receives both the lowered model and the analysis snapshot.
+The source generator passes the model it analyzed.
+Plan building reapplies the snapshot before it shapes executable decisions.</p>
+</section>
+<section id="1PHCJHRMHX" data-kind="section">
+<h2>Rules and invariants</h2>
+<section id="RDPG-ANALYSIS-001" data-kind="rule">
+<h3>RDPG-ANALYSIS-001 — Analysis runs a fixed pass order and commits to no dispatch shape</h3>
+<ol>
+<li id="RDPG-ANALYSIS-001(1)" data-kind="clause">
+<p>Analysis runs six passes over a <code>GrammarModel</code> in a fixed order — split-policy validation, LL-set computation, recovery-token-set computation, reachability, guard-liveness optimization, then structural validation.
+Split policy comes first because FIRST sets read the split mappings (RDPG-ANALYSIS-018).
+It then runs the same conflict/decision-planning logic plan building uses, but only to surface <code>LL_CONFLICT</code> diagnostics: the resulting LL decision plans are never part of the <code>AnalysisResult</code> snapshot, and are cleared from the shared <code>GrammarModel</code> immediately after the snapshot is captured.</p>
+</li>
+<li id="RDPG-ANALYSIS-001(2)" data-kind="clause">
+<p>Analysis therefore commits to no executable dispatch shape of its own; only plan building's later, silent rerun of that same logic persists decision plans for emission.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-002" data-kind="rule">
+<h3>RDPG-ANALYSIS-002 — The analysis snapshot is complete and its rehydration is exact</h3>
+<ol>
+<li id="RDPG-ANALYSIS-002(1)" data-kind="clause">
+<p>The immutable analysis snapshot must contain an independent copy of exactly the analyzed facts a fresh <code>GrammarModel</code> needs to resume planning — nullable/first/follow/follow2 sets, per-rule token sets, reachable-rule ids, required guard plan/pattern/rule ids, LL conflicts, and split mappings — and nothing else.</p>
+</li>
+<li id="RDPG-ANALYSIS-002(2)" data-kind="clause">
+<p>Rehydrating that snapshot into a freshly lowered model reproduces the original analyzed state exactly, and building a <code>ParserPlan</code> twice from the same (model, snapshot) pair is deterministic and leaves the shared model's decision-plan count unchanged between the two builds.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-003" data-kind="rule">
+<h3>RDPG-ANALYSIS-003 — FIRST/FOLLOW/NULLABLE are a bounded fixed point with @first injection</h3>
+<ol>
+<li id="RDPG-ANALYSIS-003(1)" data-kind="clause">
+<p>NULLABLE, FIRST, and FOLLOW are each computed to a fixed point over per-rule token sets, in that order; the tokens of an explicit <code>@first(...)</code> declaration are then added to whatever FIRST the rule's productions give it (none, for an operator rule), and the result propagates into any BNF rule referencing the rule.</p>
+</li>
+<li id="RDPG-ANALYSIS-003(2)" data-kind="clause">
+<p>NULLABLE, FIRST, and FOLLOW over BNF, the separate FIRST2 pair computation used by the trailing-separator repeat split, and the FIRST_k and FOLLOW_k string computations used by <code>@ll(k)</code> each have an iteration budget.
+Exhausting it raises a hard error.
+The subsequent FIRST propagation and the FOLLOW propagation through operator tables run until their sets stop changing.</p>
+</li>
+<li id="RDPG-ANALYSIS-003(3)" data-kind="clause">
+<p>FOLLOW also flows through operator tables, which no BNF production expresses.
+An operator rule is followed by whatever follows it where productions name it.
+That, together with every infix, postfix and suffix operator token and the FIRST tokens of each virtual suffix's backing rule, follows the table's atom rule and each of its suffix rules.
+So a rule an operator table calls recovers toward the tokens that can really come after it, not toward nothing.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-004" data-kind="rule">
+<h3>RDPG-ANALYSIS-004 — LL dispatch is classified per rule, and unresolved conflicts are hard errors</h3>
+<ol>
+<li id="RDPG-ANALYSIS-004(1)" data-kind="clause">
+<p>A rule's productions are classified by the lookahead tokens they claim: a rule where no token is claimed by more than one production dispatches as a single-token switch.</p>
+</li>
+<li id="RDPG-ANALYSIS-004(2)" data-kind="clause">
+<p>An ambiguous two-production epsilon/body repeat rule first tries to split its ambiguous tokens into a distinct continue-loop/exit-loop peek-2 pair; any other ambiguous two-production epsilon/body rule (or a repeat rule whose split attempts fail) instead falls back to a guarded-optional dispatch that routes each ambiguous token to the body production over the epsilon production.
+A rule with one epsilon production and several others, as <code>[ A | B ]</code> lowers to, is dispatched the same way when those others claim no token in common: each ambiguous token goes to whichever of them claims it.</p>
+</li>
+<li id="RDPG-ANALYSIS-004(3)" data-kind="clause">
+<p>A rule declaring <code>@ll(k)</code> with k of 2 or more that isn't resolved by that epsilon/body path dispatches on up to k tokens of lookahead, as RDPG-ANALYSIS-014 specifies.</p>
+</li>
+<li id="RDPG-ANALYSIS-004(4)" data-kind="clause">
+<p>Any token still claimed by more than one production after all of this is a hard <code>LL_CONFLICT</code> error naming <code>@ll(2)</code> or <code>@guarded</code> as the required fix — or, for a rule already declaring <code>@ll(k)</code>, naming the prefixes RDPG-ANALYSIS-014(4) describes — though the model still records a default (first-claiming) production choice for that token so the decision-plan shape stays complete.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-005" data-kind="rule">
+<h3>RDPG-ANALYSIS-005 — A trailing-separator repeat disambiguates one token past the separator</h3>
+<ol>
+<li id="RDPG-ANALYSIS-005(1)" data-kind="clause">
+<p>A repeat rule with exactly two productions, one epsilon and one that ends in self-recursion, splits its LL entries into a body set (continue the loop) and an exit set (stop at epsilon); when the separator token alone does not decide, the token that follows the separator does — another element continues the loop, a closing token or a second separator exits it.
+A repeat over several alternatives is dispatched as RDPG-ANALYSIS-004(2) says.</p>
+</li>
+<li id="RDPG-ANALYSIS-005(2)" data-kind="clause">
+<p>Plan building's loop lowering realizes this split as the loop's body-continue versus exit-stop peeked entries, checking the second peeked token before consuming the separator.</p>
+</li>
+<li id="RDPG-ANALYSIS-005(3)" data-kind="clause">
+<p>When the pair split cannot see the separator — because the separator is a choice such as <code>( ";" | "," )</code> rather than one token — the repeat is split on two tokens of lookahead instead: FIRST_2 of each production followed by FOLLOW_2 of the repeat, as RDPG-ANALYSIS-014(1) computes them, provided no resulting entry is a prefix of another.
+Otherwise the fallback of RDPG-ANALYSIS-004(2) applies.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-006" data-kind="rule">
+<h3>RDPG-ANALYSIS-006 — An @op block requires exactly one @atom and classifies each operator by fixity</h3>
+<ol>
+<li id="RDPG-ANALYSIS-006(1)" data-kind="clause">
+<p>An <code>@op</code> block must resolve its target rule, or the whole block is dropped with an <code>OP_NO_TARGET</code> error.
+It must also discover exactly one <code>@atom</code> rule as its base case: discovering zero at lowering time is an <code>OP_NO_ATOM</code> error, and tagging more than one rule <code>@atom</code> in the same block is an <code>OP_MULTI_ATOM</code> error.</p>
+</li>
+<li id="RDPG-ANALYSIS-006(2)" data-kind="clause">
+<p>Each declared operator then lowers by fixity — prefix, infix-left, infix-right, or postfix — or, for <code>@suffix</code> entries, either an explicit token-to-rule mapping or an <code>@virtual</code> pattern-guarded suffix.
+A <code>@split</code> inside that guard splits only the lookahead the guard reads, so a guard may use any number of split modes; the suffix's backing rule parses under its own split policy, not the guard's. Only a virtual suffix consults a guard: a <code>@guard</code> on any other operator is an <code>OP_GUARD_NOT_VIRTUAL</code> error rather than being ignored.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-007" data-kind="rule">
+<h3>RDPG-ANALYSIS-007 — Reachability from @start gates guard-liveness and plan/function emission</h3>
+<ol>
+<li id="RDPG-ANALYSIS-007(1)" data-kind="clause">
+<p>Only rules transitively reachable from the grammar's <code>@start</code> rule(s) — through BNF productions and Pratt atom/local/virtual-suffix rules — feed guard-liveness computation and plan/function emission; unreachable rules are pruned from both.</p>
+</li>
+<li id="RDPG-ANALYSIS-007(2)" data-kind="clause">
+<p>The analysis stage's own recovery-token-set computation runs before reachability is known and computes token sets for every BNF rule; reachability only prunes recovery sets later, when plan building compacts those per-rule token sets into the emitted recovery rule sets.</p>
+</li>
+<li id="RDPG-ANALYSIS-007(3)" data-kind="clause">
+<p>A grammar that declares no <code>@start</code> rule is treated as though every declared rule were reachable, rather than pruning everything to nothing.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-008" data-kind="rule">
+<h3>RDPG-ANALYSIS-008 — The guard-required surface is the minimal live set reachable from live suffixes</h3>
+<ol>
+<li id="RDPG-ANALYSIS-008(1)" data-kind="clause">
+<p>The guard plans, patterns, and rules retained for emission are exactly those reachable from guard expressions actually attached to Pratt suffixes on reachable target rules, together with those attached to reachable rules themselves: required guard-plan indices come from those live suffixes and live rule guards, required patterns from walking each required plan's expression tree, and required rules by following each required pattern's backing rule through BNF productions.</p>
+</li>
+<li id="RDPG-ANALYSIS-008(2)" data-kind="clause">
+<p>A grammar with no live rule guards and no live suffix guards retains none of these three sets.
+An LL-only grammar with a reachable rule guard still retains its required guard surface.
+Renumbering retained guard plans into a dense index range is a plan-building concern and is not performed during analysis.</p>
+</li>
+<li id="RDPG-ANALYSIS-008(3)" data-kind="clause">
+<p>A required rule that is an <code>@op</code> target has no BNF productions to follow, so walking it instead pulls in that operator table's atom rule and every suffix rule it can select — a token suffix by its rule and a virtual suffix by the backing rule of the pattern its guard selects — so a guard that trial-parses into an operator-precedence expression has every rule it needs.</p>
+</li>
+<li id="RDPG-ANALYSIS-008(4)" data-kind="clause">
+<p>A rule that a required guard's trial parse reaches may carry a guard of its own, which the trial copy of a decision consults (RDPG-ANALYSIS-016(1)).
+That guard is required too, whether or not any production the start rule reaches names its rule, and so are the patterns and rules it requires in turn.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-009" data-kind="rule">
+<h3>RDPG-ANALYSIS-009 — @split composite-token decomposition is validated exactly, not inferred</h3>
+<p>A <code>@split</code> declaration must resolve to a known split mode and a composite token, decompose into two or more parts, and reference only fixed string-literal tokens whose recorded widths let a generated runtime reconstruct exact source spans; concatenating the declared parts' spellings must equal the composite token's own spelling exactly, and a <code>(mode, composite-token)</code> pair may be declared at most once.</p>
+</section>
+<section id="RDPG-ANALYSIS-010" data-kind="rule">
+<h3>RDPG-ANALYSIS-010 — Structural validation runs unconditionally as the last analysis pass</h3>
+<p>Every analysis run checks four independent structural properties: at most one <code>@start</code> rule is declared (<code>DUPLICATE_START</code> error, <code>NO_START</code> warning if zero); a repeat rule's self-recursive production has a non-nullable prefix, since a nullable prefix before self-recursion risks an infinite loop (<code>REPEAT_NULLABLE</code>); every <code>@op</code> block declares an <code>@atom</code> rule (<code>NO_ATOM</code> warning if not); and every Pratt suffix reference resolves to a valid rule, pattern, and guard (<code>OP_SUFFIX_RULE</code>, <code>UNKNOWN_PATTERN</code>, <code>INVALID_GUARD</code>).</p>
+</section>
+<section id="RDPG-ANALYSIS-011" data-kind="rule">
+<h3>RDPG-ANALYSIS-011 — Every emitted dispatch, loop, and optional case ends in an explicit terminal action</h3>
+<ol>
+<li id="RDPG-ANALYSIS-011(1)" data-kind="clause">Plan building fills in a missing terminal action for any dispatch or optional case that would otherwise fall through (an implicit transfer-to-caller) and for any loop case that would (an implicit continue-looping); a case may otherwise end only in an explicit return or the loop's own continue action.
+It is a build-time failure, not one deferred to emission, for any function's dispatch, loop, or optional case to still lack a valid terminal action after this materialization step runs.</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-012" data-kind="rule">
+<h3>RDPG-ANALYSIS-012 — GrammarModel is mutable through narrow gateways until explicitly finalized</h3>
+<ol>
+<li id="RDPG-ANALYSIS-012(1)" data-kind="clause">
+<p><code>GrammarModel</code> is the single mutable owner of every analyzed and planned fact — symbols, BNF rules, rule policies, Pratt plans, guard plans and required sets, LL sets and decision plans, recovery sets, and split mappings — mutated only through narrow gateway methods.</p>
+</li>
+<li id="RDPG-ANALYSIS-012(2)" data-kind="clause">
+<p>Finalizing it for emission validates that every Pratt-suffix guard-plan index is in range and that every retained guard plan has a defined expression tree, then makes the model immutable; subsequent mutation must fail.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-013" data-kind="rule">
+<h3>RDPG-ANALYSIS-013 — A guarded production is decided by its guard before ordinary LL(1) choice</h3>
+<ol>
+<li id="RDPG-ANALYSIS-013(1)" data-kind="clause">
+<p>A production is guarded when its leading symbol is a nonterminal whose rule carries <code>@guard</code>; a rule with at least one guarded production dispatches as a guarded decision instead of by the classification above.
+A guarded rule that is nullable cannot gate a production, because it does not own the production's whole FIRST set, and is reported as <code>GUARD_NULLABLE_RULE</code> and then ignored.</p>
+</li>
+<li id="RDPG-ANALYSIS-013(2)" data-kind="clause">
+<p>For each lookahead token the guarded productions claiming it are consulted in production order, ahead of every unguarded production claiming the same token.
+A guard that holds selects its production outright.
+A guard that fails removes only that production from the token's candidates.</p>
+</li>
+<li id="RDPG-ANALYSIS-013(3)" data-kind="clause">
+<p>Once every guard for a token has failed, the token falls back to the ordinary LL(1) choice among the productions that are not guarded; where the rule has an epsilon production and no unguarded production claims the token, that epsilon production is the fallback, which is how an optional <code>[ X ]</code> over a guarded <code>X</code> is simply skipped.
+A token with no candidate left is a no-match.</p>
+</li>
+<li id="RDPG-ANALYSIS-013(4)" data-kind="clause">
+<p>Only unguarded productions can conflict with one another: a token claimed by two or more unguarded productions is still a hard <code>LL_CONFLICT</code>, and a token claimed by any number of guarded productions plus at most one unguarded production is not.</p>
+</li>
+<li id="RDPG-ANALYSIS-013(5)" data-kind="clause">
+<p>A production led by a <code>@virtual</code> rule claims no lookahead token.
+The rule's guard is tried, in production order, for any token that no other production of the decision claims, and choosing nothing is a no-match as before.</p>
+</li>
+<li id="RDPG-ANALYSIS-013(6)" data-kind="clause">
+<p>An optional or repeat whose decision guards decide is planned as a rule of its own with a guarded dispatch, called where it is used, rather than inlined as a start-set test that could not consult the guard; choosing none of its productions matches nothing rather than starting recovery.</p>
+</li>
+<li id="RDPG-ANALYSIS-013(7)" data-kind="clause">
+<p>An optional still inlined as a start-set test over a rule <code>X</code> tests every token <code>X</code>'s decision takes, including a token only a guarded candidate claims: once entered, <code>X</code>'s own decision consults the guard.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-014" data-kind="rule">
+<h3>RDPG-ANALYSIS-014 — <code>@ll(k)</code> reads only as much lookahead as settles each production</h3>
+<ol>
+<li id="RDPG-ANALYSIS-014(1)" data-kind="clause">
+<p>Each production of a rule declaring <code>@ll(k)</code> claims every string of at most k tokens it can begin, completed by what may follow the rule: its FIRST_k strings, each shorter one continued by the rule's FOLLOW_k strings and cut to k tokens.
+FOLLOW_k is the end of input after a start rule, and an unseen continuation after a rule that an operator table calls or that no BNF production calls; elsewhere it is derived from the productions that call the rule.</p>
+</li>
+<li id="RDPG-ANALYSIS-014(2)" data-kind="clause">
+<p>An operator rule exposes only its <code>@first</code> tokens, so a string that reaches one stops after its first token with an unseen continuation.
+A string shorter than k that ends at the end of input selects its production whenever no longer string matches the input; a string that ends in an unseen continuation cannot be told apart from any longer string sharing its prefix.</p>
+</li>
+<li id="RDPG-ANALYSIS-014(3)" data-kind="clause">
+<p>The decision reads one more token only below a prefix that more than one production still claims, so each production is selected by the shortest prefix that settles it and a larger k than the grammar needs costs nothing.
+Generated code nests one switch per token read, and input matching no claimed prefix selects no production.</p>
+</li>
+<li id="RDPG-ANALYSIS-014(4)" data-kind="clause">
+<p>A prefix still claimed by more than one production once k tokens have been read, or one where a production's string ends in an unseen continuation while another's goes on, is a hard <code>LL_CONFLICT</code> naming each such prefix and suggesting a larger <code>@ll(k)</code> or <code>@guarded</code>; the model then records the rule's first-claiming production per token, as RDPG-ANALYSIS-004(4) describes.</p>
+</li>
+<li id="RDPG-ANALYSIS-014(5)" data-kind="clause">
+<p>A rule declared inside an <code>@op</code> block takes <code>@ll(k)</code> exactly as an <code>@ll</code> rule does.</p>
+</li>
+<li id="RDPG-ANALYSIS-014(6)" data-kind="clause">
+<p>A string a production claims that begins with a base token is claimed beginning with each of that token's soft tokens as well (RDPG-GRAMMAR-004(3)).
+Where another production claims a string beginning with the soft token itself, the tokens after it decide between them; the soft token is not settled on one token.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-015" data-kind="rule">
+<h3>RDPG-ANALYSIS-015 — A production that takes a token only conditionally is tried before the unconditional choice</h3>
+<ol>
+<li id="RDPG-ANALYSIS-015(1)" data-kind="clause">
+<p>Where two or more productions of a decision claim a token, an unguarded production whose leading rule takes that token only conditionally becomes a candidate tried in production order alongside the guarded ones.
+A leading rule with a <code>@guard</code> needs its guard to hold.
+A leading rule declaring <code>@ll(k)</code> needs the tokens after this one to begin one of its k-token strings, and needs nothing when one of those strings stops at this token.
+Any other leading rule needs whatever each of its productions taking the token needs, and nothing if any of them needs nothing.
+A nullable leading rule needs nothing.</p>
+</li>
+<li id="RDPG-ANALYSIS-015(2)" data-kind="clause">
+<p>After every candidate has failed, the one production left that needs nothing takes the token, or the epsilon production when none is left.
+A token with two or more such productions is still an <code>LL_CONFLICT</code>, and the diagnostic names only the tokens the candidates could not settle.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-016" data-kind="rule">
+<h3>RDPG-ANALYSIS-016 — A guard's trial parse decides as the parser would</h3>
+<ol>
+<li id="RDPG-ANALYSIS-016(1)" data-kind="clause">
+<p>When a guard trial-parses a rule with more than one production, it chooses the production with a trial copy of the rule's own decision.
+That copy reads the same lookahead depth, consults the same guards and conditional candidates, and reads its tokens from the trial position rather than the parser's. The trial does not take the first production that happens to parse.
+A rule with an epsilon production matches nothing when its decision chooses none.
+Guard evaluation receives the trial cursor and limit as specified by <code>RDPG-RECOVERY-018</code>.</p>
+</li>
+<li id="RDPG-ANALYSIS-016(2)" data-kind="clause">
+<p>A trial parse of a rule declaring <code>@split</code> splits composite tokens as the rule's parse function does.
+A split that closes during the trial leaves any token it has begun splitting in parts, so the <code>&gt;&gt;</code> that ends <code>A&lt;B&lt;C&gt;&gt;</code> reads as two closers even though the inner rule's split has closed before the outer rule reads the second one.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-017" data-kind="rule">
+<h3>RDPG-ANALYSIS-017 — Pratt binding power and candidate order</h3>
+<ol>
+<li id="RDPG-ANALYSIS-017(1)" data-kind="clause">
+<p>An operator's declared precedence is its binding power for its fixity; there is no extra fixity offset.
+Parsing starts with minimum binding power zero.
+Prefix parsing consumes its operator then recurses at that prefix's binding power.
+A continuation is eligible when its binding power is greater than or equal to the current minimum.
+Infix-left recurses on its right operand at <code>bp + 1</code>; infix-right recurses at <code>bp</code>.
+Postfix and suffix consume their own token or backing rule and continue without a right-operand recursion.</p>
+</li>
+<li id="RDPG-ANALYSIS-017(2)" data-kind="clause">
+<p>At each continuation cursor, candidates are tested in this order: postfix token, token suffix, virtual suffix, infix token.
+The first eligible match is used, then the loop restarts.
+Virtual suffixes are tested in decreasing precedence and declaration order within a tie.
+Fixity groups are not globally sorted by precedence; their group order still applies when binding powers tie.
+At a tie, prefix recursion can include the continuation because comparison is inclusive.</p>
+</li>
+<li id="RDPG-ANALYSIS-017(3)" data-kind="clause">
+<p>A guard trial uses the same binding powers and recursion thresholds, but first classifies its candidate in fixity-group order and then tests that candidate against the minimum; an ineligible first match ends the continuation instead of considering later groups.
+Trial virtual suffix candidates use declaration order, whereas the ordinary parse uses the precedence ordering of clause 2. This records the current trial behavior; it does not promise identical selection for overlapping virtual guards of different precedence.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-018" data-kind="rule">
+<h3>RDPG-ANALYSIS-018 — A decision enters a split rule on the token the rule will read</h3>
+<ol>
+<li id="RDPG-ANALYSIS-018(1)" data-kind="clause">
+<p>A rule that declares <code>@split(mode)</code>, and the rule rdpg makes for an inline <code>@split(mode, …)</code>, reads its first token with that mode in force.
+So every composite the mode splits whose first part is in the rule's FIRST set is in that FIRST set too, and from there in the FIRST set of each production the rule leads.
+Every decision on one token is planned from FIRST: an optional, a dispatch, a repeat's test to go on, and a guard trial's copy of each (RDPG-ANALYSIS-016) enter the rule on the composite, and the rule then reads it in parts.
+The decision and the rule it enters see the same token.</p>
+</li>
+<li id="RDPG-ANALYSIS-018(2)" data-kind="clause">
+<p>A rule's own choice among its productions is made inside its split and reads the parts.
+Only what stands outside the rule sees the composite.</p>
+</li>
+<li id="RDPG-ANALYSIS-018(3)" data-kind="clause">
+<p>Nothing else gains the composite.
+A caller that reaches the same productions without the split keeps the whole token: <code>[ List ]</code> is skipped at a composite that <code>[ @split(open, List) ]</code> enters.
+A composite of a mode the rule does not declare, and one whose first part does not begin the rule, do not enter it.</p>
+</li>
+<li id="RDPG-ANALYSIS-018(4)" data-kind="clause">
+<p>Reference: A rule with both <code>@first(...)</code> and <code>@split</code> gains the composites of the tokens it lists as well.
+Two limits.
+An <code>@ll(k)</code> decision of two or more tokens reads its lookahead as its caller reads it and is not extended.
+And the composites are added from the rule's whole FIRST set, so where the rule leads with another rule that declares a different mode, the outer mode's composites are added though the inner rule will read the token.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-019" data-kind="rule">
+<h3>RDPG-ANALYSIS-019 — A <code>@sealed</code> rule is planned to end its operand</h3>
+<ol>
+<li id="RDPG-ANALYSIS-019(1)" data-kind="clause">
+<p>A rule declared <code>@sealed</code> (RDPG-GRAMMAR-012) is planned with a seal after its node closes, in its parse function and in its trial copy alike.
+What sealing does at run time is RDPG-RECOVERY-019.</p>
+</li>
+<li id="RDPG-ANALYSIS-019(2)" data-kind="clause">
+<p>Operator loops test for a sealed operand only in a grammar that declares a sealed rule.
+A grammar that declares none generates the parser it generated before.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-ANALYSIS-020" data-kind="rule">
+<h3>RDPG-ANALYSIS-020 — In a leveled table a suffix binds only to an operand as tight as itself</h3>
+<ol>
+<li id="RDPG-ANALYSIS-020(1)" data-kind="clause">
+<p>In the table of a <code>@leveled</code> operator rule, the operand a loop has built has a level: an atom's is above every operator's, and after an operator takes it the level is that operator's binding power, for a prefix, a postfix, a suffix and an infix operator alike.
+A postfix or suffix operator is eligible only when its binding power is no greater than that level.
+So after <code>x as T</code>, where <code>as</code> is a suffix at the level of the relational operators, a call suffix does not apply: <code>(</code> there begins whatever follows the expression.</p>
+</li>
+<li id="RDPG-ANALYSIS-020(2)" data-kind="clause">
+<p>An infix operator is not held to the level: it takes any left operand, as RDPG-ANALYSIS-017 says.
+A postfix or suffix operator no tighter than the level applies to the whole operand, so a loose suffix after an infix operator takes the whole binary expression.</p>
+</li>
+<li id="RDPG-ANALYSIS-020(3)" data-kind="clause">
+<p>A guard's trial parse of a leveled table keeps the level the same way, and a candidate the level rules out is passed over for the next.</p>
+</li>
+<li id="RDPG-ANALYSIS-020(4)" data-kind="clause">
+<p>A table that is not leveled is planned as RDPG-ANALYSIS-017 says and no otherwise: its generated loop is unchanged.</p>
+</li>
+<li id="RDPG-ANALYSIS-020(5)" data-kind="clause">
+<p>In a leveled table an infix declaration may say <code>@over(N)</code> after its precedence (<code>@right 10 @over(130): "="</code>).
+Such an operator does not take a left operand whose level is at least the operator's own binding power and less than N: an operand bound tighter than the operator, but not tight enough.
+An operand looser than the operator, which the loop holds only because it was built in the same loop, is taken as ever.</p>
+</li>
+<li id="RDPG-ANALYSIS-020(6)" data-kind="clause">
+<p>In a leveled table an infix operator must also bind looser than the least binding power the loop's last operand was parsed at: the binding power of a prefix operator for its operand, and of an infix operator's right side for that side.
+What an operand's own loop was offered and did not take is not taken by the loop that holds it.</p>
+</li>
+</ol>
+</section>
+</section>
+<section id="KZ0W0BZ4RV" data-kind="section">
+<h2>Conformance</h2>
+<!-- Evidence references correspond to // spec: links in tests. -->
+<table>
+<thead>
+<tr><th>Rule</th><th>Evidence</th><th>Level</th></tr>
+</thead>
+<tbody>
+<tr id="2NST5YX1NJ" data-kind="table-row"><td>RDPG-ANALYSIS-001(1)</td><td><code>OperandPlanningTests.AnOptionalOverASplitRuleTestsForTheCompositeTheRuleSplits</code>, <code>PipelineBoundaryTests.AnalyseStage_ProducesFactsWithoutDispatchPlans</code></td><td>structural</td></tr>
+<tr id="164AV7T217" data-kind="table-row"><td>RDPG-ANALYSIS-001(2)</td><td><code>PipelineBoundaryTests.AnalyseStage_ProducesFactsWithoutDispatchPlans</code>, <code>PipelineBoundaryTests.PlanStage_ProducesExecutableDispatch</code></td><td>structural</td></tr>
+<tr id="884FECGSEQ" data-kind="table-row"><td>RDPG-ANALYSIS-002(1)</td><td><code>AnalysisHydrationTests.HydrateAnalyzedFactsInto_RehydratesCapturedFacts</code></td><td>structural</td></tr>
+<tr id="B52B8GVM54" data-kind="table-row"><td>RDPG-ANALYSIS-002(2)</td><td><code>AnalysisHydrationTests.HydrateAnalyzedFactsInto_RehydratesCapturedFacts</code>, <code>PipelineIdempotencyTests.AnalysisThenPlan_DoubleBuild_IsDeterministicAndResidueFree</code></td><td>structural</td></tr>
+<tr id="W138WM4A6D" data-kind="table-row"><td>RDPG-ANALYSIS-003(1)</td><td><code>TrailingSeparatorListPlanningTests.CSharpEmissionChecksSecondTokenBeforeConsumingSeparator</code>, <code>TrailingSeparatorListPlanningTests.PrattLocalSeparatedRepeatUsesTwoTokenBoundaryPlan</code></td><td>structural</td></tr>
+<tr id="FEH0WYC65V" data-kind="table-row"><td>RDPG-ANALYSIS-003(2)</td><td><code>AnalysisClauseConformanceTests.FixedPointComputationRejectsNonconvergenceInsteadOfPublishingPartialFacts</code></td><td>structural</td></tr>
+<tr id="6NV5Q19F4S" data-kind="table-row"><td>RDPG-ANALYSIS-003(3)</td><td><code>GrammarExtensionConformanceTests.WhatFollowsAnOperatorRuleFollowsTheRulesItsTableCalls</code></td><td>structural</td></tr>
+<tr id="17B1WZKVEE" data-kind="table-row"><td>RDPG-ANALYSIS-004(1)</td><td><code>AnalysisClauseConformanceTests.DisjointLookaheadSelectsTheSpecifiedDispatch</code></td><td>structural</td></tr>
+<tr id="0Y4P5T4EBC" data-kind="table-row"><td>RDPG-ANALYSIS-004(2)</td><td><code>GuardedDecisionConformanceTests.AnOptionalOverSeveralAlternativesEntersWhicheverClaimsTheToken</code>, <code>TrailingSeparatorListPlanningTests.PrattLocalSeparatedRepeatUsesTwoTokenBoundaryPlan</code></td><td>structural</td></tr>
+<tr id="7SKF475ZY1" data-kind="table-row"><td>RDPG-ANALYSIS-004(3)</td><td><code>AnalysisClauseConformanceTests.DisjointLookaheadSelectsTheSpecifiedDispatch</code>, <code>LookaheadKConformanceTests.ThreeTokenLookaheadReadsOnlyAsDeepAsEachProductionNeeds</code></td><td>structural</td></tr>
+<tr id="NY4HNFKD61" data-kind="table-row"><td>RDPG-ANALYSIS-004(4)</td><td><code>GuardedDecisionConformanceTests.OnlyTheTokensConditionsCannotSettleAreReportedAsConflicts</code>, <code>LookaheadKConformanceTests.TooLittleLookaheadIsAConflictNamingTheSharedPrefix</code>, <code>RemainingAnalysisConformanceTests.UnresolvedConflictIsAnErrorButRetainsTheFirstClaimingProduction</code></td><td>structural</td></tr>
+<tr id="735MBHYNQW" data-kind="table-row"><td>RDPG-ANALYSIS-005(1)</td><td><code>TrailingSeparatorListPlanningTests.PrattLocalSeparatedRepeatUsesTwoTokenBoundaryPlan</code>, <code>TrailingSeparatorParserTests.FlatListsAcceptZeroOrOneTrailingSeparator</code>, <code>TrailingSeparatorParserTests.FlatListsHandleOneThousandTwentyFourElementsWithoutRecursiveListParsing</code>, <code>TrailingSeparatorParserTests.FlatListsRejectTwoTrailingSeparators</code></td><td>structural</td></tr>
+<tr id="XRXJT0KN2Z" data-kind="table-row"><td>RDPG-ANALYSIS-005(2)</td><td><code>TrailingSeparatorListPlanningTests.CSharpEmissionChecksSecondTokenBeforeConsumingSeparator</code>, <code>TrailingSeparatorListPlanningTests.PrattLocalSeparatedRepeatUsesTwoTokenBoundaryPlan</code>, <code>TrailingSeparatorParserTests.FlatListsHandleOneThousandTwentyFourElementsWithoutRecursiveListParsing</code></td><td>structural</td></tr>
+<tr id="GJ47C1QA9F" data-kind="table-row"><td>RDPG-ANALYSIS-005(3)</td><td><code>DecisionTests.GuardedDecisionsChooseAsTheGrammarSays</code>, <code>GuardedDecisionConformanceTests.ARepeatWhoseSeparatorIsAChoiceSplitsOnTwoTokens</code></td><td>structural</td></tr>
+<tr id="NCH8J9G4W7" data-kind="table-row"><td>RDPG-ANALYSIS-006(1)</td><td><code>RemainingAnalysisConformanceTests.InvalidOperatorBlocksReportTheirSpecificErrors</code></td><td>structural</td></tr>
+<tr id="1W8VGE1N9T" data-kind="table-row"><td>RDPG-ANALYSIS-006(2)</td><td><code>GuardAtomValidationTests.GuardOnANonVirtualOperator_ReportsDiagnostic</code>, <code>SplitPolicyAnalysisTests.Analyze_VirtualSuffixWithMultipleSplitModes_IsAccepted</code>, <code>SplitPolicyAnalysisTests.PlanAndEmit_PropagateSplitModes_AndScopeTheGuardOnly</code></td><td>structural</td></tr>
+<tr id="CFDY21MMVY" data-kind="table-row"><td>RDPG-ANALYSIS-007(1)</td><td><code>AnalysisClauseConformanceTests.ReachabilityPrunesEmissionButNotAnalyzedRecoveryFacts</code></td><td>structural</td></tr>
+<tr id="HND53TBK65" data-kind="table-row"><td>RDPG-ANALYSIS-007(2)</td><td><code>AnalysisClauseConformanceTests.ReachabilityPrunesEmissionButNotAnalyzedRecoveryFacts</code></td><td>structural</td></tr>
+<tr id="SDB5G7C0AT" data-kind="table-row"><td>RDPG-ANALYSIS-007(3)</td><td><code>AnalysisClauseConformanceTests.WithoutAStartRuleAllRulesRemainReachable</code></td><td>structural</td></tr>
+<tr id="KHBVJNQ548" data-kind="table-row"><td>RDPG-ANALYSIS-008(1)</td><td><code>GuardedProductionConformanceTests.ALiveRuleGuardRetainsItsPlanForEmission</code>, <code>RemainingAnalysisConformanceTests.LiveSuffixRetainsOnlyItsGuardPatternAndTransitiveBackingRules</code></td><td>structural</td></tr>
+<tr id="N89F9SG8WX" data-kind="table-row"><td>RDPG-ANALYSIS-008(2)</td><td><code>AnalysisClauseConformanceTests.ReachabilityPrunesEmissionButNotAnalyzedRecoveryFacts</code>, <code>GuardedProductionConformanceTests.ALiveRuleGuardRetainsItsPlanForEmission</code></td><td>structural</td></tr>
+<tr id="X3KSQXRE8S" data-kind="table-row"><td>RDPG-ANALYSIS-008(3)</td><td><code>GuardedProductionConformanceTests.AGuardReachingAnOperatorRuleGetsAGuardModeWalkOfItsOperatorTable</code></td><td>structural</td></tr>
+<tr id="NM08EVXGV1" data-kind="table-row"><td>RDPG-ANALYSIS-008(4)</td><td><code>GuardedProductionConformanceTests.AGuardOnARuleOnlyATrialParseReachesIsRetained</code></td><td>structural</td></tr>
+<tr id="HKNXZ1G5Y9" data-kind="table-row"><td>RDPG-ANALYSIS-009</td><td><code>SplitPolicyAnalysisTests.Analyze_DerivesSplitMappings_FromExplicitDeclarations</code>, <code>SplitPolicyAnalysisTests.Analyze_DuplicateSplitDecl_ReportsDiagnostic</code>, <code>SplitPolicyAnalysisTests.Analyze_SplitDeclArity_ReportsDiagnostic</code>, <code>SplitPolicyAnalysisTests.Analyze_SplitDeclThatDoesNotReconstructComposite_ReportsDiagnostic</code>, <code>SplitPolicyAnalysisTests.Analyze_SplitDeclWithVariableWidthToken_ReportsDiagnostic</code></td><td>structural</td></tr>
+<tr id="8VCCKDQ68W" data-kind="table-row"><td>RDPG-ANALYSIS-010</td><td><code>AnalysisClauseConformanceTests.StructuralStartValidationAlwaysRuns</code></td><td>structural</td></tr>
+<tr id="EE9XRA99JV" data-kind="table-row"><td>RDPG-ANALYSIS-011</td><td><code>PlanDispatchCaseMaterializationTests.GetImplicitTerminator_Uses_Context_Specific_Terminal</code>, <code>PlanDispatchCaseMaterializationTests.Materialize_DispatchCase_Appends_CaseTransfer_For_Nested_Call_Case</code>, <code>PlanDispatchCaseMaterializationTests.Materialize_LoopCase_Treats_NonTerminal_As_NonTerminal_And_Appends_LoopContinue</code>, <code>PlanDispatchCaseMaterializationTests.NeedsImplicitTerminator_Returns_Expected_Values</code>, <code>PlanDispatchCaseMaterializationTests.Validator_Accepts_Dispatch_Loop_And_Optional_Cases_With_Explicit_Terminal_Behavior</code>, <code>PlanDispatchCaseMaterializationTests.Validator_Rejects_Dispatch_Case_Ending_In_LoopContinue</code>, <code>PlanDispatchCaseMaterializationTests.Validator_Rejects_Dispatch_Case_Ending_In_NonTerminal_Only</code>, <code>PlanDispatchCaseMaterializationTests.Validator_Rejects_Loop_Case_Ending_In_CaseTransfer</code></td><td>structural</td></tr>
+<tr id="86378DJA8F" data-kind="table-row"><td>RDPG-ANALYSIS-012(1)</td><td><code>AnalysisClauseConformanceTests.FinalizationClosesEveryMutationGateway</code></td><td>structural</td></tr>
+<tr id="6AWA4684PE" data-kind="table-row"><td>RDPG-ANALYSIS-012(2)</td><td><code>AnalysisClauseConformanceTests.FinalizationClosesEveryMutationGateway</code></td><td>structural</td></tr>
+<tr id="H2VQ5KPAFN" data-kind="table-row"><td>RDPG-ANALYSIS-013(1)</td><td><code>GuardedProductionConformanceTests.AGuardedProductionIsConsultedBeforeTheUnguardedOneClaimingTheSameToken</code>, <code>GuardedProductionConformanceTests.ANullableGuardedRuleCannotGateAnAlternative</code></td><td>structural</td></tr>
+<tr id="JYVK118VMA" data-kind="table-row"><td>RDPG-ANALYSIS-013(2)</td><td><code>GuardedProductionConformanceTests.AGuardedProductionIsConsultedBeforeTheUnguardedOneClaimingTheSameToken</code>, <code>GuardedProductionConformanceTests.TheEmittedDecisionFunctionTestsTheGuardBeforeTheFallback</code></td><td>structural</td></tr>
+<tr id="F3BGM35N2V" data-kind="table-row"><td>RDPG-ANALYSIS-013(3)</td><td><code>GuardedProductionConformanceTests.AFailedGuardOverAnOptionalFallsBackToItsEpsilonProduction</code></td><td>structural</td></tr>
+<tr id="00G3MYB8A7" data-kind="table-row"><td>RDPG-ANALYSIS-013(4)</td><td><code>GuardedProductionConformanceTests.OnlyUnguardedProductionsStillConflict</code></td><td>structural</td></tr>
+<tr id="W40EGJM646" data-kind="table-row"><td>RDPG-ANALYSIS-013(5)</td><td><code>DecisionTests.GuardedDecisionsChooseAsTheGrammarSays</code>, <code>GuardedDecisionConformanceTests.AVirtualRuleClaimsNoTokenAndItsGuardDecidesAnyOther</code></td><td>structural</td></tr>
+<tr id="FZ5Z95FGZE" data-kind="table-row"><td>RDPG-ANALYSIS-013(6)</td><td><code>DecisionTests.GuardedDecisionsChooseAsTheGrammarSays</code>, <code>GuardedDecisionConformanceTests.AnOptionalThatAGuardDecidesKeepsAFunctionThatConsultsIt</code></td><td>structural</td></tr>
+<tr id="Y6W2BA7GW5" data-kind="table-row"><td>RDPG-ANALYSIS-013(7)</td><td><code>GuardedDecisionConformanceTests.AnInlinedOptionalStartsWithTokensOnlyAGuardedCandidateClaims</code></td><td>structural</td></tr>
+<tr id="T1QBX0VER4" data-kind="table-row"><td>RDPG-ANALYSIS-014(1)</td><td><code>DecisionTests.SeveralTokensOfLookaheadDecide</code>, <code>LookaheadKConformanceTests.ALargerKThanTheGrammarNeedsStopsAtTheDepthThatDecides</code>, <code>LookaheadKConformanceTests.FourTokenLookaheadSeparatesProductionsThatShareThreeTokens</code>, <code>LookaheadKConformanceTests.LookaheadStringsContinueIntoWhatFollowsTheRule</code>, <code>LookaheadKConformanceTests.LookaheadStringsRunThroughNonterminalsInTheProduction</code>, <code>LookaheadKConformanceTests.ThreeTokenLookaheadReadsOnlyAsDeepAsEachProductionNeeds</code></td><td>structural</td></tr>
+<tr id="HJ2PM1XZFM" data-kind="table-row"><td>RDPG-ANALYSIS-014(2)</td><td><code>DecisionTests.SeveralTokensOfLookaheadDecide</code>, <code>LookaheadKConformanceTests.AnOperatorRuleEndsWhatLookaheadCanSeeAfterItsFirstToken</code>, <code>LookaheadKConformanceTests.InputEndingAfterAPrefixTakesTheProductionThatEndsThere</code></td><td>structural</td></tr>
+<tr id="MFA8HHHYWA" data-kind="table-row"><td>RDPG-ANALYSIS-014(3)</td><td><code>DecisionTests.LookaheadNoProductionClaimsIsRejected</code>, <code>DecisionTests.SeveralTokensOfLookaheadDecide</code>, <code>LookaheadKConformanceTests.ALargerKThanTheGrammarNeedsStopsAtTheDepthThatDecides</code>, <code>LookaheadKConformanceTests.EmittedDecisionNestsOneSwitchPerLookaheadToken</code>, <code>LookaheadKConformanceTests.ThreeTokenLookaheadReadsOnlyAsDeepAsEachProductionNeeds</code></td><td>structural</td></tr>
+<tr id="CCYM9889QC" data-kind="table-row"><td>RDPG-ANALYSIS-014(4)</td><td><code>LookaheadKConformanceTests.AnOperatorRuleEndsWhatLookaheadCanSeeAfterItsFirstToken</code>, <code>LookaheadKConformanceTests.TooLittleLookaheadIsAConflictNamingTheSharedPrefix</code></td><td>structural</td></tr>
+<tr id="GNR6JTSB0E" data-kind="table-row"><td>RDPG-ANALYSIS-014(5)</td><td><code>GrammarExtensionConformanceTests.ARuleInsideAnOperatorBlockCanDeclareLookahead</code></td><td>structural</td></tr>
+<tr id="BYWY2SCK4C" data-kind="table-row"><td>RDPG-ANALYSIS-014(6)</td><td><code>GrammarExtensionConformanceTests.ALookaheadStringThatBeginsWithABaseTokenBeginsWithItsSoftTokens</code></td><td>structural</td></tr>
+<tr id="ZFCT8Q7G7A" data-kind="table-row"><td>RDPG-ANALYSIS-015(1)</td><td><code>DecisionTests.GuardedDecisionsChooseAsTheGrammarSays</code>, <code>GuardedDecisionConformanceTests.AGuardReachedThroughALeadingRuleDecidesTheTokenItClaims</code>, <code>GuardedDecisionConformanceTests.ALeadingLookaheadRuleIsTriedBeforeTheUnconditionalChoice</code></td><td>structural</td></tr>
+<tr id="T0KK0DJ1A5" data-kind="table-row"><td>RDPG-ANALYSIS-015(2)</td><td><code>DecisionTests.GuardedDecisionsChooseAsTheGrammarSays</code>, <code>GuardedDecisionConformanceTests.ALeadingLookaheadRuleIsTriedBeforeTheUnconditionalChoice</code>, <code>GuardedDecisionConformanceTests.OnlyTheTokensConditionsCannotSettleAreReportedAsConflicts</code></td><td>structural</td></tr>
+<tr id="EMZAVPR6AC" data-kind="table-row"><td>RDPG-ANALYSIS-016(1)</td><td><code>GrammarExtensionConformanceTests.AGuardsTrialParseDecidesAsTheParserWould</code></td><td>structural</td></tr>
+<tr id="SSAY3Y9X3R" data-kind="table-row"><td>RDPG-ANALYSIS-016(2)</td><td><code>GrammarExtensionConformanceTests.AGuardReadsTokensThroughCursorsOnlyTheRuntimeMoves</code></td><td>structural</td></tr>
+<tr id="6VGY0R0C1W" data-kind="table-row"><td>RDPG-ANALYSIS-017(1)</td><td><code>ReviewSemanticsTests.MixedFixityTiesUseInclusiveContinuationAndFixityThresholds</code></td><td>structural</td></tr>
+<tr id="Q2MZ5200T9" data-kind="table-row"><td>RDPG-ANALYSIS-017(2)</td><td><code>ReviewSemanticsTests.MixedFixityTiesUseInclusiveContinuationAndFixityThresholds</code></td><td>structural</td></tr>
+<tr id="37Z6PDJH0X" data-kind="table-row"><td>RDPG-ANALYSIS-017(3)</td><td><code>GrammarExtensionConformanceTests.TrialPrattClassifiesBeforeThresholdAndKeepsVirtualDeclarationOrder</code></td><td>structural</td></tr>
+<tr id="XP5E08M8Z2" data-kind="table-row"><td>RDPG-ANALYSIS-018(1)</td><td><code>OperandPlanningTests.ADispatchClaimsTheCompositeForTheAlternativeThatSplitsIt</code>, <code>OperandPlanningTests.AnOptionalOverASplitRuleTestsForTheCompositeTheRuleSplits</code>, <code>OperandPlanningTests.OnlyTheCallerThatSplitsGainsTheComposite</code>, <code>OperandTests.ADecisionEntersASplitRuleOnTheCompositeItWillReadInParts</code>, <code>OperandTests.NestedSplitScopesOpenOnOneCompositeAndCloseOnAnother</code>, <code>OperandTests.TheEnteredRuleReadsTheCompositeInPartsWithExactSpans</code></td><td>structural</td></tr>
+<tr id="F0139X923V" data-kind="table-row"><td>RDPG-ANALYSIS-018(2)</td><td><code>OperandPlanningTests.AnOptionalOverASplitRuleTestsForTheCompositeTheRuleSplits</code>, <code>OperandTests.ADecisionEntersASplitRuleOnTheCompositeItWillReadInParts</code></td><td>structural</td></tr>
+<tr id="HX60XERRA9" data-kind="table-row"><td>RDPG-ANALYSIS-018(3)</td><td><code>OperandPlanningTests.OnlyTheCallerThatSplitsGainsTheComposite</code>, <code>OperandTests.ACallerThatDoesNotSplitKeepsTheWholeToken</code>, <code>OperandTests.AGuardThatFailsAfterReadingPartsLeavesTheCompositeWhole</code>, <code>OperandTests.ARuleWithoutTheClosingSplitDoesNotReadAClosingCompositeInParts</code></td><td>structural</td></tr>
+<tr id="8C1G2QP4C9" data-kind="table-row"><td>RDPG-ANALYSIS-018(4)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="BKE7V2AWXW" data-kind="table-row"><td>RDPG-ANALYSIS-019(1)</td><td><code>OperandPlanningTests.OperatorLoopsTestForASealedOperandOnlyInAGrammarThatSealsOne</code>, <code>OperandTests.NoOperatorContinuesASealedRule</code></td><td>structural</td></tr>
+<tr id="A38GDAJNSK" data-kind="table-row"><td>RDPG-ANALYSIS-019(2)</td><td><code>OperandPlanningTests.OperatorLoopsTestForASealedOperandOnlyInAGrammarThatSealsOne</code></td><td>structural</td></tr>
+<tr id="N4F3T61F8F" data-kind="table-row"><td>RDPG-ANALYSIS-020(1)</td><td><code>OperandPlanningTests.OnlyALeveledTableTracksHowTightlyItsOperandIsBound</code>, <code>OperandTests.ATighterSuffixDoesNotBindToALooserOperand</code>, <code>OperandTests.InALeveledTableOperatorsBindAsTheirLevelsSay</code></td><td>structural</td></tr>
+<tr id="3YDJSVJ09N" data-kind="table-row"><td>RDPG-ANALYSIS-020(2)</td><td><code>OperandTests.InALeveledTableOperatorsBindAsTheirLevelsSay</code></td><td>structural</td></tr>
+<tr id="GMHJ8FJSA6" data-kind="table-row"><td>RDPG-ANALYSIS-020(3)</td><td><code>OperandTests.ATrialParseOfALeveledTableEndsWhereTheParseDoes</code></td><td>structural</td></tr>
+<tr id="1RF10NAZ8V" data-kind="table-row"><td>RDPG-ANALYSIS-020(4)</td><td><code>OperandPlanningTests.OnlyALeveledTableTracksHowTightlyItsOperandIsBound</code></td><td>structural</td></tr>
+<tr id="K0NJN7Z1Z8" data-kind="table-row"><td>RDPG-ANALYSIS-020(5)</td><td><code>OperandTests.AnOperatorWithALeftLevelRefusesAnOperandBetween</code>, <code>OperandTests.AnOperatorWithALeftLevelTakesTightAndLooseOperands</code></td><td>structural</td></tr>
+<tr id="5QJGQ7S48D" data-kind="table-row"><td>RDPG-ANALYSIS-020(6)</td><td><code>OperandTests.AnOperatorWithALeftLevelRefusesAnOperandBetween</code>, <code>OperandTests.AnOperatorWithALeftLevelTakesTightAndLooseOperands</code></td><td>structural</td></tr>
+</tbody>
+</table>
+</section>
+</article>

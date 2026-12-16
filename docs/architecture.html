@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>Architecture Overview</title>
+<article id="BE8X9S95Z0" data-kind="note">
+<h1>Architecture Overview</h1>
+<p>This document describes the current Rdpg architecture from grammar source text to generated parser output.</p>
+<section id="4R6B2KC87E" data-kind="section">
+<h2>Pipeline Overview</h2>
+<p><code>Rdpg.SourceGenerator</code> runs the flow inside a Roslyn build (<code>Pipeline/GrammarBuild.cs</code> for steps 1 to 6, <code>Pipeline/Renderer.cs</code> for steps 7 and 8).
+The pipeline projects target <code>netstandard2.0</code> and know nothing of Roslyn:</p>
+<ol>
+<li>Parse source grammar (<code>Rdpg.Core.Parsing</code>)
+<ul>
+<li><code>Lexer</code> tokenizes source text.</li>
+<li><code>TokenStream</code> provides lookahead/marking over lexer tokens.</li>
+<li><code>Parser</code> produces <code>AstGrammar</code>.</li>
+</ul>
+</li>
+<li>Lower AST into grammar program (<code>Rdpg.Planning.Grammar.GrammarPipeline</code>)
+<ul>
+<li>Produces <code>GrammarModel</code> with symbols, LL BNF, Pratt structures, split declarations, and guards.</li>
+</ul>
+</li>
+<li>Analyze grammar program (<code>Rdpg.Planning.Grammar.AnalysisPipeline</code>)
+<ul>
+<li>Computes LL sets, recovery sets, reachability, split policies (including exact virtual-part widths), guard optimization, repetition separator/trailing-separator lookahead, and validation diagnostics.</li>
+<li>Ignores the <code>@lexer</code> block, which does not change the parser.</li>
+</ul>
+</li>
+<li>Build the lexer, when the grammar has a <code>@lexer</code> block (<code>Rdpg.Planning.Lexing.LexerBuilder</code>)
+<ul>
+<li>Resolves classes, fragments, token sets, modes, spellings, and keywords against <code>@tokens</code>, and reports lexer diagnostics.</li>
+<li>Partitions the code units into classes, builds a Thompson NFA per mode and phase (a difference <code>A - B</code> becomes a product automaton), determinizes and minimizes it, and lays every mode's automata into one transition table (<code>EmitLexer</code>).</li>
+</ul>
+</li>
+<li>Build executable plan (<code>Rdpg.Planning.Plan.PlanBuilder</code>)
+<ul>
+<li>Hydrates captured analysis facts into grammar model via <code>AnalysisResult.HydrateAnalyzedFactsInto(...)</code>.</li>
+<li>Produces <code>ParserPlan</code>.</li>
+</ul>
+</li>
+<li>Build emit program sections (<code>Rdpg.Planning.Emit.EmitParserProgramBuilder</code>)
+<ul>
+<li>Converts <code>ParserPlan</code> into an ordered sequence of emit sections.</li>
+<li>Runs <code>EmitProgramContractValidator</code> on the parser sections, then appends the lexer's <code>EmitLexer</code> section when present.</li>
+</ul>
+</li>
+<li>Build the parser DSL view (<code>Rdpg.Core.Emit</code>)
+<ul>
+<li><code>ParserDslProgram.Build</code> groups the emit sections into the view the renderer and the DSL snapshots read.</li>
+</ul>
+</li>
+<li>Render C# source (<code>Rdpg.Emit.CSharp</code>)
+<ul>
+<li><code>ParserDslRenderer</code> shapes parser control flow, including the Pratt algorithm; <code>CSharpDialect</code> supplies the C# syntax and names.</li>
+<li><code>CSharpCodeGenerator.Render</code> returns one file for each requested partial class, in the namespaces and with the accessibility of the classes the consumer declared.</li>
+<li><code>CSharpDialect.Lexer.cs</code> renders the lexer's error enum and class.</li>
+</ul>
+</li>
+<li>Run: a generated lexer derives from <code>Rdpg.Runtime.Lexer</code> and turns text into a <code>TokenBuffer</code>; a generated parser derives from <code>Rdpg.Runtime.Parser&lt;TToken, TNode&gt;</code>, reads the buffer, and reports the parse to an <code>IParseSink</code>.</li>
+</ol>
+</section>
+<section id="KS4ESKG13C" data-kind="section">
+<h2>Pass Ordering</h2>
+<section id="XGTF2X2H5D" data-kind="section">
+<h3>GrammarPipeline Pass Order</h3>
+<p>Defined in <code>Rdpg.Planning/Grammar/GrammarPipeline.cs</code> and <code>Rdpg.Planning/Grammar/GrammarPasses.cs</code>:</p>
+<ol>
+<li><code>SymbolCollectionPass</code></li>
+<li><code>LLBlockLoweringPass</code></li>
+<li><code>PrattLoweringPass</code></li>
+<li><code>OPLocalRuleLoweringPass</code></li>
+</ol>
+</section>
+<section id="91SQAN95D4" data-kind="section">
+<h3>AnalysisPipeline Pass Order</h3>
+<p>Defined in <code>Rdpg.Planning/Grammar/AnalysisPipeline.cs</code>:</p>
+<ol>
+<li><code>SplitPolicyAnalysisPass</code></li>
+<li><code>LLSetComputationPass</code></li>
+<li><code>RecoveryTokenSetPass</code></li>
+<li><code>ReachabilityPass</code></li>
+<li><code>GuardOptimizationPass</code></li>
+<li><code>GrammarValidationPass</code></li>
+<li><code>ConflictPlanner.BuildDecisionPlans()</code> (diagnostics-only analysis step)</li>
+</ol>
+</section>
+<section id="EWDQ9QNV5M" data-kind="section">
+<h3>Plan Pre-Shaping Order</h3>
+<p>Defined in <code>Rdpg.Planning/Plan/PlanBuilder.cs</code>:</p>
+<ol>
+<li><code>analysisResult.HydrateAnalyzedFactsInto(grammarProgram)</code></li>
+<li><code>ConflictPlanner.BuildDecisionPlans()</code> (non-diagnostic executable shaping)</li>
+<li><code>RecoveryPlanner.BuildRecoveryEmissionSets()</code></li>
+<li><code>GuardCompactor.Optimize()</code></li>
+<li><code>GuardDispatchPlanner.Compute()</code></li>
+<li>Plan assembly (<code>PlanInitializer</code>, <code>PlanFunctionBuilder</code>, <code>PlanPrattBuilder</code>, <code>PlanProgramFinalizer</code>)</li>
+<li><code>PlanDispatchCaseValidator.Validate(program)</code></li>
+</ol>
+</section>
+</section>
+<section id="A8RYN6BS08" data-kind="section">
+<h2>Data Contracts</h2>
+<p>Stage chain:</p>
+<p><code>AstGrammar -&gt; GrammarModel -&gt; AnalysisResult -&gt; ParserPlan -&gt; EmitParserProgram -&gt; ParserDslProgram</code></p>
+<section id="CR6EZY8S8W" data-kind="section">
+<h3>AST -&gt; GrammarModel</h3>
+<ul>
+<li>AST types live in <code>Rdpg.Core.Ast</code>.</li>
+<li>Grammar model is assembled by lowering passes and stored in <code>Rdpg.Planning.Grammar.GrammarModel</code>.</li>
+</ul>
+</section>
+<section id="S8K77PH3S2" data-kind="section">
+<h3>GrammarModel -&gt; AnalysisResult</h3>
+<ul>
+<li>Analysis computes derived sets/policies and captures them in <code>AnalysisResult</code>.</li>
+<li>The source generator passes the same model and its <code>AnalysisResult</code> to planning, which applies the snapshot with <code>HydrateAnalyzedFactsInto</code>.</li>
+</ul>
+</section>
+<section id="MBJYY7E2NA" data-kind="section">
+<h3>GrammarModel + AnalysisResult -&gt; ParserPlan</h3>
+<ul>
+<li><code>PlanBuilder</code> lowers structural/semantic facts into executable parser operations and runtime tables.</li>
+<li>Split mappings carry their mode, composite token, ordered parts, and exact part widths into <code>ParserPlan</code> for emission/runtime integration.</li>
+<li>Recoverable repetitions carry body/exit lookahead, the repeated production's recovery call, and the progress-check contract into the structured loop plan.</li>
+</ul>
+</section>
+<section id="CFA6FT64ZM" data-kind="section">
+<h3>ParserPlan -&gt; EmitParserProgram</h3>
+<ul>
+<li><code>EmitParserProgramBuilder</code> converts plan structures to neutral emit sections.</li>
+<li><code>EmitProgramContractValidator</code> enforces emit-table and instruction reference integrity before returning <code>EmitParserProgram</code>.</li>
+</ul>
+</section>
+<section id="KQE6SQ01S2" data-kind="section">
+<h3>EmitParserProgram -&gt; ParserDslProgram -&gt; C# Text</h3>
+<ul>
+<li><code>ParserDslProgram.Build</code> produces the view.</li>
+<li><code>ParserDslRenderer</code> owns parser control-flow shaping (including Pratt algorithm structure).</li>
+<li><code>CSharpDialect</code> is responsible for C# syntax and naming, not semantic recomputation.</li>
+</ul>
+</section>
+</section>
+<section id="QFB4JGZPC8" data-kind="section">
+<h2>Diagnostics Gating</h2>
+<p>A shared <code>DiagSink</code> collects grammar diagnostics from parsing through planning.</p>
+<p>Gate in <code>GrammarBuild</code>:</p>
+<ul>
+<li>Diagnostics become Roslyn diagnostics located in the grammar file (<code>RDPG001</code> errors, <code>RDPG002</code> warnings).</li>
+<li>Errors from parsing, lowering, analysis, or lexer construction prevent planning and generation.</li>
+<li>Errors from <code>PlanBuilder</code> prevent emit program assembly and rendering.</li>
+</ul>
+<p>The grammar lexer's errors (<code>LEX</code>, reported through the <code>TokenStream</code> given the sink), parser recovery diagnostics (<code>PARSE</code>) and planning/validation diagnostics share this sink.</p>
+</section>
+</article>

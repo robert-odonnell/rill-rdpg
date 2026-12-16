@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>Parser generation specification</title>
+<article id="RDPG-INDEX" data-kind="specification-index">
+<h1>Parser generation specification</h1>
+<table data-kind="front-matter">
+<tr><th>title</th><td>Parser generation specification</td></tr>
+<tr><th>part</th><td>parser-generation</td></tr>
+<tr><th>authority</th><td>NORMATIVE</td></tr>
+<tr><th>version</th><td>0.1</td></tr>
+<tr><th>conformance</th><td>NOT-REQUIRED</td></tr>
+<tr><th>replaces</th><td></td></tr>
+<tr><th>depends-on</th><td><ul><li>DOC-AUTHORITY</li></ul></td></tr>
+</table>
+<p>This part owns the Rdpg grammar language and the contract by which a grammar becomes a deterministic generated parser.
+It does not own Rill source semantics.</p>
+<section id="BQ6CNFBBR6" data-kind="section">
+<h2>Why rdpg is shaped this way</h2>
+<p>rdpg serves more than one language.
+The same generator gives Rill and TypeScript their lookahead, binding power and recovery, while each grammar makes its own decisions about types, operators and statement boundaries.
+A Rill rule owned by rdpg would become part of the tool that also compiles TypeScript, so rdpg owns no language's semantics.</p>
+<p>The chapters, not the grammar sources or the generated parsers, define what a change must preserve.
+A generated parser and its snapshot can acquire the same bug, and their agreement would then certify it; an independent contract tells a reviewer which artifact needs correcting.
+The consuming grammar remains the authority on the syntax it declares.</p>
+</section>
+<section id="603QWQBGJG" data-kind="section">
+<h2>Chapters</h2>
+<table>
+<thead>
+<tr><th align="right">No.</th><th>Chapter</th><th>Current authority</th><th>Scope</th></tr>
+</thead>
+<tbody>
+<tr><td align="right">01</td><td><a href="01-grammar-language.html">Grammar language</a></td><td>NORMATIVE</td><td>meta-language lexing, references, blocks, attributes, guards, and syntax</td></tr>
+<tr><td align="right">02</td><td><a href="02-analysis-and-planning.html">Analysis and planning</a></td><td>NORMATIVE</td><td>pipeline, LL lowering, FIRST/FOLLOW, Pratt, guards, splitting, and plans</td></tr>
+<tr><td align="right">03</td><td><a href="03-recovery-and-parser-execution.html">Recovery and parser execution</a></td><td>APPROVED</td><td>recovery sets, checkpoints, progress, nesting, and parser control flow</td></tr>
+<tr><td align="right">04</td><td><a href="04-generated-parser-contract.html">Generated-parser contract</a></td><td>NORMATIVE</td><td>host contract, emitted tables, events, referential integrity, and the C# target</td></tr>
+<tr><td align="right">05</td><td><a href="05-conformance.html">Conformance</a></td><td>NORMATIVE</td><td>structural, generated-runtime, parity, freshness, and Rill integration evidence</td></tr>
+<tr><td align="right">06</td><td><a href="06-lexer-generation.html">Lexer generation</a></td><td>APPROVED</td><td>the <code>@lexer</code> block, generation checks, lexer tables, and the runtime lexer</td></tr>
+<tr><td align="right">07</td><td><a href="07-source-generator.html">The Roslyn source generator</a></td><td>APPROVED</td><td>the <code>[RdpgParser]</code>/<code>[RdpgLexer]</code> bootstrap, grammar association, generated files, and Roslyn diagnostics</td></tr>
+</tbody>
+</table>
+<p>An unlinked row is a planned chapter and has no authority.</p>
+<p>Chapter metadata determines authority.
+Grammar-source files and generated parsers are conformance artifacts; they do not override these contracts.
+Operational commands remain under <code>docs/</code>.</p>
+</section>
+<section id="0AG84N6YEG" data-kind="section">
+<h2>Pipeline</h2>
+<pre><code data-lang="mermaid">flowchart LR
+    Grammar["Grammar source"]
+    Parse["Grammar parse"]
+    Model["Grammar model"]
+    Analysis["Analysis facts"]
+    Plan["Parser plan"]
+    Emit["Neutral emit model"]
+    Backend["Generated parser"]
+
+    Grammar --&gt; Parse --&gt; Model --&gt; Analysis --&gt; Plan --&gt; Emit --&gt; Backend</code></pre>
+</section>
+</article>

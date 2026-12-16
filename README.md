@@ -124,13 +124,13 @@ data and writes numbers in the invariant culture.
 
 ## Documentation map
 
-- `docs/index.md`: operational documentation hub.
-- `docs/architecture.md`: stage boundaries and pass ordering.
-- `docs/grammar-graph.md`: the GrammarGraph projection used by tooling.
-- `docs/contributor-guide.md`: build, test and snapshot workflows.
-- `docs/documentation-policy.md`: documentation maintenance policy.
-- `spec/30-parser-generation/README.md`: the governing specification. The
-  source generator is `07-source-generator.md` (RDPG-SOURCEGEN).
+- `docs/index.html`: operational documentation hub.
+- `docs/architecture.html`: stage boundaries and pass ordering.
+- `docs/grammar-graph.html`: the GrammarGraph projection used by tooling.
+- `docs/contributor-guide.html`: build, test and snapshot workflows.
+- `docs/documentation-policy.html`: documentation maintenance policy.
+- `spec/30-parser-generation/README.html`: the governing specification. The
+  source generator is `07-source-generator.html` (RDPG-SOURCEGEN).
 
 ## Development workflow
 

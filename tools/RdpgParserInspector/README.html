@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>RDPG parser inspector</title>
+<article id="N28NPT6J2G" data-kind="guide">
+<h1>RDPG parser inspector</h1>
+<p>Inspect a grammar with an <code>@lexer</code> block and a <code>@start</code> rule against a source corpus.
+The runner compiles the grammar once, then streams a <code>rdpg-inspector/v1</code> JSONL header followed by one record per file.
+Omit <code>--out</code> to write JSONL to standard output.</p>
+<pre><code data-lang="sh">dotnet run --project tools/RdpgParserInspector -- --grammar my.ebnf --out run.jsonl \
+  --pattern '*.src' --root path/to/sources path/to/sources</code></pre>
+<p><code>--pattern</code> is repeatable; files and directories follow the options.
+The inspector exits 0 when every file parsed cleanly, 1 when it recorded findings (parse failures; findings are data in the output) and 2 when the run failed.
+Recovery and trailing unconsumed tokens make a file fail.</p>
+<p><code>--summary</code> retains counters and diagnostics without sources or trees, for large corpora.</p>
+<p>The CLI also accepts <code>--trace-limit N</code> (default 20,000; zero keeps only counters) and <code>--no-observer</code> for parsing parity.
+<code>--work-limit N</code> replaces the parser's work limit (RDPG-RECOVERY-020).
+Zero keeps the default, and a negative number removes the limit.
+<code>--no-guard-memo</code> turns the guard memo off (RDPG-RECOVERY-021).
+Every record carries <code>tokenCount</code>, <code>work</code>, <code>guardMemoEntries</code> and <code>guardMemoHits</code>; a parse the work limit stopped has a <code>WorkLimit</code> diagnostic and a <code>crash</code> naming <code>WorkLimitException</code>.
+Directory traversal skips <code>.git</code>, <code>node_modules</code>, <code>bin</code>, <code>obj</code>, <code>dist</code>, <code>build</code>, generated directories and symlinked directories.
+Explicit file arguments bypass pattern filtering.
+<code>--root</code> makes file identities relative to that directory.
+The inspector rejects duplicate identities and an output path that matches a corpus file.</p>
+<section id="8G41N7DWDY" data-kind="section">
+<h2>Comparing two grammars</h2>
+<p>Every file record carries <code>treeHash</code> and <code>shapeHash</code>: digests of the parse as a host reads it (rule nodes, tokens, skipped and missing elements, each with its parent and span; synthetic rules left out, their children given to the nearest named rule).
+<code>treeHash</code> names tokens by kind, <code>shapeHash</code> by text.
+Two grammars parse a source alike when the hashes agree.</p>
+<p>Set <code>RDPG_INSPECTOR_DUMP</code> to a directory to keep the generated <code>Parser.g.cs</code> and <code>Lexer.g.cs</code> the inspector compiled.</p>
+</section>
+<section id="XG0PQE8FPG" data-kind="section">
+<h2>Evidence contract</h2>
+<p>Metadata comes from the same planned grammar that emits the inspected parser: grammar source, tokens, rules, lowered alternatives, source spans, nullable/FIRST/FOLLOW/FOLLOW₂, hints, decision and guard plans, split and soft-token policies, recovery sets and Pratt plans.
+Numeric identities are scoped to the capture.</p>
+<p>The sink retains token, missing and skipped events, and reparents existing children for Pratt expressions.
+Observations record real choices and already evaluated guards.
+Trial observations are marked speculative and excluded from committed alternative counters.
+Single-production rule entries count as coverage; optimized epsilon exits and some inlined optionals do not.
+Pratt placeholder productions are excluded.
+Selection may count even when parsing later recovers.</p>
+<p>A node's <code>end</code> is the end the parser reported or the end of its last child that covers text, whichever is later.
+An empty child (an optional that matched nothing, a virtual rule) and a missing element stand at the token that follows them and do not extend their parent.</p>
+<p>Instrumentation is opt-in; ordinary generated text remains byte-identical.
+Summary output retains rule, alternative and guard counts, diagnostics and parse hashes.
+It omits the source text and emits empty arrays for nodes, tokens and observations.</p>
+</section>
+</article>

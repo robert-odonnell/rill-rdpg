@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>Lexer generation</title>
+<article id="RDPG-LEX" data-kind="specification">
+<h1>Lexer generation</h1>
+<table data-kind="front-matter">
+<tr><th>title</th><td>Lexer generation</td></tr>
+<tr><th>part</th><td>parser-generation</td></tr>
+<tr><th>authority</th><td>APPROVED</td></tr>
+<tr><th>version</th><td>0.1</td></tr>
+<tr><th>conformance</th><td>VERIFIED</td></tr>
+<tr><th>replaces</th><td></td></tr>
+<tr><th>depends-on</th><td><ul><li>RDPG-INDEX</li><li>RDPG-GRAMMAR</li><li>RDPG-CONTRACT</li></ul></td></tr>
+</table>
+<p>This chapter specifies the <code>@lexer</code> block of a grammar and the lexer rdpg generates from it.
+The block says how source text becomes the tokens that the grammar's <code>@tokens</code> block declares.
+The generated lexer is a table-driven subclass of <code>Rdpg.Runtime.Lexer</code>, emitted into its own file beside the parser's.</p>
+<p>The chapter owns the block's syntax and meaning, the checks the generator makes, the tables it emits, and how the runtime lexer runs those tables.
+It does not own how a host turns a token into a value, which each host does in its own code, or how the parser reads the tokens (RDPG-RECOVERY).
+Parser analysis ignores <code>@lexer</code>: a grammar's parser plan is the same with or without the block.</p>
+<section id="KXNY44YZRB" data-kind="section">
+<h2>Why the lexer is built this way</h2>
+<p>The lexer is tables run by one runtime loop, while the parser is generated code (RDPG-LEX-016, RDPG-LEX-017(1)), for expediency and simplicity: each lexer mode and phase reduces to a DFA, so one matching loop can run every grammar's tables, whereas a parser plan's calls, choices, loops, Pratt recursion and recovery map directly onto C# methods.
+The lexer still uses generated code where it fits, such as its keyword switch.</p>
+<p>Trivia is skipped in its own phase (RDPG-LEX-010) because it has priority at a token boundary: if the mode recognises <code>/*x*/</code> as a comment, the next token in <code>/*x*/abc</code> starts at <code>a</code>, even if a token rule could have started at <code>/</code>.
+The separate phase also carries a skipped line break forward to the next token, which TypeScript's newline guards need.</p>
+<p>Matching works on UTF-16 code units (RDPG-LEX-003) because the lexer reads .NET <code>char</code> memory, so transitions and offsets use the same units as source slicing.
+<code>@unicode</code> is a one-unit class; <code>@property</code> can match a surrogate pair, which lets TypeScript's identifiers use <code>ID_Start</code> and <code>ID_Continue</code> across all planes.
+This is the minimum the grammars need, chosen so as not to rule out a better design later.</p>
+<p>Punctuation matches its literal spelling through <code>@spellings</code>; a keyword must first respect the boundary of the whole word, so it goes through <code>@keywords</code> lookup on the word rule (RDPG-LEX-007(1), RDPG-LEX-008(1)).
+That way <code>if</code> becomes a keyword while <code>iffy</code> stays one identifier, and the grammar chooses which modes and keyword groups reclassify.
+Lookup compares the raw matched text (RDPG-LEX-008(3)): <code>if</code> takes the keyword kind while <code>if</code> stays an identifier, as TypeScript requires, and decoding escapes first would impose one language's escape policy on every generated lexer.
+At equal length, a mode's own alternative beats an inherited one and an explicit rule beats a mechanically supplied spelling (RDPG-LEX-012(2)), so a mode can specialise its parent locally; declaration order then settles what is left in a way the author controls.</p>
+<p><code>@tokens</code> is the one vocabulary shared by analysis, the parser and whichever lexer fills the buffer, so the lexer block adds no kinds and analysis never reads it (RDPG-LEX-001(5), RDPG-LEX-013): adding a generated lexer cannot change parser prediction.
+A declared kind that a requested lexer never produces is unreachable from source text and usually means a missing lexical rule, so it is an error (RDPG-LEX-001(6)); <code>EndOfInput</code> and <code>Error</code> are exempt.
+<code>@depth</code> takes only <code>0</code> because depth zero is the boundary interpolation needs: a <code>}</code> inside nested braces closes a brace, while a <code>}</code> at depth zero can end the interpolation (RDPG-LEX-006(6)).</p>
+</section>
+<section id="RK5467PKX6" data-kind="section">
+<h2>Terminology</h2>
+<ul>
+<li><strong>Code unit.</strong>
+One UTF-16 <code>char</code> of the source text.
+Lexical expressions match code units.</li>
+<li><strong>Spelling.</strong>
+A quoted key of a token def in <code>@tokens</code>, such as <code>"fn"</code> or <code>"+="</code>, together with the token kind it maps to.</li>
+<li><strong>Word spelling.</strong>
+A spelling whose first code unit is an ASCII letter or <code>_</code> and whose remaining code units are ASCII letters, ASCII digits, or <code>_</code>.
+Every other spelling is a non-word spelling.</li>
+<li><strong>Alternative.</strong>
+One <code>|</code>-separated branch of a token or trivia rule, with its annotations.
+Alternatives are the candidates the lexer ranks.</li>
+<li><strong>Frame.</strong>
+A pair <code>(mode, depth)</code> on the lexer's frame stack.
+The top frame is the current frame.</li>
+</ul>
+</section>
+<section id="1XPT3CRNNM" data-kind="section">
+<h2>Model</h2>
+<pre><code data-lang="mermaid">flowchart LR
+    Block["@lexer block"]
+    Resolve["resolve names,\nexpand spellings"]
+    Classes["code-unit classes"]
+    Nfa["NFA per mode\nand phase"]
+    Dfa["minimal DFA per\nmode and phase"]
+    Emit["lexer class + tables\n(its own file)"]
+    Runtime["Rdpg.Runtime.Lexer"]
+    Buffer["TokenBuffer + LexErrors"]
+
+    Block --&gt; Resolve --&gt; Classes --&gt; Nfa --&gt; Dfa --&gt; Emit
+    Emit -. "interpreted by" .-&gt; Runtime --&gt; Buffer</code></pre>
+<p>Each call to the runtime lexer's <code>Next()</code> first skips trivia, then takes one token by the ranking of RDPG-LEX-012, then runs that alternative's actions.
+Modes decide which rules apply; a stack of frames lets a mode be entered and left, as a template or interpolation hole is.</p>
+</section>
+<section id="HX57GWCM03" data-kind="section">
+<h2>Rules and invariants</h2>
+<section id="RDPG-LEX-001" data-kind="rule">
+<h3>RDPG-LEX-001 — The <code>@lexer</code> block</h3>
+<ol>
+<li id="RDPG-LEX-001(1)" data-kind="clause">
+<p>A grammar may contain at most one <code>@lexer</code> block.
+A second one is a <code>LEX_BLOCK_DUPLICATE</code> error.</p>
+</li>
+<li id="RDPG-LEX-001(2)" data-kind="clause">
+<p>The block holds, in any order, <code>@class</code>, <code>@fragment</code>, <code>@tokenset</code>, <code>@newline</code>, and <code>@mode</code> declarations:</p>
+<pre><code data-lang="ebnf">@class Name = expr ;
+@fragment Name = expr ;
+@tokenset Name = ref { , ref } ;
+@newline expr ;
+@mode Name [ : Parent ] [ @eof(Code) ] { ... }</code></pre>
+</li>
+<li id="RDPG-LEX-001(3)" data-kind="clause">
+<p>The block must declare at least one mode; a block with none is a <code>LEX_NO_MODE</code> error.
+The first mode declared is the start mode.</p>
+</li>
+<li id="RDPG-LEX-001(4)" data-kind="clause">
+<p>Class, fragment, token-set, and mode names share one namespace.
+A name declared twice is a <code>LEX_DUPLICATE_NAME</code> error, and so is a class or fragment named <code>Any</code>.
+A name that is referenced and not declared is a <code>LEX_UNKNOWN_NAME</code> error, within the limit of RDPG-LEX-002(7).</p>
+</li>
+<li id="RDPG-LEX-001(5)" data-kind="clause">
+<p>The block cannot add token kinds.
+Every token kind its rules produce is a kind <code>@tokens</code> declares.</p>
+</li>
+<li id="RDPG-LEX-001(6)" data-kind="clause">
+<p>Reference: The block does not change the parser a grammar generates; analysis and planning (RDPG-ANALYSIS) never read it.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-002" data-kind="rule">
+<h3>RDPG-LEX-002 — Lexical expressions</h3>
+<ol>
+<li id="RDPG-LEX-002(1)" data-kind="clause">
+<p>A lexical expression is built from these forms:</p>
+<table>
+<thead>
+<tr><th>Form</th><th>Matches</th></tr>
+</thead>
+<tbody>
+<tr><td><code>"abc"</code>, <code>'a'</code></td><td>that sequence of code units</td></tr>
+<tr><td><code>'a'..'z'</code></td><td>one code unit in the inclusive range</td></tr>
+<tr><td><code>A, B</code></td><td><code>A</code> then <code>B</code></td></tr>
+<tr><td><code>A \| B</code></td><td><code>A</code> or <code>B</code></td></tr>
+<tr><td><code>[ A ]</code></td><td><code>A</code> or nothing</td></tr>
+<tr><td><code>{ A }</code></td><td>zero or more <code>A</code></td></tr>
+<tr><td><code>( A )</code></td><td><code>A</code></td></tr>
+<tr><td><code>~C</code></td><td>one code unit that <code>C</code> does not match</td></tr>
+<tr><td><code>A - B</code></td><td>every string <code>A</code> matches and <code>B</code> does not</td></tr>
+<tr><td><code>Any</code></td><td>any one code unit</td></tr>
+<tr><td><code>@unicode(Cat, ...)</code></td><td>one code unit in any listed general category</td></tr>
+<tr><td><code>@property(Prop, ...)</code></td><td>one code point with any listed property: a code unit, or a surrogate pair</td></tr>
+<tr><td><code>@upto("s")</code></td><td>any string that does not contain <code>s</code></td></tr>
+<tr><td><code>Name</code></td><td>the class or fragment named <code>Name</code></td></tr>
+</tbody>
+</table>
+</li>
+<li id="RDPG-LEX-002(2)" data-kind="clause">
+<p><code>~</code> binds tightest and applies to one primary.
+<code>,</code> binds tighter than <code>-</code>, and <code>-</code> binds tighter than <code>|</code>.
+<code>-</code> is left-associative.</p>
+</li>
+<li id="RDPG-LEX-002(3)" data-kind="clause">
+<p>A string denotes its decoded text (RDPG-GRAMMAR-002(4)).
+Each end of a <code>..</code> range must be a string of exactly one code unit, and the first must not be greater than the second; otherwise the range is a <code>LEX_NOT_A_CLASS</code> error.</p>
+</li>
+<li id="RDPG-LEX-002(4)" data-kind="clause">
+<p><code>@upto("s")</code> means <code>{ Any } - ( { Any }, "s", { Any } )</code>.
+An empty string is a <code>LEX_UPTO_EMPTY</code> error.</p>
+</li>
+<li id="RDPG-LEX-002(5)" data-kind="clause">
+<p><code>~C</code>, the body of a <code>@class</code>, the operand of <code>@ahead</code>, and the <code>@newline</code> expression must each match only single code units.
+An expression that can match the empty string or two or more code units there is a <code>LEX_NOT_A_CLASS</code> error.</p>
+</li>
+<li id="RDPG-LEX-002(6)" data-kind="clause">
+<p>A class or fragment must not refer to itself, directly or through other classes and fragments.
+Such a cycle is a <code>LEX_RECURSIVE</code> error.
+Every lexical expression therefore denotes a regular language.</p>
+</li>
+<li id="RDPG-LEX-002(7)" data-kind="clause">
+<p>The body of a class or fragment is checked when a rule, an annotation or <code>@newline</code> reaches its name, directly or through other classes and fragments.
+An error in one that nothing reaches is not reported.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-003" data-kind="rule">
+<h3>RDPG-LEX-003 — Unicode categories</h3>
+<ol>
+<li id="RDPG-LEX-003(1)" data-kind="clause">
+<p><code>@unicode</code> takes one or more general-category names.
+A two-letter name (<code>Lu</code>, <code>Nd</code>, <code>Zs</code>, ...) is that category.
+A one-letter name (<code>L</code>, <code>M</code>, <code>N</code>, <code>P</code>, <code>S</code>, <code>Z</code>, <code>C</code>) is every category that begins with that letter.
+Any other name is a <code>LEX_UNICODE_CATEGORY</code> error.</p>
+</li>
+<li id="RDPG-LEX-003(2)" data-kind="clause">
+<p>The generator resolves each <code>@unicode</code> to code-unit ranges when it generates the lexer, from character data that rdpg carries: the general category of each UTF-16 code unit, taken from one .NET release's <code>CharUnicodeInfo</code>.
+The runtime hosting the generator never changes the ranges (RDPG-CONTRACT-014).
+Each code unit is classified on its own, so a code point outside the Basic Multilingual Plane is never in a category's ranges.</p>
+</li>
+<li id="RDPG-LEX-003(3)" data-kind="clause">
+<p>A generated file whose lexer uses <code>@unicode</code> or <code>@property</code> must name, in its header, the .NET major version the carried character data came from.</p>
+</li>
+<li id="RDPG-LEX-003(4)" data-kind="clause">
+<p><code>@property</code> takes one or more code-point property names: <code>ID_Start</code> and <code>ID_Continue</code>, the identifier properties of Unicode Standard Annex #31.
+Any other name is a <code>LEX_UNICODE_PROPERTY</code> error.</p>
+<ul>
+<li>It matches one code point that has any of the named properties, in every plane: a code point of the Basic Multilingual Plane as its code unit, and a supplementary one as its surrogate pair, a high surrogate then a low one.
+A lone surrogate is never matched.</li>
+<li>Because it may match two code units, it is not a class (RDPG-LEX-002(5)): it may stand in a fragment or a token rule, not in a <code>@class</code>, under <code>~</code> or in <code>@ahead</code>.</li>
+<li>The generator resolves each name to code-point ranges that rdpg carries, derived as Unicode's DerivedCoreProperties.txt derives them: ID_Start is the categories <code>Lu</code>, <code>Ll</code>, <code>Lt</code>, <code>Lm</code>, <code>Lo</code>, <code>Nl</code> and Other_ID_Start, less Pattern_Syntax and Pattern_White_Space; ID_Continue is ID_Start with <code>Mn</code>, <code>Mc</code>, <code>Nd</code>, <code>Pc</code> and Other_ID_Continue, less the same.
+The categories are those of every code point in the same .NET release's <code>CharUnicodeInfo</code> as clause 2, and the four lists are carried with them.
+The runtime hosting the generator never changes the ranges (RDPG-CONTRACT-014).</li>
+</ul>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-004" data-kind="rule">
+<h3>RDPG-LEX-004 — Token sets and line breaks</h3>
+<ol>
+<li id="RDPG-LEX-004(1)" data-kind="clause">
+<p><code>@tokenset Name = ref, ...;</code> names a set of token kinds for <code>@after</code>.
+A <code>ref</code> is <code>$Kind</code>, a quoted spelling, or <code>@soft($Kind)</code>, which means every soft token of <code>$Kind</code> (RDPG-GRAMMAR-004(3)).
+A kind or spelling <code>@tokens</code> does not declare is a <code>LEX_UNKNOWN_TOKEN</code> error in a set some <code>@after</code> names; a set none names is not checked.</p>
+</li>
+<li id="RDPG-LEX-004(2)" data-kind="clause">
+<p><code>@newline expr;</code> names the code units that count as line breaks.
+It may appear at most once; a second is a <code>LEX_DUPLICATE_NAME</code> error.</p>
+</li>
+<li id="RDPG-LEX-004(3)" data-kind="clause">
+<p>A grammar with a <code>@lexer</code> block that uses the <code>@newline</code> guard atom (RDPG-GRAMMAR-008(4)) must declare <code>@newline</code>; otherwise it is a <code>LEX_NEWLINE_UNDECLARED</code> error.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-005" data-kind="rule">
+<h3>RDPG-LEX-005 — Modes</h3>
+<ol>
+<li id="RDPG-LEX-005(1)" data-kind="clause">
+<p>A mode's body holds, in any order, <code>@trivia { ... }</code> blocks, token rules, <code>@spellings Group, ...;</code> declarations, and spelling annotations.
+Its trivia rules are those of all its <code>@trivia</code> blocks, in order.</p>
+</li>
+<li id="RDPG-LEX-005(2)" data-kind="clause">
+<p><code>@mode Name : Parent</code> inherits the parent mode's trivia rules, token rules, spellings, and spelling annotations, including what the parent inherits.
+An inheritance cycle is a <code>LEX_MODE_CYCLE</code> error.</p>
+</li>
+<li id="RDPG-LEX-005(3)" data-kind="clause">
+<p><code>@eof(Code)</code> names a lexical error that end of input reports while a frame of this mode is open (RDPG-LEX-010(4)).</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-006" data-kind="rule">
+<h3>RDPG-LEX-006 — Token rules and trivia rules</h3>
+<ol>
+<li id="RDPG-LEX-006(1)" data-kind="clause">
+<p>A token rule is <code>Target { annotation } = alternative { | alternative } ;</code>, where <code>Target</code> is <code>$Kind</code> or a quoted spelling that <code>@tokens</code> declares; any other target is a <code>LEX_UNKNOWN_TOKEN</code> error.
+Each alternative is a lexical expression followed by zero or more annotations.
+The rule produces <code>Target</code>'s kind.</p>
+</li>
+<li id="RDPG-LEX-006(2)" data-kind="clause">
+<p>An annotation written after the target applies to every alternative of the rule, before the alternative's own annotations.</p>
+</li>
+<li id="RDPG-LEX-006(3)" data-kind="clause">
+<p>A trivia rule is <code>Name = alternative { | alternative } ;</code> inside <code>@trivia</code>.
+Its name labels it and is not a token kind.
+A trivia alternative may carry <code>@error</code>, <code>@ahead</code>, <code>@after</code>, <code>@depth(0)</code>, and <code>@bof</code>; <code>@keywords</code> and the actions are a <code>LEX_ANNOTATION_BAD</code> error there.</p>
+</li>
+<li id="RDPG-LEX-006(4)" data-kind="clause">
+<p>An alternative that matches the empty string is a <code>LEX_EMPTY_MATCH</code> error.</p>
+</li>
+<li id="RDPG-LEX-006(5)" data-kind="clause">
+<p>An annotation is <code>@keywords[(Group, ...)]</code>, <code>@error(Code)</code>, an action (RDPG-LEX-009), or a condition (RDPG-LEX-011).
+Annotations follow the expression they annotate, so <code>@ahead</code> can only stand at the end of an alternative; an annotation inside an expression is a <code>PARSE</code> error.</p>
+</li>
+<li id="RDPG-LEX-006(6)" data-kind="clause">
+<p>An alternative may carry at most one condition of each kind, one <code>@error</code>, and one <code>@keywords</code>.
+<code>@depth</code> takes only <code>0</code>. Violations are <code>LEX_ANNOTATION_BAD</code> errors.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-007" data-kind="rule">
+<h3>RDPG-LEX-007 — Spellings</h3>
+<ol>
+<li id="RDPG-LEX-007(1)" data-kind="clause">
+<p><code>@spellings Group, ...;</code> makes each non-word spelling of the named <code>@tokens</code> groups an alternative of the mode that matches exactly that spelling and produces its kind.
+A group <code>@tokens</code> does not declare is a <code>LEX_UNKNOWN_GROUP</code> error.</p>
+</li>
+<li id="RDPG-LEX-007(2)" data-kind="clause">
+<p>A spelling whose kind an explicit token rule of the mode produces, its own or inherited, is left out, so that rule alone lexes the kind.</p>
+</li>
+<li id="RDPG-LEX-007(3)" data-kind="clause">
+<p>A spelling annotation <code>"s" { annotation } ;</code> attaches its annotations to the spelling alternative for <code>s</code>. <code>s</code> must be a spelling the mode's <code>@spellings</code> lexes, its own or inherited; otherwise it is a <code>LEX_SPELLING_UNKNOWN</code> error.
+A mode's own annotation of a spelling replaces an inherited one.</p>
+</li>
+<li id="RDPG-LEX-007(4)" data-kind="clause">
+<p>A spelling alternative that can never win, because an alternative ranked above it (RDPG-LEX-012) matches the same text with no condition, is a <code>LEX_SPELLING_SHADOWED</code> error.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-008" data-kind="rule">
+<h3>RDPG-LEX-008 — Keywords</h3>
+<ol>
+<li id="RDPG-LEX-008(1)" data-kind="clause">
+<p><code>@keywords(Group, ...)</code> on an alternative makes the lexer look up the alternative's matched text among the word spellings of the named groups.
+With no arguments it looks among the word spellings of every group.
+When the text is one of them, the token takes that spelling's kind instead of the rule's.</p>
+</li>
+<li id="RDPG-LEX-008(2)" data-kind="clause">
+<p>Every word spelling an alternative's <code>@keywords</code> names must be text that the alternative's own expression matches.
+One that is not is a <code>LEX_KEYWORD_UNLEXABLE</code> error.</p>
+</li>
+<li id="RDPG-LEX-008(3)" data-kind="clause">
+<p>The lookup compares code units exactly.
+For example, it reads <code>i\u0066</code> as the raw text, with the backslash and digits intact.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-009" data-kind="rule">
+<h3>RDPG-LEX-009 — Frames and actions</h3>
+<ol>
+<li id="RDPG-LEX-009(1)" data-kind="clause">
+<p>The lexer keeps a stack of frames.
+It starts with one frame, the start mode at depth 0. Only the current frame's mode and depth decide what the lexer matches.</p>
+</li>
+<li id="RDPG-LEX-009(2)" data-kind="clause">
+<p>The actions an alternative can carry are these, and they run in the order written after the alternative wins:</p>
+<table>
+<thead>
+<tr><th>Action</th><th>Effect</th></tr>
+</thead>
+<tbody>
+<tr><td><code>@push(Mode)</code></td><td>pushes the frame <code>(Mode, 0)</code></td></tr>
+<tr><td><code>@pop</code></td><td>pops the current frame</td></tr>
+<tr><td><code>@open</code></td><td>adds 1 to the current frame's depth</td></tr>
+<tr><td><code>@close</code></td><td>subtracts 1 from the current frame's depth, unless it is 0</td></tr>
+</tbody>
+</table>
+</li>
+<li id="RDPG-LEX-009(3)" data-kind="clause">
+<p><code>@pop</code> in a mode that no <code>@push</code> names is a <code>LEX_POP_UNPUSHED</code> error.
+At run time <code>@pop</code> never pops the last frame.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-010" data-kind="rule">
+<h3>RDPG-LEX-010 — One token: two phases</h3>
+<ol>
+<li id="RDPG-LEX-010(1)" data-kind="clause">
+<p><code>Next()</code> returns the next token.
+It first runs the trivia phase: while a trivia alternative of the current mode matches at the current position, the lexer takes the best one by RDPG-LEX-012 and moves past it.
+A mode with no trivia rules skips nothing.</p>
+</li>
+<li id="RDPG-LEX-010(2)" data-kind="clause">
+<p>Then it runs the token phase: it takes the best token alternative of the current mode by RDPG-LEX-012 and returns a token of that alternative's kind, after the keyword lookup of RDPG-LEX-008, over the text it matched.</p>
+</li>
+<li id="RDPG-LEX-010(3)" data-kind="clause">
+<p>Because trivia is skipped before any token rule is tried, text that trivia matches is never the start of a token.
+<code>/*x*/abc</code> is a comment followed by a word even where a rule could match <code>/*x*/</code>.</p>
+</li>
+<li id="RDPG-LEX-010(4)" data-kind="clause">
+<p>At the end of the text <code>Next()</code> returns <code>EndOfInput</code>, with length 0 at the end offset.
+First it reports, for each open frame from the current one outwards whose mode declares <code>@eof(Code)</code>, the error <code>Code</code> at the end offset with length 0. Every later call returns <code>EndOfInput</code> again and reports nothing.</p>
+</li>
+<li id="RDPG-LEX-010(5)" data-kind="clause">
+<p>Every token <code>Next()</code> returns except <code>EndOfInput</code> covers at least one code unit, so lexing any text terminates.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-011" data-kind="rule">
+<h3>RDPG-LEX-011 — Conditions</h3>
+<ol>
+<li id="RDPG-LEX-011(1)" data-kind="clause">
+<p>A condition removes an alternative from the ranking at a given length when it does not hold:</p>
+<table>
+<thead>
+<tr><th>Condition</th><th>Holds when</th></tr>
+</thead>
+<tbody>
+<tr><td><code>@ahead(C)</code></td><td>the code unit after the match is one <code>C</code> matches</td></tr>
+<tr><td><code>@ahead(!C)</code></td><td>there is no code unit after the match, or it is not one <code>C</code> matches</td></tr>
+<tr><td><code>@after(Set)</code></td><td>the lexer has returned a token and the last one it returned is in <code>Set</code></td></tr>
+<tr><td><code>@after(!Set)</code></td><td>the lexer has returned no token, or the last one is not in <code>Set</code></td></tr>
+<tr><td><code>@depth(0)</code></td><td>the current frame's depth is 0</td></tr>
+<tr><td><code>@bof</code></td><td>the match starts at offset 0</td></tr>
+</tbody>
+</table>
+</li>
+<li id="RDPG-LEX-011(2)" data-kind="clause">
+<p><code>Set</code> is a <code>@tokenset</code> name.
+Trivia is not a token; <code>@after</code> looks past it to the last token returned.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-012" data-kind="rule">
+<h3>RDPG-LEX-012 — Which alternative wins</h3>
+<ol>
+<li id="RDPG-LEX-012(1)" data-kind="clause">
+<p>The lexer takes the longest match: the greatest length at which some alternative matches with its conditions holding.
+When the text stops matching partway through a longer candidate, the lexer backs off to that length.</p>
+</li>
+<li id="RDPG-LEX-012(2)" data-kind="clause">
+<p>Among alternatives that match at that length with their conditions holding, it takes the first in this order:</p>
+<ol>
+<li>an alternative of the mode itself before an inherited one, and one inherited from a nearer ancestor before one from a farther ancestor;</li>
+<li>then an alternative of an explicit rule before a spelling alternative;</li>
+<li>then the earlier rule, and within a rule the earlier alternative, in declaration order.</li>
+</ol>
+</li>
+<li id="RDPG-LEX-012(3)" data-kind="clause">
+<p>When no alternative matches, the token phase returns the grammar's <code>Error</code> kind over one code point: a high surrogate followed by a low surrogate is two code units, and any other code unit is one.
+The token carries the error <code>InvalidCharacter</code>.</p>
+</li>
+<li id="RDPG-LEX-012(4)" data-kind="clause">
+<p>A grammar with a <code>@lexer</code> block must declare a token kind named <code>Error</code> in <code>@tokens</code>; otherwise it is a <code>LEX_NO_ERROR_KIND</code> error.
+The grammar's <code>EndOfInput</code> kind is the one RDPG-CONTRACT-009 names.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-013" data-kind="rule">
+<h3>RDPG-LEX-013 — Every kind is produced</h3>
+<ol>
+<li id="RDPG-LEX-013(1)" data-kind="clause">Every kind <code>@tokens</code> declares, except <code>EndOfInput</code> and <code>Error</code>, must be produced by a token rule, a spelling alternative, or a keyword lookup.
+A kind none of them produces is a <code>LEX_KIND_UNPRODUCED</code> error.</li>
+</ol>
+</section>
+<section id="RDPG-LEX-014" data-kind="rule">
+<h3>RDPG-LEX-014 — Lexical errors</h3>
+<ol>
+<li id="RDPG-LEX-014(1)" data-kind="clause">
+<p><code>@error(Code)</code> on an alternative gives the token it produces, or the trivia it skips, the error <code>Code</code>.
+The alternative still produces its token or skips its trivia.</p>
+</li>
+<li id="RDPG-LEX-014(2)" data-kind="clause">
+<p>Reference: Because the longest match wins, a well-formed alternative wins whenever it applies.
+A loose recovery alternative declared after a strict one ties with it on well-formed text and loses by order, and wins alone on malformed text.</p>
+</li>
+<li id="RDPG-LEX-014(3)" data-kind="clause">
+<p>The generated error enum has the member <code>None = 0</code>, then <code>InvalidCharacter</code>, then each code the block names in <code>@error</code> or <code>@eof</code>, once each, in the order the block first names them.
+The grammar names only codes; the host writes the messages.</p>
+</li>
+<li id="RDPG-LEX-014(4)" data-kind="clause">
+<p>The runtime lexer records every error in <code>Errors</code>, in the order it finds them, as a <code>LexError</code> of its code, start, and length.
+A token's own error is also its <code>LexToken.Error</code>, which is <code>0</code> for a well-formed token.
+A trivia error covers the trivia's text.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-015" data-kind="rule">
+<h3>RDPG-LEX-015 — Line breaks</h3>
+<ol>
+<li id="RDPG-LEX-015(1)" data-kind="clause">
+<p>When the block declares <code>@newline</code>, the lexer sets a token's <code>NewlineBefore</code> when the trivia skipped since the previous token contains a code unit the <code>@newline</code> expression matches.
+Otherwise <code>NewlineBefore</code> is always false.</p>
+</li>
+<li id="RDPG-LEX-015(2)" data-kind="clause">
+<p>Reference: The parser reads the flag through <code>GuardNewlineBefore</code>, which is false for every part of a split token after the first (RDPG-RECOVERY-013(4)).</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-016" data-kind="rule">
+<h3>RDPG-LEX-016 — The generated lexer</h3>
+<ol>
+<li id="RDPG-LEX-016(1)" data-kind="clause">
+<p>When a grammar has a <code>@lexer</code> block, generation can complete a lexer class (RDPG-CONTRACT-010).
+The lexer's file declares the error enum and the class's part, which derives from <code>Rdpg.Runtime.Lexer</code>.
+The error enum is named after the class with <code>Error</code> appended.
+Asking for a lexer from a grammar with no <code>@lexer</code> block is an error.</p>
+</li>
+<li id="RDPG-LEX-016(2)" data-kind="clause">
+<p>The class exposes its tables as <code>public static readonly LexerTables Tables</code>, built through <code>Rdpg.Runtime.ContractV1.Lexer</code>, and its generated part declares one public constructor, taking the source text as <code>ReadOnlyMemory&lt;char&gt;</code>.</p>
+</li>
+<li id="RDPG-LEX-016(3)" data-kind="clause">
+<p>The tables hold a map from code unit to code-unit class, a direct table for the 128 ASCII code units and sorted ranges above them; one deterministic transition table over those classes, with a start state for each mode's trivia and token phases.
+The tables also hold the accepting alternatives for each state in the order of RDPG-LEX-012, and each alternative's kind, error, keyword set, conditions, and actions.</p>
+</li>
+<li id="RDPG-LEX-016(4)" data-kind="clause">
+<p>The builder minimizes each mode's trivia and token DFA using the ordered lists of accepting alternatives.
+It then shares table entries for alternatives with identical runtime properties.</p>
+</li>
+<li id="RDPG-LEX-016(5)" data-kind="clause">
+<p>The keyword lookup is emitted as a <code>switch</code> over the matched text for each distinct set of <code>@keywords</code> groups, so it allocates nothing.</p>
+</li>
+<li id="RDPG-LEX-016(6)" data-kind="clause">
+<p>Generating the same grammar twice must produce the same files.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-017" data-kind="rule">
+<h3>RDPG-LEX-017 — The runtime lexer</h3>
+<ol>
+<li id="RDPG-LEX-017(1)" data-kind="clause">
+<p><code>Rdpg.Runtime.Lexer</code> interprets the tables of RDPG-LEX-016 as this chapter specifies.
+<code>Next()</code> returns one <code>LexToken</code>; <code>Tokenize()</code> calls <code>Next()</code> from the current position up to and including <code>EndOfInput</code> and returns a <code>TokenBuffer</code>.
+<code>Errors</code> lists the errors found so far.</p>
+</li>
+<li id="RDPG-LEX-017(2)" data-kind="clause">
+<p>The lexer never throws on any text.
+Every code unit of the text is either inside a token, inside trivia, or reported as <code>Error</code>.</p>
+</li>
+<li id="RDPG-LEX-017(3)" data-kind="clause">
+<p><code>Next()</code> can allocate to record errors or when a push grows the frame stack.</p>
+</li>
+</ol>
+</section>
+</section>
+<section id="6M6S5DFC1C" data-kind="section">
+<h2>Failure behavior</h2>
+<p>Every check in this chapter reports a grammar diagnostic with the code named beside it, as an error.
+A grammar with any of these errors generates nothing.
+At run time the lexer has no failure mode: malformed text becomes tokens that carry errors (RDPG-LEX-014) or <code>Error</code> tokens (RDPG-LEX-012(3)).</p>
+</section>
+<section id="HSDS932CAE" data-kind="section">
+<h2>Conformance</h2>
+<!-- Evidence references correspond to // spec: links in tests. -->
+<table>
+<thead>
+<tr><th>Rule</th><th>Evidence</th><th>Level</th></tr>
+</thead>
+<tbody>
+<tr id="EYSSX1YEMP" data-kind="table-row"><td>RDPG-LEX-001(1)</td><td><code>LexerGenerationConformanceTests.AGrammarHasAtMostOneLexerBlock</code></td><td>structural</td></tr>
+<tr id="ZWZ0EFR2R8" data-kind="table-row"><td>RDPG-LEX-001(2)</td><td><code>LexerGenerationConformanceTests.ALexerBlockDeclaresAtLeastOneMode</code></td><td>structural</td></tr>
+<tr id="EVQ5HH7A2J" data-kind="table-row"><td>RDPG-LEX-001(3)</td><td><code>LexerGenerationConformanceTests.ALexerBlockDeclaresAtLeastOneMode</code></td><td>structural</td></tr>
+<tr id="XKPBDCEF6Y" data-kind="table-row"><td>RDPG-LEX-001(4)</td><td><code>LexerGenerationConformanceTests.AReferenceNamesADeclaration</code>, <code>LexerGenerationConformanceTests.NamesAreDeclaredOnce</code></td><td>structural</td></tr>
+<tr id="2Q9R1ZHCKH" data-kind="table-row"><td>RDPG-LEX-001(5)</td><td><code>LexerGenerationConformanceTests.ARuleProducesOnlyADeclaredKind</code></td><td>structural</td></tr>
+<tr id="J6K5EPEKYS" data-kind="table-row"><td>RDPG-LEX-001(6)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="AYW6JGNDJ4" data-kind="table-row"><td>RDPG-LEX-002(1)</td><td><code>LexerTests.AnUnterminatedTextEndsBeforeTheLineBreak</code>, <code>LexerTests.TemplateTextIsADifferenceThatStopsBeforeAHole</code></td><td>structural</td></tr>
+<tr id="XJWWSK15XB" data-kind="table-row"><td>RDPG-LEX-002(2)</td><td><code>LexerGenerationConformanceTests.SequenceBindsTighterThanDifferenceAndDifferenceTighterThanAlternation</code></td><td>structural</td></tr>
+<tr id="SBW2ARW4H1" data-kind="table-row"><td>RDPG-LEX-002(3)</td><td><code>LexerGenerationConformanceTests.ClassesMatchOnlySingleCodeUnits</code></td><td>structural</td></tr>
+<tr id="V716FJFCDR" data-kind="table-row"><td>RDPG-LEX-002(4)</td><td><code>LexerGenerationConformanceTests.UptoTakesANonEmptyString</code></td><td>structural</td></tr>
+<tr id="0B345FNDSX" data-kind="table-row"><td>RDPG-LEX-002(5)</td><td><code>LexerGenerationConformanceTests.APropertyMatchesOneCodePointAndSoIsNoClass</code>, <code>LexerGenerationConformanceTests.ClassesMatchOnlySingleCodeUnits</code></td><td>structural</td></tr>
+<tr id="595VP1976C" data-kind="table-row"><td>RDPG-LEX-002(6)</td><td><code>LexerGenerationConformanceTests.FragmentsCannotReferToThemselves</code></td><td>structural</td></tr>
+<tr id="JEPX6Z06NM" data-kind="table-row"><td>RDPG-LEX-002(7)</td><td><code>LexerGenerationConformanceTests.ADeclarationNothingReachesIsNotChecked</code></td><td>structural</td></tr>
+<tr id="7TQYKCX8CG" data-kind="table-row"><td>RDPG-LEX-003(1)</td><td><code>LexerGenerationConformanceTests.UnicodeTakesGeneralCategoryNames</code></td><td>structural</td></tr>
+<tr id="GXDWSHSZA5" data-kind="table-row"><td>RDPG-LEX-003(2)</td><td><code>LexerTests.UnicodeCategoriesClassifyEachCodeUnit</code>, <code>UnicodeCategoryDataTests.EveryCodeUnitHasItsRuntimeCategory</code>, <code>UnicodeCategoryDataTests.TheCarriedTableIsThisRuntimesCharacterData</code></td><td>structural</td></tr>
+<tr id="QYH97EW0RS" data-kind="table-row"><td>RDPG-LEX-003(3)</td><td><code>LexerGenerationConformanceTests.AFileWhoseLexerUsesAPropertyNamesItsCharacterData</code>, <code>LexerGenerationConformanceTests.AFileWhoseLexerUsesUnicodeNamesItsCharacterData</code></td><td>structural</td></tr>
+<tr id="ZDGJZDAX4R" data-kind="table-row"><td>RDPG-LEX-003(4)</td><td><code>LexerGenerationConformanceTests.AFileWhoseLexerUsesAPropertyNamesItsCharacterData</code>, <code>LexerGenerationConformanceTests.APropertyMatchesOneCodePointAndSoIsNoClass</code>, <code>LexerGenerationConformanceTests.APropertyTakesASupplementaryCodePointAsItsSurrogatePair</code>, <code>LexerGenerationConformanceTests.PropertyTakesTheIdentifierPropertyNames</code>, <code>UnicodePropertyDataTests.EveryStartingCharacterContinuesAndNoSurrogateIsEither</code>, <code>UnicodePropertyDataTests.IdentifierPropertiesFollowUnicodesDerivation</code>, <code>UnicodePropertyDataTests.TheCarriedRangesAreThisRuntimesDerivation</code></td><td>structural</td></tr>
+<tr id="P1EX8ZDS8N" data-kind="table-row"><td>RDPG-LEX-004(1)</td><td><code>LexerGenerationConformanceTests.ARuleProducesOnlyADeclaredKind</code>, <code>LexerGenerationConformanceTests.ADeclarationNothingReachesIsNotChecked</code></td><td>structural</td></tr>
+<tr id="KBD70B9W2N" data-kind="table-row"><td>RDPG-LEX-004(2)</td><td><code>LexerGenerationConformanceTests.ANewlineGuardNeedsNewlineDeclared</code></td><td>structural</td></tr>
+<tr id="X1GP26QGPZ" data-kind="table-row"><td>RDPG-LEX-004(3)</td><td><code>LexerGenerationConformanceTests.ANewlineGuardNeedsNewlineDeclared</code></td><td>structural</td></tr>
+<tr id="1TW8CPDKF5" data-kind="table-row"><td>RDPG-LEX-005(1)</td><td><code>LexerGenerationConformanceTests.AModesTriviaIsEveryTriviaBlocksRules</code></td><td>structural</td></tr>
+<tr id="6Q2JRNZDTB" data-kind="table-row"><td>RDPG-LEX-005(2)</td><td><code>LexerGenerationConformanceTests.AModesOwnSpellingAnnotationReplacesTheInheritedOne</code>, <code>LexerGenerationConformanceTests.ModesCannotInheritFromThemselves</code>, <code>LexerTests.AHoleEndsAtTheBraceThatClosesItAtDepthZero</code></td><td>structural</td></tr>
+<tr id="7VM6G6MCFG" data-kind="table-row"><td>RDPG-LEX-005(3)</td><td><code>LexerTests.EndOfInputReportsEveryOpenFramesEofErrorOnce</code></td><td>structural</td></tr>
+<tr id="GR1BM7DJH9" data-kind="table-row"><td>RDPG-LEX-006(1)</td><td><code>LexerGenerationConformanceTests.ARuleProducesOnlyADeclaredKind</code></td><td>structural</td></tr>
+<tr id="NJCKX2ZY31" data-kind="table-row"><td>RDPG-LEX-006(2)</td><td><code>LexerGenerationConformanceTests.AHeaderAnnotationAppliesToEveryAlternative</code></td><td>structural</td></tr>
+<tr id="FC3R9Y3VW7" data-kind="table-row"><td>RDPG-LEX-006(3)</td><td><code>LexerGenerationConformanceTests.AnnotationsAreChecked</code></td><td>structural</td></tr>
+<tr id="TZVM0WCRSA" data-kind="table-row"><td>RDPG-LEX-006(4)</td><td><code>LexerGenerationConformanceTests.AnAlternativeMustConsumeInput</code></td><td>structural</td></tr>
+<tr id="EMMP2FAMG0" data-kind="table-row"><td>RDPG-LEX-006(5)</td><td><code>LexerGenerationConformanceTests.AnAnnotationInsideAnExpressionIsASyntaxError</code></td><td>structural</td></tr>
+<tr id="0E6NE91TT0" data-kind="table-row"><td>RDPG-LEX-006(6)</td><td><code>LexerGenerationConformanceTests.AnnotationsAreChecked</code></td><td>structural</td></tr>
+<tr id="2DZXQVBQPC" data-kind="table-row"><td>RDPG-LEX-007(1)</td><td><code>LexerGenerationConformanceTests.SpellingsLexNonWordSpellingsExceptThoseAnExplicitRuleProduces</code></td><td>structural</td></tr>
+<tr id="SE1SGQQMJF" data-kind="table-row"><td>RDPG-LEX-007(2)</td><td><code>LexerGenerationConformanceTests.SpellingsLexNonWordSpellingsExceptThoseAnExplicitRuleProduces</code></td><td>structural</td></tr>
+<tr id="3WBS8PCXRW" data-kind="table-row"><td>RDPG-LEX-007(3)</td><td><code>LexerGenerationConformanceTests.AModesOwnSpellingAnnotationReplacesTheInheritedOne</code>, <code>LexerGenerationConformanceTests.ASpellingAnnotationNamesALexedSpelling</code>, <code>LexerTests.AheadLooksAtTheCodeUnitAfterTheMatch</code></td><td>structural</td></tr>
+<tr id="0D8HFQPATD" data-kind="table-row"><td>RDPG-LEX-007(4)</td><td><code>LexerGenerationConformanceTests.ASpellingThatCanNeverWinIsAnError</code></td><td>structural</td></tr>
+<tr id="40YQQ4T3CT" data-kind="table-row"><td>RDPG-LEX-008(1)</td><td><code>LexerGenerationConformanceTests.KeywordsCompareTheMatchedTextExactly</code>, <code>LexerTests.AKeywordLookupGivesEveryWordSpellingItsOwnKind</code>, <code>LexerTests.AnAlternativeWithoutKeywordsNeverBecomesAKeyword</code></td><td>structural</td></tr>
+<tr id="B0VZPXTPR2" data-kind="table-row"><td>RDPG-LEX-008(2)</td><td><code>LexerGenerationConformanceTests.AKeywordItsAlternativeCannotLexIsAnError</code></td><td>structural</td></tr>
+<tr id="Q0TXA6HH2H" data-kind="table-row"><td>RDPG-LEX-008(3)</td><td><code>LexerGenerationConformanceTests.KeywordsCompareTheMatchedTextExactly</code></td><td>structural</td></tr>
+<tr id="KZZZF1TN95" data-kind="table-row"><td>RDPG-LEX-009(1)</td><td><code>LexerTests.AHoleEndsAtTheBraceThatClosesItAtDepthZero</code>, <code>LexerTests.TemplatesNestInsideHoles</code></td><td>structural</td></tr>
+<tr id="31TGYQT0FA" data-kind="table-row"><td>RDPG-LEX-009(2)</td><td><code>LexerTests.AHoleEndsAtTheBraceThatClosesItAtDepthZero</code>, <code>LexerTests.TemplatesNestInsideHoles</code></td><td>structural</td></tr>
+<tr id="231C4TKV1J" data-kind="table-row"><td>RDPG-LEX-009(3)</td><td><code>LexerGenerationConformanceTests.PopNeedsAPushAndNeverPopsTheLastFrame</code></td><td>structural</td></tr>
+<tr id="B9X7DRRSYM" data-kind="table-row"><td>RDPG-LEX-010(1)</td><td><code>LexerTests.TriviaIsSkippedBeforeAnyTokenRuleIsTried</code></td><td>structural</td></tr>
+<tr id="6RBAZVMQDC" data-kind="table-row"><td>RDPG-LEX-010(2)</td><td><code>LexerTests.AKeywordLookupGivesEveryWordSpellingItsOwnKind</code></td><td>structural</td></tr>
+<tr id="J8VAMPE89K" data-kind="table-row"><td>RDPG-LEX-010(3)</td><td><code>LexerTests.TriviaIsSkippedBeforeAnyTokenRuleIsTried</code></td><td>structural</td></tr>
+<tr id="PMJAXWM055" data-kind="table-row"><td>RDPG-LEX-010(4)</td><td><code>LexerTests.EndOfInputReportsEveryOpenFramesEofErrorOnce</code></td><td>structural</td></tr>
+<tr id="1GXFJJGHKJ" data-kind="table-row"><td>RDPG-LEX-010(5)</td><td><code>LexerGenerationConformanceTests.AnAlternativeMustConsumeInput</code></td><td>structural</td></tr>
+<tr id="5GT8TV6VMP" data-kind="table-row"><td>RDPG-LEX-011(1)</td><td><code>LexerGenerationConformanceTests.AHeaderAnnotationAppliesToEveryAlternative</code>, <code>LexerTests.AfterLooksAtTheLastTokenReturned</code>, <code>LexerTests.AheadLooksAtTheCodeUnitAfterTheMatch</code>, <code>LexerTests.BofHoldsOnlyAtOffsetZero</code></td><td>structural</td></tr>
+<tr id="9TSQ09X3G2" data-kind="table-row"><td>RDPG-LEX-011(2)</td><td><code>LexerTests.AfterLooksAtTheLastTokenReturned</code></td><td>structural</td></tr>
+<tr id="T0GHEP6Q3H" data-kind="table-row"><td>RDPG-LEX-012(1)</td><td><code>LexerTests.TheLongestMatchWinsAndBacksOffToTheLastAcceptedLength</code></td><td>structural</td></tr>
+<tr id="X2BPN3VDB7" data-kind="table-row"><td>RDPG-LEX-012(2)</td><td><code>LexerGenerationConformanceTests.OnATieAnOwnRuleBeatsAnInheritedOneAndAnExplicitRuleBeatsASpelling</code>, <code>LexerTests.AHoleEndsAtTheBraceThatClosesItAtDepthZero</code>, <code>LexerTests.ALooseRecoveryFormWinsOnlyOnMalformedText</code></td><td>structural</td></tr>
+<tr id="0C57PCS1MS" data-kind="table-row"><td>RDPG-LEX-012(3)</td><td><code>LexerTests.ALoneSurrogateIsOneErrorToken</code>, <code>LexerTests.AnUnmatchedCodePointIsOneErrorToken</code></td><td>structural</td></tr>
+<tr id="1RDEKJJMGS" data-kind="table-row"><td>RDPG-LEX-012(4)</td><td><code>LexerGenerationConformanceTests.ALexerNeedsAnErrorKind</code></td><td>structural</td></tr>
+<tr id="JQZVNJ3XRF" data-kind="table-row"><td>RDPG-LEX-013</td><td><code>LexerGenerationConformanceTests.EveryKindIsProduced</code></td><td>structural</td></tr>
+<tr id="XQM4J8EVWX" data-kind="table-row"><td>RDPG-LEX-014(1)</td><td><code>LexerTests.ALooseRecoveryFormWinsOnlyOnMalformedText</code>, <code>LexerTests.AnUnterminatedTextEndsBeforeTheLineBreak</code>, <code>LexerTests.ATriviaErrorCoversTheTriviasText</code></td><td>structural</td></tr>
+<tr id="0YCMHEHJD3" data-kind="table-row"><td>RDPG-LEX-014(2)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="14WQ0RDQHR" data-kind="table-row"><td>RDPG-LEX-014(3)</td><td><code>LexerGenerationConformanceTests.ErrorCodesAreNumberedInTheOrderTheBlockNamesThem</code></td><td>structural</td></tr>
+<tr id="63DY8TTYK3" data-kind="table-row"><td>RDPG-LEX-014(4)</td><td><code>LexerTests.ALooseRecoveryFormWinsOnlyOnMalformedText</code>, <code>LexerTests.ATriviaErrorCoversTheTriviasText</code></td><td>structural</td></tr>
+<tr id="H9XVMRDFB2" data-kind="table-row"><td>RDPG-LEX-015(1)</td><td><code>LexerTests.ALineBreakInTheTriviaBeforeATokenSetsItsFlag</code></td><td>structural</td></tr>
+<tr id="PCXZVET8WE" data-kind="table-row"><td>RDPG-LEX-015(2)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="YJY1GVFXFX" data-kind="table-row"><td>RDPG-LEX-016(1)</td><td><code>LexerGenerationConformanceTests.TheLexerClassDerivesFromTheRuntimeLexer</code>, <code>PartialEmissionTests.ALexerNeedsALexerBlock</code></td><td>structural</td></tr>
+<tr id="4F6XT89VAR" data-kind="table-row"><td>RDPG-LEX-016(2)</td><td><code>LexerGenerationConformanceTests.TheLexerClassDerivesFromTheRuntimeLexer</code>, <code>LexerTests.TheGeneratedParserReadsWhatTheGeneratedLexerTokenizes</code></td><td>structural</td></tr>
+<tr id="NY5RFRXNJA" data-kind="table-row"><td>RDPG-LEX-016(3)</td><td><code>LexerGenerationConformanceTests.EachModesAutomatonIsMinimal</code></td><td>structural</td></tr>
+<tr id="2228G1867B" data-kind="table-row"><td>RDPG-LEX-016(4)</td><td><code>LexerGenerationConformanceTests.EachModesAutomatonIsMinimal</code></td><td>structural</td></tr>
+<tr id="685K2ARZDN" data-kind="table-row"><td>RDPG-LEX-016(5)</td><td><code>LexerGenerationConformanceTests.TheLexerClassDerivesFromTheRuntimeLexer</code>, <code>LexerTests.AKeywordLookupGivesEveryWordSpellingItsOwnKind</code></td><td>structural</td></tr>
+<tr id="FR39K4JVYA" data-kind="table-row"><td>RDPG-LEX-016(6)</td><td><code>LexerGenerationConformanceTests.AFileWhoseLexerUsesUnicodeNamesItsCharacterData</code></td><td>structural</td></tr>
+<tr id="X0NVYHDXJW" data-kind="table-row"><td>RDPG-LEX-017(1)</td><td><code>LexerTests.TheGeneratedParserReadsWhatTheGeneratedLexerTokenizes</code></td><td>structural</td></tr>
+<tr id="NDMKAAKG12" data-kind="table-row"><td>RDPG-LEX-017(2)</td><td><code>LexerTests.AnUnmatchedCodePointIsOneErrorToken</code></td><td>structural</td></tr>
+<tr id="XNXJEY89EP" data-kind="table-row"><td>RDPG-LEX-017(3)</td><td><code>LexerTests.NextAllocatesNothingForWellFormedText</code></td><td>structural</td></tr>
+</tbody>
+</table>
+</section>
+</article>

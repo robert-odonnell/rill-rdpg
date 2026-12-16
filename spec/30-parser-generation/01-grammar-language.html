@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>Grammar language</title>
+<article id="RDPG-GRAMMAR" data-kind="specification">
+<h1>Grammar language</h1>
+<table data-kind="front-matter">
+<tr><th>title</th><td>Grammar language</td></tr>
+<tr><th>part</th><td>parser-generation</td></tr>
+<tr><th>authority</th><td>NORMATIVE</td></tr>
+<tr><th>version</th><td>0.2</td></tr>
+<tr><th>conformance</th><td>VERIFIED</td></tr>
+<tr><th>replaces</th><td></td></tr>
+<tr><th>depends-on</th><td><ul><li>RDPG-INDEX</li></ul></td></tr>
+</table>
+<p>This chapter specifies Rdpg grammar syntax and the grammar-source parsing contract: tokens, blocks, declarations, expressions, guards, references, and recoverable errors.</p>
+<p>The input is grammar source text.
+The output is an <code>AstGrammar</code> with diagnostics, except where the failure rules below require parsing to abort.
+Grammar lowering, analysis, planning, and generated-parser execution are specified in the following chapters.</p>
+<section id="84VT7S4NPN" data-kind="section">
+<h2>Why the grammar language is shaped this way</h2>
+<p>A rule has one guard predicate with one optional lookahead limit (RDPG-GRAMMAR-006(1)).
+An author who needs two conditions writes <code>A &amp;&amp; B</code> inside it, where both start at the same cursor; combining two separately limited guards would need a further rule about which limit applies where, so a second <code>@guard</code> is an error rather than an implicit <code>&amp;&amp;</code>.</p>
+<p>An <code>@op</code> block is a convenient place to define an expression's atoms and suffixes, and ordinary productions may need the same rules, so a bare reference outside the block falls back to a rule declared inside one (RDPG-GRAMMAR-005(4)).
+An <code>@ll</code> definition still wins, and two matching blocks give the generator no basis for choosing, hence the error.
+<code>#name</code> says explicitly "read this as a rule reference"; a bare identifier already means that, so <code>#Expr</code> and <code>Expr</code> are deliberately the same reference (RDPG-GRAMMAR-005(1), (2)).
+The sigil changes neither scope nor lookup order.</p>
+<p><code>@postfix</code> and <code>@suffix</code> are separate fixities because they do different work (RDPG-GRAMMAR-007).
+A postfix operator such as Rill's <code>++</code> is complete at its token; a suffix such as Rill's call must go on to parse arguments and a closing <code>)</code>, which is what <code>"(" -&gt; CallSuffix</code> supplies.
+<code>@over(N)</code> constrains the left operand of an infix operator.
+A marker where its operation has no meaning is an error rather than ignored (RDPG-GRAMMAR-007(2), (4)), because a grammar that looks restrictive but accepts something else is worse than one that does not compile.</p>
+<p><code>@when</code> guards exactly the optional piece that is ambiguous, in place, without adding a helper node to every consumer's parse events (RDPG-GRAMMAR-013(2)).
+TypeScript's <code>TypeReference</code> always parses the type name and takes its type arguments only when no line break intervenes.
+An empty right-hand side has a concrete use too (RDPG-GRAMMAR-006(1), RDPG-GRAMMAR-010(2)): operator entry points take their productions from a Pratt table, and TypeScript's <code>ImplicitEos @virtual</code> recognises a permitted statement boundary without consuming a token.
+<code>@virtual</code> is what distinguishes that successful empty match from a declaration with no productions.</p>
+<p>Guard atoms test something: <code>@any</code> the current token against alternatives, <code>@sequence</code> successive tokens.
+An argument-free atom is an error (RDPG-GRAMMAR-008(3)) so that an empty test is caught rather than given a constant truth value.
+Only <code>@try</code> runs a trial parser, so only there does a parenthesised LL alternative have a defined meaning (RDPG-GRAMMAR-008(4)).</p>
+</section>
+<section id="W0SSWXYG46" data-kind="section">
+<h2>Model</h2>
+<pre><code data-lang="mermaid">flowchart LR
+    Source["Grammar source text"]
+    Lex["Lexer"]
+    Stream["TokenStream"]
+    Parse["Parser.Parse()"]
+    Ast["AstGrammar"]
+    Lower["GrammarPipeline.Lower (ch. 02)"]
+
+    Source --&gt; Lex --&gt; Stream --&gt; Parse --&gt; Ast --&gt; Lower</code></pre>
+<p>Grammar parsing consumes a token stream and reports errors through a diagnostic sink.
+Recoverable failures must preserve an AST containing the constructs recovered successfully.
+Error and warning caps limit recovery; RDPG-GRAMMAR-009 defines the default limits and abort behavior.</p>
+<p>AST nodes carry monotonically increasing identifiers.
+Leaf nodes use token spans, and most enclosing constructs end at the next unconsumed token's start.
+The parser token stream buffers lookahead through end of file and supports nested mark, commit, and dispose operations.</p>
+</section>
+<section id="8TDKN3Q013" data-kind="section">
+<h2>Rules and invariants</h2>
+<section id="RDPG-GRAMMAR-001" data-kind="rule">
+<h3>RDPG-GRAMMAR-001 — Token shapes and sigils</h3>
+<ol>
+<li id="RDPG-GRAMMAR-001(1)" data-kind="clause">
+<p>The lexer recognizes exactly five token shapes: end-of-file, an unsigned decimal number, a quoted string, an identifier, and a punctuation symbol, dispatching on the first non-trivia character.</p>
+</li>
+<li id="RDPG-GRAMMAR-001(2)" data-kind="clause">
+<p>A leading <code>$</code>, <code>#</code>, <code>%</code>, or <code>@</code> gives an identifier referential meaning (token, forced-rule, pattern, and attribute/keyword/directive respectively); each sigil requires at least one identifier character after it, and a bare sigil with nothing following raises a <code>LEX</code> diagnostic.</p>
+</li>
+<li id="RDPG-GRAMMAR-001(3)" data-kind="clause">
+<p><code>&amp;&amp;</code> lexes only as its full two-character form, and so does <code>..</code>; a lone <code>&amp;</code> or <code>.</code> is a <code>LEX</code> error.
+<code>-</code> lexes as <code>-&gt;</code> when <code>&gt;</code> follows it and as a lone <code>-</code> otherwise, and <code>|</code> lexes as a one-character alternation token on its own and only extends to <code>||</code> when a second <code>|</code> follows.
+<code>~</code> lexes as a one-character token.
+The lone <code>-</code>, <code>..</code>, and <code>~</code> exist for lexical expressions (RDPG-LEX-002).</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-002" data-kind="rule">
+<h3>RDPG-GRAMMAR-002 — Trivia and lexical failure modes</h3>
+<ol>
+<li id="RDPG-GRAMMAR-002(1)" data-kind="clause">
+<p>Line comments (<code>//</code>) and block comments (<code>/* ... */</code>) are trivia skipped alongside Unicode whitespace.</p>
+</li>
+<li id="RDPG-GRAMMAR-002(2)" data-kind="clause">
+<p>An unterminated block comment is silently consumed to end of file with no diagnostic; by contrast, an unterminated string literal, a trailing-backslash escape inside one, or an escape the fourth clause does not list raises a <code>LEX</code> diagnostic.</p>
+</li>
+<li id="RDPG-GRAMMAR-002(3)" data-kind="clause">
+<p>A number literal is parsed as an unsigned decimal digit run with no leading-sign support; a literal whose value exceeds <code>Int32</code> range raises a <code>LEX</code> diagnostic.</p>
+</li>
+<li id="RDPG-GRAMMAR-002(4)" data-kind="clause">
+<p>A string literal's escapes are <code>\\</code>, <code>\'</code>, <code>\"</code>, <code>\n</code>, <code>\r</code>, <code>\t</code>, <code>\f</code>, <code>\v</code>, <code>\0</code>, and <code>\u{H...}</code>, whose one to six hexadecimal digits name a code point no greater than <code>10FFFF</code>.
+A string denotes its decoded text, so a single-quoted and a double-quoted string with the same decoded text are the same string.</p>
+</li>
+<li id="RDPG-GRAMMAR-002(5)" data-kind="clause">
+<p>A <code>LEX</code> diagnostic spans the text the lexer rejected, and lexing resumes after that text.
+When the parser's token stream is given the diagnostic sink, it reports lexical errors there and continues lexing, subject to the diagnostic limits in RDPG-GRAMMAR-009.
+Without a sink, a lexical error propagates as <code>DiagRecoveryException</code>.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-003" data-kind="rule">
+<h3>RDPG-GRAMMAR-003 — Top-level block structure</h3>
+<ol>
+<li id="RDPG-GRAMMAR-003(1)" data-kind="clause">
+<p>A grammar source file is a sequence of top-level blocks, each introduced by exactly one of the keywords <code>@tokens</code>, <code>@split</code>, <code>@ll</code>, <code>@op</code>, <code>@nodes</code>, or <code>@lexer</code>.
+RDPG-LEX owns the <code>@lexer</code> block.</p>
+</li>
+<li id="RDPG-GRAMMAR-003(2)" data-kind="clause">
+<p>Any other leading token at the top level is a <code>PARSE</code> error; the file does not stop there — the parser resynchronizes to the next block boundary and keeps parsing the remaining blocks into the same grammar.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-004" data-kind="rule">
+<h3>RDPG-GRAMMAR-004 — Token and split block grammar</h3>
+<ol>
+<li id="RDPG-GRAMMAR-004(1)" data-kind="clause">
+<p>Within <code>@tokens</code>, a token group is a named, brace-delimited list of token defs, each mapping a bare word or quoted-string key to a token-kind identifier.</p>
+</li>
+<li id="RDPG-GRAMMAR-004(2)" data-kind="clause">
+<p>Within <code>@split</code>, a split declaration maps a mode name to one composite reference and one or more part references, and restricts every one of those references to a token reference or a string literal — rule and pattern references are rejected there.
+This top-level split declaration is unrelated to the two inline <code>@split(mode, expr)</code> wrapper forms usable inside an LL expression and inside a guard expression, which take a full nested expression rather than a bare reference list.</p>
+</li>
+<li id="RDPG-GRAMMAR-004(3)" data-kind="clause">
+<p>A token group declared <code>Name @soft(Base) { ... }</code> makes each token it declares a soft token of <code>Base</code>, a token or string reference.
+A soft token is its own token, and is also <code>Base</code> wherever the grammar expects <code>Base</code>.
+A production that takes <code>Base</code> takes each soft token too, and a <code>@ll(k)</code> string that begins with <code>Base</code> begins with each soft token as well.
+So a word such as <code>type</code> can be a keyword where a rule names it and an identifier everywhere else.
+A <code>Base</code> that is not a token or string reference is a <code>SOFT_BAD_ARG</code> error.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-005" data-kind="rule">
+<h3>RDPG-GRAMMAR-005 — Reference resolution by sigil</h3>
+<ol>
+<li id="RDPG-GRAMMAR-005(1)" data-kind="clause">
+<p>A reference resolves by the lexical shape of its lead token: <code>$name</code> is a token reference, <code>#name</code> is a rule reference, a bare <code>name</code> is also a rule reference, <code>%name</code> is a pattern reference, and a quoted string is a string reference.</p>
+</li>
+<li id="RDPG-GRAMMAR-005(2)" data-kind="clause">
+<p>The AST carries no marker distinguishing the explicit <code>#</code>-forced rule reference from the implicit bare-word one — both construct the same rule-reference node shape.</p>
+</li>
+<li id="RDPG-GRAMMAR-005(3)" data-kind="clause">
+<p>A plain identifier used as a rule name and a sigil-prefixed identifier used as a reference are lexically the same token kind, disambiguated only by a leading-sigil check, never by token subtype.</p>
+</li>
+<li id="RDPG-GRAMMAR-005(4)" data-kind="clause">
+<p>A rule reference outside an <code>@op</code> block that names no <code>@ll</code> rule resolves to the rule of that name declared inside an <code>@op</code> block, provided exactly one <code>@op</code> block declares one; when more than one does, the reference is a <code>REF_AMBIG_RULE</code> error.
+A reference inside an <code>@op</code> block still resolves to that block's own rule first.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-006" data-kind="rule">
+<h3>RDPG-GRAMMAR-006 — Rule declaration and LL expression grammar</h3>
+<ol>
+<li id="RDPG-GRAMMAR-006(1)" data-kind="clause">
+<p>A rule declaration — in <code>@ll</code>, and identically nested inside <code>@op</code> — is a bare identifier, zero or more attributes drawn from a fixed set of eleven (<code>@start</code>, <code>@op</code>, <code>@first</code>, <code>@recover</code>, <code>@pattern</code>, <code>@atom</code>, <code>@ll</code>, <code>@split</code>, <code>@virtual</code>, <code>@sealed</code>, <code>@leveled</code>) in any combination or count, an <code>=</code>, an optional right-hand-side LL expression, and a <code>;</code>; omitting the right-hand side entirely (an immediate <code>;</code>) yields an empty rule body rather than an error.</p>
+</li>
+<li id="RDPG-GRAMMAR-006(2)" data-kind="clause">
+<p>An LL expression is an alternation of <code>,</code>-joined sequences of primaries — a reference, a parenthesized group, an optional <code>[...]</code> (with an optional trailing <code>@guarded</code> marker), a repetition <code>{...}</code> (with an optional trailing <code>@loop</code> marker), an inline <code>@split</code> wrapper, or an inline <code>@when</code> wrapper (RDPG-GRAMMAR-013) — and a sequence with zero primaries is itself syntactically legal, which is how a rule or alternative can be empty.</p>
+</li>
+<li id="RDPG-GRAMMAR-006(3)" data-kind="clause">
+<p>A rule declaration may additionally carry at most one <code>@guard</code> clause, in the same position as its attributes and in any order among them; a second <code>@guard</code> on one rule is a <code>PARSE</code> error.
+The clause has the same syntax as an operator entry's, and attaches the guard to the rule rather than to an operator.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-007" data-kind="rule">
+<h3>RDPG-GRAMMAR-007 — Operator-precedence block grammar</h3>
+<ol>
+<li id="RDPG-GRAMMAR-007(1)" data-kind="clause">
+<p>Reference: Binding-power evaluation and candidate order are owned by <code>RDPG-ANALYSIS-017</code>.
+An <code>@op</code> block names a target rule and holds an ordered list of items, each either a precedence declaration (<code>@prefix</code>/<code>@left</code>/<code>@right</code>/<code>@postfix</code>/<code>@suffix</code>, an integer precedence, and a comma-separated operator list) or an ordinary nested rule declaration for local pattern/atom rules.</p>
+</li>
+<li id="RDPG-GRAMMAR-007(2)" data-kind="clause">
+<p>Within an operator entry, a <code>-&gt; ref</code> suffix-rule mapping is syntactically valid only under <code>@suffix</code> fixity, and is itself optional even there — using <code>-&gt;</code> under any other fixity is a hard <code>PARSE</code> error.</p>
+</li>
+<li id="RDPG-GRAMMAR-007(3)" data-kind="clause">
+<p>Each operator entry may independently carry an optional <code>@virtual</code> marker and an optional <code>@guard</code> clause, in that order, after the optional suffix mapping.</p>
+</li>
+<li id="RDPG-GRAMMAR-007(4)" data-kind="clause">
+<p>In a <code>@left</code> or <code>@right</code> declaration, <code>@over(N)</code> may follow the precedence; RDPG-ANALYSIS-020(5) says what it means.
+On any other fixity it is a <code>PARSE</code> error.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-008" data-kind="rule">
+<h3>RDPG-GRAMMAR-008 — Guard clause grammar</h3>
+<ol>
+<li id="RDPG-GRAMMAR-008(1)" data-kind="clause">
+<p>A guard clause is <code>@guard</code>, an optional <code>@limit(N)</code> integer argument, then a brace-delimited guard expression.
+The same clause form appears on an <code>@op</code> operator entry and on a rule declaration.</p>
+</li>
+<li id="RDPG-GRAMMAR-008(2)" data-kind="clause">
+<p>The expression is a boolean tree — n-ary <code>||</code> (lowest precedence), n-ary <code>&amp;&amp;</code>, then zero-or-more stacked prefix <code>!</code> — bottoming out at parenthesized groups or atoms.</p>
+</li>
+<li id="RDPG-GRAMMAR-008(3)" data-kind="clause">
+<p>An atom is one of <code>@any(...)</code>, <code>@sequence(...)</code>, or <code>@try(...)</code>, each requiring at least one comma-separated reference argument (a zero-argument call is a syntax error, not empty-guard shorthand), the argument-free <code>@newline</code>, or an inline <code>@split(mode, expr)</code> wrapper around a nested guard expression.
+An argument of <code>@try</code> may also be a parenthesised LL expression.</p>
+</li>
+<li id="RDPG-GRAMMAR-008(4)" data-kind="clause">
+<p><code>@newline</code> holds when a line terminator comes before the token at the guard's position, which the generated parser asks its runtime (RDPG-RECOVERY-013(4)).
+A parenthesised <code>@try</code> argument is tried as a rule whose productions are its alternatives; <code>@any</code> and <code>@sequence</code> reject one with <code>GUARD_REF_BAD</code>.
+Guard evaluation is specified by <code>RDPG-RECOVERY-018</code>.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-009" data-kind="rule">
+<h3>RDPG-GRAMMAR-009 — Recoverable parse errors</h3>
+<ol>
+<li id="RDPG-GRAMMAR-009(1)" data-kind="clause">
+<p>A construct the parser cannot recognize — a block, token group, token def, split declaration, rule declaration, OP item, or guard-expression body — does not by itself abort the parse: the parser must record one diagnostic for it (code <code>LEX</code> from the lexer, <code>PARSE</code> from the parser) and resynchronize to the nearest boundary for that construct, so later well-formed constructs still parse into the same grammar.</p>
+</li>
+<li id="RDPG-GRAMMAR-009(2)" data-kind="clause">
+<p>A guard expression that fails to parse is not omitted from its enclosing operator: the parser substitutes a poisoned, zero-argument <code>@any</code> atom in its place and continues parsing the rest of the file normally.</p>
+</li>
+<li id="RDPG-GRAMMAR-009(3)" data-kind="clause">
+<p>The diagnostic sink caps errors and warnings separately (255 of each by default).</p>
+</li>
+<li id="RDPG-GRAMMAR-009(4)" data-kind="clause">
+<p>With the default <code>throwOnLimit: true</code>, exceeding either cap must abort parsing with <code>DiagException</code>.</p>
+</li>
+<li id="RDPG-GRAMMAR-009(5)" data-kind="clause">
+<p>With <code>throwOnLimit: false</code>, nothing more is recorded or repaired once the error cap is exceeded: the parser passes over the rest of the file, so the parse always ends.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-010" data-kind="rule">
+<h3>RDPG-GRAMMAR-010 — A <code>@virtual</code> rule is chosen by its guard alone</h3>
+<ol>
+<li id="RDPG-GRAMMAR-010(1)" data-kind="clause">
+<p>A rule declaring <code>@virtual</code> must also declare <code>@guard</code>; without one it is a <code>VIRTUAL_RULE_UNGUARDED</code> error.
+How its productions are decided is RDPG-ANALYSIS-013(5).</p>
+</li>
+<li id="RDPG-GRAMMAR-010(2)" data-kind="clause">
+<p>A <code>@virtual</code> rule's empty right-hand side is the empty string, so the rule matches without consuming a token.
+An empty right-hand side on any other rule is still a placeholder with no productions, as an <code>@op</code> target's is.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-011" data-kind="rule">
+<h3>RDPG-GRAMMAR-011 — Host-built node kinds</h3>
+<ol>
+<li id="RDPG-GRAMMAR-011(1)" data-kind="clause">
+<p>A <code>@nodes</code> block is a brace-delimited list of names, each followed by <code>;</code>.
+Each name is a node kind the grammar's host builds itself, such as a kind its normalizer produces.
+The generated node enum lists them after the rules' kinds (RDPG-CONTRACT-011).</p>
+</li>
+<li id="RDPG-GRAMMAR-011(2)" data-kind="clause">
+<p>A <code>@nodes</code> name that is also a rule's name, or that appears twice, is a <code>NODES_DUPLICATE</code> error.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-012" data-kind="rule">
+<h3>RDPG-GRAMMAR-012 — A <code>@sealed</code> rule ends its operand</h3>
+<ol>
+<li id="RDPG-GRAMMAR-012(1)" data-kind="clause"><code>@sealed</code> takes no argument (one is a <code>SEALED_ARG_COUNT</code> error) and may be declared on any rule, in <code>@ll</code> or inside <code>@op</code>.
+It says that what the rule parses is whole: no operator of any operator table applies to it.
+What that means for a parse is RDPG-ANALYSIS-019 and RDPG-RECOVERY-019.</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-013" data-kind="rule">
+<h3>RDPG-GRAMMAR-013 — <code>@when</code> guards part of a production</h3>
+<ol>
+<li id="RDPG-GRAMMAR-013(1)" data-kind="clause">
+<p><code>@when({ guard }, expr)</code>, with an optional <code>@limit(N)</code> before the brace, is a primary of an LL expression.
+It is <code>expr</code>, taken only where the guard holds.
+The guard has the syntax and meaning of a rule's (RDPG-GRAMMAR-008) and is asked at the position <code>expr</code> would begin.</p>
+</li>
+<li id="RDPG-GRAMMAR-013(2)" data-kind="clause">
+<p>The wrapper declares no rule and so adds no node kind.
+Where a named rule with a <code>@guard</code> would put a node of its own name around what it guards, <code>@when</code> puts nothing a host that looks through rdpg's own rules can see.</p>
+</li>
+<li id="RDPG-GRAMMAR-013(3)" data-kind="clause">
+<p>It is lowered to a rule rdpg makes, carrying the guard as its rule guard, so every decision that could enter it asks the guard as RDPG-ANALYSIS-013 says: <code>[ @when({ g }, X) ]</code> is skipped where <code>g</code> fails, on a token <code>X</code> could begin with.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-014" data-kind="rule">
+<h3>RDPG-GRAMMAR-014 — A <code>@leveled</code> operator rule</h3>
+<ol>
+<li id="RDPG-GRAMMAR-014(1)" data-kind="clause"><code>@leveled</code> takes no argument; one is a <code>LEVELED_ARG_COUNT</code> error.
+On an operator-table target, it makes the table bind by level, as RDPG-ANALYSIS-020 says.</li>
+</ol>
+</section>
+</section>
+<section id="J6APTBZE5S" data-kind="section">
+<h2>Conformance</h2>
+<!-- Evidence references correspond to // spec: links in tests. -->
+<table>
+<thead>
+<tr><th>Rule</th><th>Evidence</th><th>Level</th></tr>
+</thead>
+<tbody>
+<tr id="716RK15GDE" data-kind="table-row"><td>RDPG-GRAMMAR-001(1)</td><td><code>GrammarClauseConformanceTests.LexerProducesTheFiveTokenShapes</code></td><td>structural</td></tr>
+<tr id="C2QEQQP6GR" data-kind="table-row"><td>RDPG-GRAMMAR-001(2)</td><td><code>GrammarClauseConformanceTests.SigilsRequireANameAndKeepTheIdentifierTokenKind</code></td><td>structural</td></tr>
+<tr id="CFX3ZD1NYC" data-kind="table-row"><td>RDPG-GRAMMAR-001(3)</td><td><code>GrammarClauseConformanceTests.OperatorSpellingsRemainWholeTokens</code>, <code>GrammarClauseConformanceTests.PartialTwoCharacterOperatorsReportLexicalErrors</code></td><td>structural</td></tr>
+<tr id="NE95C0Y21S" data-kind="table-row"><td>RDPG-GRAMMAR-002(1)</td><td><code>GrammarClauseConformanceTests.TriviaIncludingAnUnterminatedBlockCommentReachesEofWithoutError</code></td><td>structural</td></tr>
+<tr id="D3RACETT0J" data-kind="table-row"><td>RDPG-GRAMMAR-002(2)</td><td><code>GrammarClauseConformanceTests.TriviaIncludingAnUnterminatedBlockCommentReachesEofWithoutError</code>, <code>GrammarClauseConformanceTests.UnterminatedStringsUseTheLexicalDiagnosticChannel</code></td><td>structural</td></tr>
+<tr id="J0SP4H6NDB" data-kind="table-row"><td>RDPG-GRAMMAR-002(3)</td><td><code>GrammarClauseConformanceTests.DecimalNumbersHaveNoSignAndOverflowIsALexicalError</code></td><td>structural</td></tr>
+<tr id="6B7D9Y4FE7" data-kind="table-row"><td>RDPG-GRAMMAR-002(4)</td><td><code>GrammarClauseConformanceTests.AStringDenotesItsDecodedText</code>, <code>GrammarClauseConformanceTests.SingleAndDoubleQuotedStringsWithOneTextAreOneString</code></td><td>structural</td></tr>
+<tr id="42KE24MWGE" data-kind="table-row"><td>RDPG-GRAMMAR-002(5)</td><td><code>GrammarClauseConformanceTests.ALexicalErrorIsReportedAtItsTextAndTheParseGoesOn</code></td><td>structural</td></tr>
+<tr id="6ZGGB3D9G9" data-kind="table-row"><td>RDPG-GRAMMAR-003(1)</td><td><code>AstGraphShapeTests.OpBlock_EmbedsPrecDeclItemsAndSuffixRuleRef</code>, <code>LexerGenerationConformanceTests.AGrammarHasAtMostOneLexerBlock</code>, <code>SplitPolicyAnalysisTests.Analyze_DerivesSplitMappings_FromExplicitDeclarations</code></td><td>structural</td></tr>
+<tr id="8F0NJJ0ECR" data-kind="table-row"><td>RDPG-GRAMMAR-003(2)</td><td><code>GrammarClauseConformanceTests.UnknownTopLevelInputRecoversAtTheFollowingBlock</code></td><td>structural</td></tr>
+<tr id="P1X5AXDZWG" data-kind="table-row"><td>RDPG-GRAMMAR-004(1)</td><td><code>SplitPolicyAnalysisTests.Analyze_DerivesSplitMappings_FromExplicitDeclarations</code></td><td>structural</td></tr>
+<tr id="SJG6FD2CT1" data-kind="table-row"><td>RDPG-GRAMMAR-004(2)</td><td><code>SplitPolicyAnalysisTests.Analyze_DerivesSplitMappings_FromExplicitDeclarations</code></td><td>structural</td></tr>
+<tr id="T5XD7HXVXB" data-kind="table-row"><td>RDPG-GRAMMAR-004(3)</td><td><code>GrammarExtensionConformanceTests.ALookaheadStringThatBeginsWithABaseTokenBeginsWithItsSoftTokens</code>, <code>GrammarExtensionConformanceTests.ASoftGroupMustNameAToken</code>, <code>GrammarExtensionConformanceTests.ASoftTokenIsTakenWhereverItsBaseTokenIs</code></td><td>structural</td></tr>
+<tr id="WQT3ZQXD7E" data-kind="table-row"><td>RDPG-GRAMMAR-005(1)</td><td><code>AstGraphShapeTests.OpBlock_EmbedsPrecDeclItemsAndSuffixRuleRef</code>, <code>GrammarLlLoweringComponentsTests.EbnfToBnfLowerer_LowersSingleSequenceWithTokenAndRuleRef</code>, <code>GuardAtomValidationTests.AnyAndSequenceTokenArgs_AreAllowed</code>, <code>GuardAtomValidationTests.AnyPatternArg_IsRejected</code>, <code>GuardAtomValidationTests.SequencePatternArg_IsRejected</code>, <code>GuardAtomValidationTests.TryPatternArg_IsAllowed</code>, <code>GuardedDecisionConformanceTests.AHashReferenceInsideAnOperatorBlockNamesTheSameRuleAsABareOne</code></td><td>structural</td></tr>
+<tr id="M2P7V5SARX" data-kind="table-row"><td>RDPG-GRAMMAR-005(2)</td><td><code>AstGraphShapeTests.ExplicitAndImplicitRuleReferencesHaveTheSameAstShape</code></td><td>structural</td></tr>
+<tr id="9H164C8385" data-kind="table-row"><td>RDPG-GRAMMAR-005(3)</td><td><code>GrammarClauseConformanceTests.SigilsRequireANameAndKeepTheIdentifierTokenKind</code></td><td>structural</td></tr>
+<tr id="ZF3BK7X8TW" data-kind="table-row"><td>RDPG-GRAMMAR-005(4)</td><td><code>GuardedDecisionConformanceTests.AnLLRuleReachesARuleDeclaredInsideAnOperatorBlockByName</code>, <code>GuardedDecisionConformanceTests.AHashReferenceInsideAnOperatorBlockNamesTheSameRuleAsABareOne</code></td><td>structural</td></tr>
+<tr id="M3H0KX8KEB" data-kind="table-row"><td>RDPG-GRAMMAR-006(1)</td><td><code>GrammarLlLoweringComponentsTests.RulePolicyExtractor_ExtractsStartLlkFirstAndRecover</code>, <code>GuardedDecisionConformanceTests.AVirtualRuleClaimsNoTokenAndItsGuardDecidesAnyOther</code>, <code>LeveledTableGrammarTests.LeveledIsAnOperatorRuleAttributeWithNoArgument</code>, <code>OperandPlanningTests.OnlyALeveledTableTracksHowTightlyItsOperandIsBound</code>, <code>OperandPlanningTests.SealedIsARuleAttributeWithNoArgument</code></td><td>structural</td></tr>
+<tr id="WYP25K3TVC" data-kind="table-row"><td>RDPG-GRAMMAR-006(2)</td><td><code>AstGraphShapeTests.LlRule_EmbedsGroupOptionalRepeatChildren</code>, <code>GrammarLlLoweringComponentsTests.EbnfToBnfLowerer_LowersSingleSequenceWithTokenAndRuleRef</code></td><td>structural</td></tr>
+<tr id="EDNFBFF43D" data-kind="table-row"><td>RDPG-GRAMMAR-006(3)</td><td><code>GuardedProductionConformanceTests.ARuleDeclarationCarriesAtMostOneGuardClauseAmongItsAttributes</code></td><td>structural</td></tr>
+<tr id="1Y18QW444N" data-kind="table-row"><td>RDPG-GRAMMAR-007(1)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="41QJK22R7M" data-kind="table-row"><td>RDPG-GRAMMAR-007(2)</td><td><code>AstGraphShapeTests.OpBlock_EmbedsPrecDeclItemsAndSuffixRuleRef</code></td><td>structural</td></tr>
+<tr id="CBWVVYRF7B" data-kind="table-row"><td>RDPG-GRAMMAR-007(3)</td><td><code>AstGraphShapeTests.OpBlock_EmbedsPrecDeclItemsAndSuffixRuleRef</code></td><td>structural</td></tr>
+<tr id="2S1K553WC8" data-kind="table-row"><td>RDPG-GRAMMAR-007(4)</td><td><code>LeveledTableGrammarTests.OverFollowsThePrecedenceOfALeftOrRightOperator</code>, <code>LeveledTableGrammarTests.OverOnAnyOtherFixityOrPositionIsAParseError</code></td><td>structural</td></tr>
+<tr id="WDXJV77Y65" data-kind="table-row"><td>RDPG-GRAMMAR-008(1)</td><td><code>AstGraphShapeTests.GuardClausesPreserveTheirOptionalIntegerLimit</code>, <code>GuardedProductionConformanceTests.ARuleDeclarationCarriesAtMostOneGuardClauseAmongItsAttributes</code></td><td>structural</td></tr>
+<tr id="WS72DSDX1Q" data-kind="table-row"><td>RDPG-GRAMMAR-008(2)</td><td><code>AstGraphShapeTests.GuardExpression_EmbedsBooleanTreeByReferences</code></td><td>structural</td></tr>
+<tr id="5WVE726DQ1" data-kind="table-row"><td>RDPG-GRAMMAR-008(3)</td><td><code>AstGraphShapeTests.GuardExpression_EmbedsBooleanTreeByReferences</code>, <code>AstGraphShapeTests.GuardExpression_ParsesSplitWrapperNode</code>, <code>GuardedDecisionConformanceTests.NewlineIsAGuardAtomTheRuntimeAnswers</code>, <code>GuardedDecisionConformanceTests.TryAcceptsAParenthesisedAlternativeAsOneArgument</code></td><td>structural</td></tr>
+<tr id="CQET22FD96" data-kind="table-row"><td>RDPG-GRAMMAR-008(4)</td><td><code>DecisionTests.GuardedDecisionsChooseAsTheGrammarSays</code>, <code>GuardedDecisionConformanceTests.NewlineIsAGuardAtomTheRuntimeAnswers</code>, <code>GuardedDecisionConformanceTests.TryAcceptsAParenthesisedAlternativeAsOneArgument</code></td><td>structural</td></tr>
+<tr id="7QV66Y8W20" data-kind="table-row"><td>RDPG-GRAMMAR-009(1)</td><td><code>ParserRecoveryTests.ParseLLBlock_RecoversToNextRuleDeclaration</code>, <code>ParserRecoveryTests.ParseOPBlock_RecoversMalformedGuardAndParsesFollowingRules</code>, <code>ParserRecoveryTests.ParseTokensBlock_RecoversToNextTokenGroup</code></td><td>structural</td></tr>
+<tr id="9729JHR97A" data-kind="table-row"><td>RDPG-GRAMMAR-009(2)</td><td><code>ParserRecoveryTests.ParseOPBlock_RecoversMalformedGuardAndParsesFollowingRules</code></td><td>structural</td></tr>
+<tr id="C1008E1Z4H" data-kind="table-row"><td>RDPG-GRAMMAR-009(3)</td><td><code>GrammarClauseConformanceTests.DefaultErrorAndWarningCapsAreIndependentAndAbortWhenExceeded</code></td><td>structural</td></tr>
+<tr id="VMFD3K4A71" data-kind="table-row"><td>RDPG-GRAMMAR-009(4)</td><td><code>GrammarClauseConformanceTests.DefaultErrorAndWarningCapsAreIndependentAndAbortWhenExceeded</code></td><td>structural</td></tr>
+<tr id="XKKSCBCC48" data-kind="table-row"><td>RDPG-GRAMMAR-009(5)</td><td><code>GrammarClauseConformanceTests.NonThrowingDiagnosticCapsSignalRecoveryToStop</code>, <code>GrammarClauseConformanceTests.ParsingEndsAfterTheNonThrowingCap</code></td><td>structural</td></tr>
+<tr id="RR70ZJ9X7A" data-kind="table-row"><td>RDPG-GRAMMAR-010(1)</td><td><code>GuardedDecisionConformanceTests.AVirtualRuleClaimsNoTokenAndItsGuardDecidesAnyOther</code>, <code>GuardedDecisionConformanceTests.AVirtualRuleWithoutAGuardIsAnError</code></td><td>structural</td></tr>
+<tr id="1DN9VSRW33" data-kind="table-row"><td>RDPG-GRAMMAR-010(2)</td><td><code>DecisionTests.GuardedDecisionsChooseAsTheGrammarSays</code></td><td>structural</td></tr>
+<tr id="KSAM98KDX2" data-kind="table-row"><td>RDPG-GRAMMAR-011(1)</td><td><code>RuntimeContractEmissionTests.HostNodeKindsFollowTheRulesKinds</code></td><td>structural</td></tr>
+<tr id="1PJ96G8JKK" data-kind="table-row"><td>RDPG-GRAMMAR-011(2)</td><td><code>RuntimeContractEmissionTests.AHostNodeKindMayNotRepeatANodeKind</code></td><td>structural</td></tr>
+<tr id="HBD3M8R5N0" data-kind="table-row"><td>RDPG-GRAMMAR-012</td><td><code>OperandPlanningTests.SealedIsARuleAttributeWithNoArgument</code>, <code>GuardedDecisionConformanceTests.AnArgumentToAnAttributeThatTakesNoneIsAnError</code></td><td>structural</td></tr>
+<tr id="XAESX2F0KM" data-kind="table-row"><td>RDPG-GRAMMAR-013(1)</td><td><code>OperandPlanningTests.AGuardedPartIsARuleOfRdpgsOwnWithItsGuard</code>, <code>OperandTests.AGuardedPartIsTakenWhereItsGuardHoldsAndMakesNoNode</code></td><td>structural</td></tr>
+<tr id="M23RJ9SNK3" data-kind="table-row"><td>RDPG-GRAMMAR-013(2)</td><td><code>OperandTests.AGuardedPartIsTakenWhereItsGuardHoldsAndMakesNoNode</code></td><td>structural</td></tr>
+<tr id="XCQ78MXVYJ" data-kind="table-row"><td>RDPG-GRAMMAR-013(3)</td><td><code>OperandPlanningTests.AGuardedPartIsARuleOfRdpgsOwnWithItsGuard</code></td><td>structural</td></tr>
+<tr id="C4A4W2K92A" data-kind="table-row"><td>RDPG-GRAMMAR-014</td><td><code>LeveledTableGrammarTests.LeveledIsAnOperatorRuleAttributeWithNoArgument</code>, <code>GuardedDecisionConformanceTests.AnArgumentToAnAttributeThatTakesNoneIsAnError</code></td><td>structural</td></tr>
+</tbody>
+</table>
+</section>
+</article>

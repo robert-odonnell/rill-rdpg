@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>Recovery and parser execution</title>
+<article id="RDPG-RECOVERY" data-kind="specification">
+<h1>Recovery and parser execution</h1>
+<table data-kind="front-matter">
+<tr><th>title</th><td>Recovery and parser execution</td></tr>
+<tr><th>part</th><td>parser-generation</td></tr>
+<tr><th>authority</th><td>APPROVED</td></tr>
+<tr><th>version</th><td>0.2</td></tr>
+<tr><th>conformance</th><td>VERIFIED</td></tr>
+<tr><th>replaces</th><td></td></tr>
+<tr><th>depends-on</th><td><ul><li>RDPG-INDEX</li></ul></td></tr>
+</table>
+<p>This chapter specifies how the generator turns a rule's static recoverability facts — its FIRST/FOLLOW/Nullable status and any declared <code>@recover</code> token list — into the recovery machinery a generated parser actually ships with, how that parser's own control-flow shape (dispatch, loop, and optional-tokens regions) is assembled and rendered, and how the <code>Rdpg.Runtime</code> library executes a generated parser: its token buffer, split views, guard cursors, soft acceptance, the events it reports, and what it does on failure.
+Input is the grammar model after FIRST/FOLLOW/Nullable computation; output is a contract-validated emit program whose recovery functions, no-match branches, and structured regions render to C#.</p>
+<p>Two recovery mechanisms coexist by design and are kept distinct throughout: an ordinary rule dispatch that fails to match performs at most one non-retrying sync, while a loop iteration that fails to match — only when its repeated element opts in via <code>@recover</code> — checkpoints, retries, and (when the grammar declares a token literally named <code>EndOfInput</code>) is guaranteed an eventual exit beyond the grammar's own computed lookahead.
+Left recursion is diagnosed during grammar analysis and gates the driver before any of this construction reaches plan-building or code generation, as required by RDPG-RECOVERY-009.
+The runtime bounds nesting instead (RDPG-RECOVERY-017), and the work a parse may do (RDPG-RECOVERY-020).</p>
+<section id="QW96YQD696" data-kind="section">
+<h2>Why recovery and limits work this way</h2>
+<p>A dispatch chooses one production.
+After one synchronisation it returns control to the enclosing construct, because retrying could make a second choice at the same token.
+A repetition has an explicit next iteration, so it can run the element's recovery, check that the cursor moved, and try for another element; that is how a block recovers a later valid statement (RDPG-RECOVERY-006(1), (3)).
+Loop recovery is opt-in (RDPG-RECOVERY-008(1)) because a non-matching token is the normal way a repetition ends: recovering on every mismatch could skip a delimiter or the start of the caller's next construct.
+<code>@recover</code> on the element lets the author choose which lists try to resume.</p>
+<p>A non-empty <code>@recover</code> list names the tokens recovery may skip through; FOLLOW stays a separate boundary, and a token in both is left for the caller (RDPG-RECOVERY-001(1)).
+<code>Recover</code> consumes a sync-only token so parsing resumes beyond the damage; a failed <code>Expect</code> reports a zero-width missing token and keeps the actual token for the next expectation (RDPG-RECOVERY-016(1), (4)).
+Expecting end of input is the exception and drains trailing input.
+The forced loop exit on a token named <code>EndOfInput</code> (RDPG-RECOVERY-008(2)) exists so that one token stream can carry several translation units, for a target compiler that resolves names per file.
+It may no longer be needed.</p>
+<p>Hitting a limit says nothing about whether the syntax matched, so a limit aborts the parse instead of failing an alternative (RDPG-RECOVERY-017(1), RDPG-RECOVERY-020(2)).
+Otherwise another production could be selected only because the host lowered its budget.
+The host gets one limit failure and no purported result.
+The limit values themselves are arbitrary.
+What they count is not: open nodes and active trials measure logical nesting, and charged operations count repeated and failed speculation at reproducible points, independent of machine speed.
+The work allowance grows with the input, and a full memo stops admitting entries, bounding storage without changing an answer.
+A guard's lookahead is unbounded by default so that a long valid prefix never looks like end of input at an arbitrary distance; an author can limit a particular guard (RDPG-RECOVERY-018(3)).</p>
+<p><code>@sealed</code> exists for TypeScript's arrow functions (RDPG-RECOVERY-019).
+After a block-bodied arrow, a following line that starts with <code>(</code> can begin a new statement, while <code>(() =&gt; {})()</code> must still be a call.
+The arrow seals every enclosing Pratt loop at the same cursor; consuming the parenthesis clears the seal so the enclosing expression can take the call.
+A trial keeps its own copy so it can predict that boundary without changing the real parse.</p>
+<p>An open composite outlives the split that began it (RDPG-RECOVERY-012) because once an inner type has taken the first <code>&gt;</code> of <code>&gt;&gt;</code>, the enclosing type must still be able to take the second.
+Only the first part inherits a preceding line break, since the other parts are contiguous within one physical token.
+A width mismatch means the supplied token and the declared decomposition disagree, so reporting it as a source syntax error would blame the wrong input (RDPG-RECOVERY-013(4)).</p>
+</section>
+<section id="7QTB1AZTCM" data-kind="section">
+<h2>Model</h2>
+<p>Recovery data flows from static grammar facts down to two independent rendering paths — one for ordinary dispatch failure, one for loop-iteration failure — that are gated and validated before they ever reach the emitter.</p>
+<pre><code data-lang="mermaid">flowchart TD
+    G["GrammarModel: FIRST / FOLLOW / Nullable / @recover"] --&gt; RP["RecoveryPlanner.ComputeTokenSets\n(Follow, Sync, Expected per rule)"]
+    RP --&gt; DE["Intern + dedupe by content"]
+    DE --&gt; RE["Reachability filter\n(from start symbol)"]
+    RE --&gt; RRS["RecoveryRuleSet table"]
+    RRS --&gt; GATE{"Sync no-match action, or\nmulti-production Pratt/local rule?"}
+    GATE -- yes --&gt; ERF["EmitRecoveryFunc"]
+    GATE -- no --&gt; NONE["no recovery func emitted"]
+    ERF --&gt; VAL["EmitProgramContractValidator\n.ValidateRecoveryContracts"]
+    VAL --&gt; BE["C# emitter"]
+    BE --&gt; CP["EmitRecoveryCheckpoint"]
+    BE --&gt; EP["EmitEnsureRecoveryProgress"]
+    CP --&gt; LOOP["Loop no-match:\nstop-set break, else\ncheckpoint -&gt; splice -&gt; assert -&gt; continue"]
+    EP --&gt; LOOP
+    ERF --&gt; DISP["Dispatch no-match:\nSync -&gt; one-shot break, no checkpoint"]</code></pre>
+<p>Left recursion is diagnosed upstream of this whole diagram, at grammar-analysis time — checked immediately after FIRST/FOLLOW/Nullable computation, in the same analysis pass — and the source generator stops before plan-building or code generation whenever any analysis error is present, so a left-recursive grammar never actually reaches recovery-rule-set emission or control-flow rendering.</p>
+</section>
+<section id="E6AJWGTRRB" data-kind="section">
+<h2>Rules and invariants</h2>
+<section id="RDPG-RECOVERY-001" data-kind="rule">
+<h3>RDPG-RECOVERY-001 — derived recovery sets</h3>
+<ol>
+<li id="RDPG-RECOVERY-001(1)" data-kind="clause">
+<p>Recovery sets are computed for rules with BNF productions.
+A rule's Expected set is its FIRST set, extended with FOLLOW when the rule is nullable.
+Its Follow set is its FOLLOW set.
+Its Sync set is the rule's declared <code>@recover</code> token list when non-empty, otherwise its Follow set.</p>
+</li>
+<li id="RDPG-RECOVERY-001(2)" data-kind="clause">
+<p>All three are computed from static FIRST/FOLLOW/Nullable facts; none is authored directly in the grammar beyond the optional <code>@recover</code> list.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-002" data-kind="rule">
+<h3>RDPG-RECOVERY-002 — interned, reachability-scoped tables</h3>
+<ol>
+<li id="RDPG-RECOVERY-002(1)" data-kind="clause">
+<p>Nonempty Follow, Sync, and Expected token lists share one interned table.
+Lists with identical token IDs in the same order share an entry.
+An empty list uses the sentinel ID <code>-1</code>.</p>
+</li>
+<li id="RDPG-RECOVERY-002(2)" data-kind="clause">
+<p>Plan building creates a <code>RecoveryRuleSet</code> for each reachable rule with computed recovery sets.
+With no start rule, it keeps every computed set (RDPG-ANALYSIS-007(3)).</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-003" data-kind="rule">
+<h3>RDPG-RECOVERY-003 — gated recovery-function emission</h3>
+<ol>
+<li id="RDPG-RECOVERY-003(1)" data-kind="clause">
+<p>A rule surfaces as a callable <code>EmitRecoveryFunc</code> only when its recovery data is actually consumed: one of its dispatch branches carries a Sync no-match action, or it is a Pratt-atom / OP-local rule with more than one production case.</p>
+</li>
+<li id="RDPG-RECOVERY-003(2)" data-kind="clause">
+<p>Every other reachable rule keeps its computed sets in the shared table but emits no recovery function.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-004" data-kind="rule">
+<h3>RDPG-RECOVERY-004 — recovery reference integrity is a build-time contract</h3>
+<ol>
+<li id="RDPG-RECOVERY-004(1)" data-kind="clause">
+<p>Before code generation, every emitted recovery function's rule id must exist in the program's rule-id set, and each of its Follow/Sync/Expected token-set ids that is present must resolve to a real token-set id.</p>
+</li>
+<li id="RDPG-RECOVERY-004(2)" data-kind="clause">
+<p>A dangling reference must fail contract validation before a parser is generated.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-005" data-kind="rule">
+<h3>RDPG-RECOVERY-005 — checkpoint and progress as a matched pair</h3>
+<ol>
+<li id="RDPG-RECOVERY-005(1)" data-kind="clause">
+<p><code>EmitRecoveryCheckpoint</code> and <code>EmitEnsureRecoveryProgress</code> are always used together as a matched pair around a spliced recovery parse: a position marker is captured immediately before the splice, and forward progress is asserted against that marker immediately after.</p>
+</li>
+<li id="RDPG-RECOVERY-005(2)" data-kind="clause">
+<p>The emitter must render this pair as an assignment from a capture call, then an assert call against the captured value.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-006" data-kind="rule">
+<h3>RDPG-RECOVERY-006 — no-match rendering is region-dependent</h3>
+<ol>
+<li id="RDPG-RECOVERY-006(1)" data-kind="clause">
+<p>Inside a loop, a no-match first tests the stop-token set: a stop token breaks the loop immediately, otherwise the loop checkpoints, splices exactly one recovery parse, asserts progress, and unconditionally continues.</p>
+</li>
+<li id="RDPG-RECOVERY-006(2)" data-kind="clause">
+<p>A loop with no recovery call breaks unconditionally instead.</p>
+</li>
+<li id="RDPG-RECOVERY-006(3)" data-kind="clause">
+<p>Outside a loop, a dispatch's no-match runs a closed, non-retrying action list (<code>None</code>/<code>Sync</code>/<code>Return</code>/<code>LoopContinue</code>/<code>Fail</code>) with no checkpoint or progress wrapper; <code>Sync</code> sets the rule's expected-token set, invokes its one-shot sync function once, and the dispatch unconditionally breaks immediately afterward.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-007" data-kind="rule">
+<h3>RDPG-RECOVERY-007 — structured regions nest but must balance</h3>
+<ol>
+<li id="RDPG-RECOVERY-007(1)" data-kind="clause">
+<p>The flat neutral instruction stream is reassembled into a nested tree of Dispatch/Loop/OptionalTokens regions that may nest to arbitrary depth.</p>
+</li>
+<li id="RDPG-RECOVERY-007(2)" data-kind="clause">
+<p>Every Begin/End region and case pair must close in strict matching order; an unterminated region, a mismatched pair, or an operation emitted outside an active case is a build-time failure, not a renderable state.</p>
+</li>
+<li id="RDPG-RECOVERY-007(3)" data-kind="clause">
+<p>A case-transfer or loop-continue instruction is only meaningful relative to its own enclosing region kind and likewise fails to build without one.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-008" data-kind="rule">
+<h3>RDPG-RECOVERY-008 — loop recovery is opt-in, with a token-gated forced exit</h3>
+<ol>
+<li id="RDPG-RECOVERY-008(1)" data-kind="clause">
+<p>A repeated-element loop gets a synthetic in-loop recovery call only when the repeated element rule itself declares one or more <code>@recover</code> tokens; without that declaration, a non-matching iteration simply breaks the loop.</p>
+</li>
+<li id="RDPG-RECOVERY-008(2)" data-kind="clause">
+<p>When a loop does get a recovery call and the grammar declares a token literally named <code>EndOfInput</code>, that token is added to the loop's stop-token set, giving the loop a reachable exit beyond the grammar's own computed lookahead; if no token by that exact name exists in the grammar, nothing is added and the stop set is left as computed.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-009" data-kind="rule">
+<h3>RDPG-RECOVERY-009 — left recursion diagnosed during analysis</h3>
+<ol>
+<li id="RDPG-RECOVERY-009(1)" data-kind="clause">
+<p>A rule with direct left recursion is flagged with an <code>LL_LEFT_RECURSION</code> diagnostic during grammar analysis, checked immediately after FIRST/FOLLOW/Nullable computation within the same analysis pass (not before it).</p>
+</li>
+<li id="RDPG-RECOVERY-009(2)" data-kind="clause">
+<p>The source generator reads back all accumulated analysis diagnostics and stops before the plan-building stage — and therefore before recovery-rule-set emission or code generation — whenever any error is present (RDPG-SOURCEGEN-004(2)), so this chapter's construction never actually runs against a left-recursive grammar.</p>
+</li>
+<li id="RDPG-RECOVERY-009(3)" data-kind="clause">
+<p>Reference: Recursion that does not open a node, such as Pratt binding-power recursion, has no counted guard of its own.
+The nesting limit (RDPG-RECOVERY-017) counts open nodes and guard trial parses.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-010" data-kind="rule">
+<h3>RDPG-RECOVERY-010 — every loop iteration consumes input</h3>
+<ol>
+<li id="RDPG-RECOVERY-010(1)" data-kind="clause">Every emitted loop marks the input position at the start of each iteration.
+From the second iteration on, it asserts progress against the previous mark.
+An iteration that consumed nothing skips one token as a recovery skip.
+So a loop whose body can match the empty string, or whose recovery consumed nothing, still ends.
+Each loop in a function has its own mark.</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-011" data-kind="rule">
+<h3>RDPG-RECOVERY-011 — the token buffer</h3>
+<ol>
+<li id="RDPG-RECOVERY-011(1)" data-kind="clause">
+<p>A parser reads physical tokens from a <code>TokenBuffer</code>.
+Each token is a <code>LexToken</code>: its kind, its start and length in the source, whether a line terminator precedes it, and a lexical error code that is zero when there is none.</p>
+</li>
+<li id="RDPG-RECOVERY-011(2)" data-kind="clause">
+<p>The buffer must end with exactly one token of the grammar's <code>EndOfInput</code> kind, and no earlier token may have that kind.
+The buffer rejects anything else when it is constructed.</p>
+</li>
+<li id="RDPG-RECOVERY-011(3)" data-kind="clause">
+<p>Reading at or past the last position reads the <code>EndOfInput</code> token, so lookahead never runs out of input.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-012" data-kind="rule">
+<h3>RDPG-RECOVERY-012 — split views</h3>
+<ol>
+<li id="RDPG-RECOVERY-012(1)" data-kind="clause">
+<p>While a split mode is in force, a physical token that the mode declares as a composite reads as its parts, in order.
+Each part has its declared kind and width.
+A part starts at the composite's start plus the widths of the parts before it.
+Only the first part keeps the composite's line-terminator flag.</p>
+</li>
+<li id="RDPG-RECOVERY-012(2)" data-kind="clause">
+<p>A composite whose length differs from the sum of its part widths is a runtime error, not a parse error.</p>
+</li>
+<li id="RDPG-RECOVERY-012(3)" data-kind="clause">
+<p>Split scopes close from innermost to outermost.
+A composite the parser has begun to read in parts goes on reading in parts after the split that began it closes.</p>
+</li>
+<li id="RDPG-RECOVERY-012(4)" data-kind="clause">
+<p>The innermost split mode decides how an untouched token reads.
+The parser reads it whole when that mode has no mapping or no mode is active.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-013" data-kind="rule">
+<h3>RDPG-RECOVERY-013 — guard cursors</h3>
+<ol>
+<li id="RDPG-RECOVERY-013(1)" data-kind="clause">
+<p>A guard reads tokens through cursors that only the runtime moves; generated code does no arithmetic on them.
+Cursor 0 is where the parser stands.
+<code>GuardPeek(cursor, limit)</code>, <code>GuardPeekAhead(cursor, n, limit)</code>, and <code>GuardExpect(ref cursor, limit, kind)</code> read through a cursor, and <code>GuardAdvance(cursor)</code> moves one past it.</p>
+</li>
+<li id="RDPG-RECOVERY-013(2)" data-kind="clause">
+<p>A cursor packs a physical token offset and a part within that token, so cursors order as the tokens they denote do.
+The generated parser relies on that order when it takes the lesser of two limits.
+<code>GuardLimit(cursor, n)</code> is the cursor n whole physical tokens past <code>cursor</code>, and a read at or beyond a limit reads <code>EndOfInput</code>.</p>
+</li>
+<li id="RDPG-RECOVERY-013(3)" data-kind="clause">
+<p>The split in force when a cursor reaches a composite decides whether it reads in parts.
+A cursor already inside a composite goes on reading its parts (RDPG-ANALYSIS-016(2)).</p>
+</li>
+<li id="RDPG-RECOVERY-013(4)" data-kind="clause">
+<p><code>GuardNewlineBefore(cursor)</code> holds when a line terminator precedes the token at the cursor.
+It never holds for a part after the first.</p>
+</li>
+<li id="RDPG-RECOVERY-013(5)" data-kind="clause">
+<p>A guard never consumes a token, never changes the parser's position, and emits no event.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-014" data-kind="rule">
+<h3>RDPG-RECOVERY-014 — soft acceptance</h3>
+<ol>
+<li id="RDPG-RECOVERY-014(1)" data-kind="clause">Where the parser expects kind <code>K</code>, it accepts a token of kind <code>K</code> and a token of any soft token of <code>K</code>. <code>Expect</code>, <code>Match</code>, <code>InSet</code>, <code>GuardExpect</code>, and <code>Accepts</code> all apply this rule.</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-015" data-kind="rule">
+<h3>RDPG-RECOVERY-015 — the parser reports as it goes</h3>
+<ol>
+<li id="RDPG-RECOVERY-015(1)" data-kind="clause">
+<p>A parser reports its parse to an <code>IParseSink</code> as a stream of events, each delivered when the parser decides it.
+The runtime buffers none of them.</p>
+</li>
+<li id="RDPG-RECOVERY-015(2)" data-kind="clause">
+<p><code>Enter(kind)</code> delivers <code>StartNode(kind, start)</code>, where <code>start</code> is the start of the token at the parser's position.
+<code>Exit(kind)</code> delivers <code>FinishNode(end)</code>, where <code>end</code> is the greater of that start and the end of the last token consumed or skipped.
+<code>EndOfInput</code> is not source text and moves no node's end.
+Exiting a kind other than the one open is a runtime error.</p>
+</li>
+<li id="RDPG-RECOVERY-015(3)" data-kind="clause">
+<p>The runtime counts each <code>StartNode</code>, <code>StartNodeAt</code>, <code>Token</code>, <code>Skipped</code>, and <code>Missing</code> event as a child of the node open when it is delivered.
+The indices in <code>StartNodeAt</code> use this event count.
+<code>Mark()</code> records the open node's number of children and the start of the token at the parser's position.
+<code>EnterAt(mark, kind)</code> delivers <code>StartNodeAt(firstChild, kind, start)</code> from that record.
+The new node takes the open node's children from <code>firstChild</code> on, which must be in the same open node the mark was taken in.</p>
+</li>
+<li id="RDPG-RECOVERY-015(4)" data-kind="clause">
+<p>A consumed token is delivered as <code>Token</code>, with the kind the parser accepted it as, and, for a split token, its part.
+A skipped token is delivered as <code>Skipped</code>, with a run number and why it was skipped: by a rule's recovery, to make progress, or as input after the start rule.
+The tokens one recovery skips share a run, and each run has a new number.</p>
+</li>
+<li id="RDPG-RECOVERY-015(5)" data-kind="clause">
+<p>A consumed or skipped token is delivered once, or once per part when the parser reads it in parts.
+Parsing the start rule reports trailing input when the rule expects <code>EndOfInput</code> and reaches that expectation.</p>
+</li>
+<li id="RDPG-RECOVERY-015(6)" data-kind="clause">
+<p>Reference: <code>Problem</code> and <code>Missing</code> events report failures (RDPG-RECOVERY-016).</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-016" data-kind="rule">
+<h3>RDPG-RECOVERY-016 — failures</h3>
+<ol>
+<li id="RDPG-RECOVERY-016(1)" data-kind="clause">
+<p>When <code>Expect(kind)</code> finds another token, the parser delivers <code>Problem</code> with the expected kind and the token found, then <code>Missing</code> for a token of that kind at the found token's start, and consumes nothing.</p>
+</li>
+<li id="RDPG-RECOVERY-016(2)" data-kind="clause">
+<p>When the expected kind is <code>EndOfInput</code>, the parser delivers the <code>Problem</code>, then delivers every remaining token as one skipped run, then consumes <code>EndOfInput</code>.</p>
+</li>
+<li id="RDPG-RECOVERY-016(3)" data-kind="clause">
+<p><code>SetExpected(set)</code>, which a decision calls when no production applies, delivers <code>Problem</code> with the set and the token found, then <code>Missing</code> for a production at the found token's start.</p>
+</li>
+<li id="RDPG-RECOVERY-016(4)" data-kind="clause">
+<p><code>Recover(sync, follow)</code> skips tokens as one run until the next token is <code>EndOfInput</code> or accepted by <code>follow</code>, which it leaves in place, or until it has skipped a token accepted by <code>sync</code>.</p>
+</li>
+<li id="RDPG-RECOVERY-016(5)" data-kind="clause">
+<p><code>EnsureRecoveryProgress(checkpoint)</code>, when the parser has not moved since <code>CaptureRecoveryPosition()</code> returned the checkpoint, skips one token as its own run, unless that token is <code>EndOfInput</code>.
+A position inside a split token counts its part.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-017" data-kind="rule">
+<h3>RDPG-RECOVERY-017 — nesting limit</h3>
+<ol>
+<li id="RDPG-RECOVERY-017(1)" data-kind="clause">The open nodes plus the active guard trial parses may not exceed the parser's nesting limit, 512 unless the host sets another.
+Trying to open another node or enter another trial parse at that depth delivers <code>Problem</code> with the nesting-limit kind and throws <code>NestingLimitException</code>.
+The parse delivers nothing after that.</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-018" data-kind="rule">
+<h3>RDPG-RECOVERY-018 — guard evaluation</h3>
+<ol>
+<li id="RDPG-RECOVERY-018(1)" data-kind="clause">
+<p>Guard evaluation is a boolean function of <code>(expression, start cursor, limit)</code> under the active split policy.
+It never consumes parser input or emits parse events.
+Every child of <code>&amp;&amp;</code> and <code>||</code>, and the operand of <code>!</code>, receives the same start cursor and limit; boolean operators short-circuit left to right.
+Successful children do not advance the next child's start.
+Thus <code>@sequence($A) &amp;&amp; @sequence($B)</code> tests both at one position, not consecutive positions.</p>
+</li>
+<li id="RDPG-RECOVERY-018(2)" data-kind="clause">
+<p><code>@any</code> tests the token at the start cursor against its token alternatives.
+<code>@sequence</code> matches its arguments consecutively through a private advancing cursor.
+<code>@try</code> likewise matches all arguments consecutively, tokens by expectation and rules/patterns by trial parsing; it is not a choice between arguments.
+Failure discards that private cursor.</p>
+</li>
+<li id="RDPG-RECOVERY-018(3)" data-kind="clause">
+<p>An explicit positive <code>@limit(N)</code> uses the lesser of the caller's limit and <code>GuardLimit(start, N)</code>.
+An absent or nonpositive limit inherits the caller's limit; an ordinary parser guard defaults to <code>int.MaxValue</code>, with no finite token budget.
+Nested rule guards inherit the trial's current cursor and limit.
+Reads at or beyond the limit see <code>EndOfInput</code> (<code>RDPG-RECOVERY-013(2)</code>).</p>
+</li>
+<li id="RDPG-RECOVERY-018(4)" data-kind="clause">
+<p>An inline <code>@split(mode, expr)</code> holds <code>mode</code> in force while <code>expr</code> is evaluated and no longer.
+As the whole guard it scopes the guard; anywhere else in the expression it scopes only what it wraps, so one guard may read different parts of its lookahead under different modes.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-019" data-kind="rule">
+<h3>RDPG-RECOVERY-019 — a sealed rule ends its operand</h3>
+<ol>
+<li id="RDPG-RECOVERY-019(1)" data-kind="clause">
+<p>When the parse of a <code>@sealed</code> rule finishes, the parser is sealed.
+It stays sealed until it next consumes or skips a token.</p>
+</li>
+<li id="RDPG-RECOVERY-019(2)" data-kind="clause">
+<p>While the parser is sealed an operator loop takes no postfix, suffix or infix operator and returns.
+That holds for every loop the sealed rule ends: the loop that parsed the rule as its operand, a loop whose prefix operand or right operand ended with it, and a loop whose suffix rule ended with it, in any operator table.
+A token that would have been an operator is left for whatever follows the expression.</p>
+</li>
+<li id="RDPG-RECOVERY-019(3)" data-kind="clause">
+<p>A token consumed after the sealed rule unseals the parser.
+A rule that holds a sealed rule and then takes a token, as a parenthesised expression takes its <code>)</code>, is an ordinary operand, and operators apply to it.
+A sealed rule in the middle of a suffix rule seals nothing that follows it.</p>
+</li>
+<li id="RDPG-RECOVERY-019(4)" data-kind="clause">
+<p>A trial parse keeps the same state of its own.
+A trial of a sealed rule that succeeds seals the trial; a token the trial takes unseals it; and asking a guard leaves the trial as sealed or unsealed as it was.
+A trial never changes whether the parser is sealed.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-020" data-kind="rule">
+<h3>RDPG-RECOVERY-020 — work limit</h3>
+<ol>
+<li id="RDPG-RECOVERY-020(1)" data-kind="clause">
+<p>A parser counts its work in steps: one for each node it opens (<code>Enter</code>, <code>EnterAt</code>), each token it consumes or skips, each trial parse of a rule it enters (<code>EnterGuard</code>), each token a trial tries to take or takes (<code>GuardExpect</code>, <code>GuardAdvance</code>), and each guard it asks of the memo (<code>GuardKey</code>).
+The count belongs to the parser object.
+It starts at zero and only grows: a trial that fails, a guard asked again, a rule parsed after its trial and a recovery that skips all pay like any other step, and nothing is given back.</p>
+</li>
+<li id="RDPG-RECOVERY-020(2)" data-kind="clause">
+<p>When the count has reached the parser's <code>WorkLimit</code>, the next step delivers <code>Problem</code> with the work-limit kind and throws <code>WorkLimitException</code>.
+The problem is delivered once and nothing is delivered after it; every later step of that parser throws again.
+The exception is not a failed alternative: it passes through every guard, trial and decision, and the split and guard scopes it passes close as they would have.
+A parse it ends has no result.</p>
+</li>
+<li id="RDPG-RECOVERY-020(3)" data-kind="clause">
+<p>The default limit is <code>ParseLimits.WorkFor(n)</code> for a buffer of <code>n</code> tokens: 1,000,000 steps and 256 more for each token, including <code>EndOfInput</code>.
+A host may set another limit.
+Zero or less disables it.</p>
+</li>
+<li id="RDPG-RECOVERY-020(4)" data-kind="clause">
+<p>Reference: The nesting limit (RDPG-RECOVERY-017) bounds how deep a parse goes and the work limit bounds how much it does; neither implies the other.
+A host turns both into its own diagnostic (CMP-LEX-011).</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-021" data-kind="rule">
+<h3>RDPG-RECOVERY-021 — guard memo</h3>
+<ol>
+<li id="RDPG-RECOVERY-021(1)" data-kind="clause">
+<p>The answer of a guard is a function of the guard, the position it is asked at, the splits that position is read under and where its lookahead ends (RDPG-RECOVERY-018).
+The runtime keeps each answer under those and gives it again when the same guard is asked at the same place, without evaluating it.
+A guard asked during a trial parse and again when the parser arrives is evaluated once.
+Only a guard that trial-parses, one with a <code>@try</code>, is kept: a guard that only reads the tokens where it stands costs less to evaluate than to keep.</p>
+</li>
+<li id="RDPG-RECOVERY-021(2)" data-kind="clause">
+<p>An answer is kept under: the guard plan; the physical token and the part within it; the mode that part was reached in, when the position is inside a composite; the split mode in force; and the limit, as a position in the buffer.
+Positions are the buffer's, not offsets from the parser, so an answer serves from wherever it is asked again.</p>
+</li>
+<li id="RDPG-RECOVERY-021(3)" data-kind="clause">
+<p>Only an answer is kept.
+A guard that a limit ends (RDPG-RECOVERY-017, RDPG-RECOVERY-020) throws past the memo and keeps nothing.
+The memo changes no event of any parse: with <code>MemoizeGuards</code> false, nothing is kept and every parse delivers what it delivers with the memo.</p>
+</li>
+<li id="RDPG-RECOVERY-021(4)" data-kind="clause">
+<p>The memo keeps at most <code>GuardMemoLimit</code> answers, 262,144 unless the host sets another.
+Past that a guard is evaluated each time it is asked, as it is without the memo.</p>
+</li>
+<li id="RDPG-RECOVERY-021(5)" data-kind="clause">
+<p>Reference: Three limits of the key.
+Two modes that split one composite into different parts are not told apart for a position the parser has already begun to read in parts.
+An answer found at one nesting depth is given at a greater one, where evaluating the guard again might have reached the nesting limit, so the memo can let a parse finish that would otherwise stop at that limit, never the reverse.
+And whether a trial is sealed is not in the key, which is exact as long as no operand of an operator table is empty.
+No grammar of this repository meets any of the three.</p>
+</li>
+<li id="RDPG-RECOVERY-021(6)" data-kind="clause">
+<p>Reference: What is kept is a yes or a no. No trial parse's cursor, tree or events are kept, and a trial that is evaluated still walks its tokens, so the work of nested guards grows with the depth of nesting times the length of what is nested, not with a power of the depth.</p>
+</li>
+</ol>
+</section>
+</section>
+<section id="QG51AH3WJK" data-kind="section">
+<h2>Conformance</h2>
+<!-- Evidence references correspond to // spec: links in tests. -->
+<table>
+<thead>
+<tr><th>Rule</th><th>Evidence</th><th>Level</th></tr>
+</thead>
+<tbody>
+<tr id="H24T57908J" data-kind="table-row"><td>RDPG-RECOVERY-001(1)</td><td><code>RecoveryClauseConformanceTests.StaticFactsDeriveNullableExpectedAndExplicitOrFallbackSyncSets</code></td><td>structural</td></tr>
+<tr id="7S9MQVE8ME" data-kind="table-row"><td>RDPG-RECOVERY-001(2)</td><td><code>RecoveryClauseConformanceTests.StaticFactsDeriveNullableExpectedAndExplicitOrFallbackSyncSets</code></td><td>structural</td></tr>
+<tr id="98Q8TJSRCG" data-kind="table-row"><td>RDPG-RECOVERY-002</td><td><code>TokenSetSnapshotTests.TokenSetTable_MatchesSnapshot</code></td><td>unattributed</td></tr>
+<tr id="JTDFBRZJJ4" data-kind="table-row"><td>RDPG-RECOVERY-002(1)</td><td><code>TokenSetSnapshotTests.RecoveryBranch_MatchesSnapshot</code></td><td>structural</td></tr>
+<tr id="4XBMJGK3CZ" data-kind="table-row"><td>RDPG-RECOVERY-002(2)</td><td><code>RecoveryClauseConformanceTests.StaticFactsDeriveNullableExpectedAndExplicitOrFallbackSyncSets</code></td><td>structural</td></tr>
+<tr id="75FJQXP0Q7" data-kind="table-row"><td>RDPG-RECOVERY-003(1)</td><td><code>TokenSetSnapshotTests.RecoveryBranch_MatchesSnapshot</code></td><td>structural</td></tr>
+<tr id="7Y1RDVF2H7" data-kind="table-row"><td>RDPG-RECOVERY-003(2)</td><td><code>RecoveryClauseConformanceTests.StaticFactsDeriveNullableExpectedAndExplicitOrFallbackSyncSets</code></td><td>structural</td></tr>
+<tr id="JXD44JW4CC" data-kind="table-row"><td>RDPG-RECOVERY-004(1)</td><td><code>RecoveryClauseConformanceTests.RecoveryReferencesAreValidatedBeforeRendering</code></td><td>structural</td></tr>
+<tr id="T55GM2VWKD" data-kind="table-row"><td>RDPG-RECOVERY-004(2)</td><td><code>RecoveryClauseConformanceTests.RecoveryReferencesAreValidatedBeforeRendering</code></td><td>structural</td></tr>
+<tr id="56V0WN5GRM" data-kind="table-row"><td>RDPG-RECOVERY-005(1)</td><td><code>ControlFlowEmissionTests.RecoverableRepeat_EmitsStopAwareProgressCheckedFallback</code></td><td>structural</td></tr>
+<tr id="VJCCHE6E2G" data-kind="table-row"><td>RDPG-RECOVERY-005(2)</td><td><code>RecoveryClauseConformanceTests.OnlyAnOptedInRepeatedElementGetsMatchedRecoveryCalls</code></td><td>structural</td></tr>
+<tr id="CTXWP5GP29" data-kind="table-row"><td>RDPG-RECOVERY-006(1)</td><td><code>ControlFlowEmissionTests.RecoverableRepeat_EmitsStopAwareProgressCheckedFallback</code></td><td>structural</td></tr>
+<tr id="H2YP887J52" data-kind="table-row"><td>RDPG-RECOVERY-006(2)</td><td><code>RecoveryClauseConformanceTests.OnlyAnOptedInRepeatedElementGetsMatchedRecoveryCalls</code></td><td>structural</td></tr>
+<tr id="8G7RSXZ8PC" data-kind="table-row"><td>RDPG-RECOVERY-006(3)</td><td><code>ControlFlowEmissionTests.OrdinaryDispatchSyncIsOneShotAndHasNoProgressWrapper</code></td><td>structural</td></tr>
+<tr id="MJX2JNTS88" data-kind="table-row"><td>RDPG-RECOVERY-007(1)</td><td><code>EmitStructuredStatementBuilderTests.Build_NestedRegions_ProducesStructuredTree</code></td><td>structural</td></tr>
+<tr id="MRRT3Q8VJK" data-kind="table-row"><td>RDPG-RECOVERY-007(2)</td><td><code>EmitStructuredStatementBuilderTests.Build_EndCaseWithoutActiveCase_Throws</code>, <code>EmitStructuredStatementBuilderTests.Build_MismatchedRegionEnd_Throws</code>, <code>EmitStructuredStatementBuilderTests.Build_OperationInsideRegionOutsideCase_Throws</code></td><td>structural</td></tr>
+<tr id="HDH59EM93Q" data-kind="table-row"><td>RDPG-RECOVERY-007(3)</td><td><code>ControlFlowEmissionTests.CaseTransferOutsideStructuredRegion_Throws</code>, <code>ControlFlowEmissionTests.DispatchCaseCaseTransfer_EmitsBreak</code>, <code>ControlFlowEmissionTests.LoopCaseLoopContinue_EmitsContinue</code>, <code>ControlFlowEmissionTests.LoopContinueOutsideStructuredRegion_Throws</code>, <code>ControlFlowEmissionTests.NoMatchLoopContinue_OutsideLoop_Throws</code>, <code>ControlFlowEmissionTests.OptionalInlineCaseTransfer_EmitsNoTransfer</code>, <code>CSharpProgramRenderingTests.NoMatchLoopContinueWithoutLoopFailsToRender</code></td><td>structural</td></tr>
+<tr id="X98GNP2FH9" data-kind="table-row"><td>RDPG-RECOVERY-008(1)</td><td><code>RecoveryClauseConformanceTests.OnlyAnOptedInRepeatedElementGetsMatchedRecoveryCalls</code></td><td>structural</td></tr>
+<tr id="0KFW2B08PK" data-kind="table-row"><td>RDPG-RECOVERY-008(2)</td><td><code>ControlFlowEmissionTests.RecoverableRepeat_AlwaysStopsAtEndOfInput</code></td><td>structural</td></tr>
+<tr id="3QC0H3DK9V" data-kind="table-row"><td>RDPG-RECOVERY-009(1)</td><td><code>GrammarLlLoweringComponentsTests.GrammarPipeline_ReportsLeftRecursionDiagnostic</code></td><td>structural</td></tr>
+<tr id="5GH7DVSEFA" data-kind="table-row"><td>RDPG-RECOVERY-009(2)</td><td><code>DiagnosticTests.LeftRecursionStopsBeforeAnythingIsGenerated</code></td><td>structural</td></tr>
+<tr id="HZVDJ3TQWN" data-kind="table-row"><td>RDPG-RECOVERY-009(3)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="8N0B13XF1T" data-kind="table-row"><td>RDPG-RECOVERY-010</td><td><code>GrammarExtensionConformanceTests.EveryLoopIterationMustConsumeInput</code></td><td>structural</td></tr>
+<tr id="FGV7JWFQBP" data-kind="table-row"><td>RDPG-RECOVERY-011(1)</td><td><code>PrimitiveTests.ABufferMustEndInExactlyOneEndOfInput</code></td><td>structural</td></tr>
+<tr id="9FKXQ4FKMJ" data-kind="table-row"><td>RDPG-RECOVERY-011(2)</td><td><code>PrimitiveTests.ABufferMustEndInExactlyOneEndOfInput</code></td><td>structural</td></tr>
+<tr id="2D0544ABTD" data-kind="table-row"><td>RDPG-RECOVERY-011(3)</td><td><code>PrimitiveTests.ReadingPastTheEndReadsEndOfInput</code></td><td>structural</td></tr>
+<tr id="8NBQF9H7TT" data-kind="table-row"><td>RDPG-RECOVERY-012(1)</td><td><code>OperandTests.TheEnteredRuleReadsTheCompositeInPartsWithExactSpans</code>, <code>SplitGuardRecoveryTests.EachPartHasItsExactSpan</code>, <code>SplitGuardRecoveryTests.NestedSplitScopesReadAClosingCompositeAsParts</code></td><td>structural</td></tr>
+<tr id="MTRDEC8THE" data-kind="table-row"><td>RDPG-RECOVERY-012(2)</td><td><code>PrimitiveTests.ACompositeOfTheWrongWidthIsARuntimeError</code></td><td>structural</td></tr>
+<tr id="TKA58ZNAXY" data-kind="table-row"><td>RDPG-RECOVERY-012(3)</td><td><code>OperandTests.NestedSplitScopesOpenOnOneCompositeAndCloseOnAnother</code>, <code>OperandTests.TheEnteredRuleReadsTheCompositeInPartsWithExactSpans</code>, <code>PrimitiveTests.SplitScopesCloseInOrderAndOnlyForDeclaredModes</code>, <code>SplitGuardRecoveryTests.NestedSplitScopesReadAClosingCompositeAsParts</code></td><td>structural</td></tr>
+<tr id="P6KW7ZYSPP" data-kind="table-row"><td>RDPG-RECOVERY-012(4)</td><td><code>OperandTests.ACallerThatDoesNotSplitKeepsTheWholeToken</code>, <code>SplitGuardRecoveryTests.ASuffixParsesOutsideItsGuardsSplit</code>, <code>SplitGuardRecoveryTests.OperatorsOutsideEverySplitReadWhole</code></td><td>structural</td></tr>
+<tr id="DQPRRJTA70" data-kind="table-row"><td>RDPG-RECOVERY-013(1)</td><td><code>GrammarExtensionConformanceTests.AGuardReadsTokensThroughCursorsOnlyTheRuntimeMoves</code></td><td>structural</td></tr>
+<tr id="CQZ2BGDS4G" data-kind="table-row"><td>RDPG-RECOVERY-013(2)</td><td><code>PrimitiveTests.GuardCursorsStopAtTheirLimitAndSeeLineBreaksOnlyBeforeFirstParts</code></td><td>structural</td></tr>
+<tr id="MR0F2T7DGZ" data-kind="table-row"><td>RDPG-RECOVERY-013(3)</td><td><code>SplitGuardRecoveryTests.AGuardsTrialParseHonoursARulesSplit</code>, <code>SplitGuardRecoveryTests.ASucceedingGuardIsFollowedByOneConsumingParse</code></td><td>structural</td></tr>
+<tr id="VYRTTSR6JY" data-kind="table-row"><td>RDPG-RECOVERY-013(4)</td><td><code>DecisionTests.GuardedDecisionsChooseAsTheGrammarSays</code>, <code>GuardedDecisionConformanceTests.NewlineIsAGuardAtomTheRuntimeAnswers</code>, <code>PrimitiveTests.GuardCursorsStopAtTheirLimitAndSeeLineBreaksOnlyBeforeFirstParts</code></td><td>structural</td></tr>
+<tr id="Q1FCJ68VXT" data-kind="table-row"><td>RDPG-RECOVERY-013(5)</td><td><code>OperandTests.AGuardThatFailsAfterReadingPartsLeavesTheCompositeWhole</code>, <code>OperandTests.ASplitInsideAGuardScopesOnlyWhatItWraps</code>, <code>SplitGuardRecoveryTests.AFailedGuardMovesNothingAndReportsNothing</code></td><td>structural</td></tr>
+<tr id="2TZJ7DP5PA" data-kind="table-row"><td>RDPG-RECOVERY-014</td><td><code>PrimitiveTests.ASoftTokenStandsInForItsBaseOnly</code>, <code>RuntimeEventsTests.ASoftTokenIsItsBaseWhereTheBaseIsExpected</code>, <code>RuntimeEventsTests.ASoftTokenIsItselfWhereTheGrammarNamesIt</code></td><td>structural</td></tr>
+<tr id="4RXB7JMY7T" data-kind="table-row"><td>RDPG-RECOVERY-015(1)</td><td><code>RuntimeEventsTests.NestingPastTheLimitStopsTheParse</code></td><td>structural</td></tr>
+<tr id="E4V6N3RD9G" data-kind="table-row"><td>RDPG-RECOVERY-015(2)</td><td><code>OperandTests.TheEnteredRuleReadsTheCompositeInPartsWithExactSpans</code>, <code>PrimitiveTests.ExitingAKindThatIsNotOpenIsARuntimeError</code>, <code>RuntimeEventsTests.NodesSpanFromTheirFirstTokenToTheirLastConsumed</code></td><td>structural</td></tr>
+<tr id="Z19DBGMY62" data-kind="table-row"><td>RDPG-RECOVERY-015(3)</td><td><code>PrimitiveTests.AMarkOpensOnlyInTheNodeItWasTakenIn</code>, <code>RuntimeEventsTests.ALeftAssociativeChainWrapsTheSameOperandAgain</code>, <code>RuntimeEventsTests.NodesSpanFromTheirFirstTokenToTheirLastConsumed</code>, <code>RuntimeEventsTests.PrefixInfixAndPostfixOperatorsBindByPrecedence</code></td><td>structural</td></tr>
+<tr id="CJHB8DJWY4" data-kind="table-row"><td>RDPG-RECOVERY-015(4)</td><td><code>RuntimeEventsTests.ASoftTokenIsItsBaseWhereTheBaseIsExpected</code>, <code>SplitGuardRecoveryTests.RecoveryInsideACompositeSkipsItsRemainingParts</code></td><td>structural</td></tr>
+<tr id="TAG4ZV6D32" data-kind="table-row"><td>RDPG-RECOVERY-015(5)</td><td><code>PrimitiveTests.EndOfInputIsConsumedOnce</code>, <code>RuntimeEventsTests.AStartRuleParseReportsEveryTokenExactlyOnce</code>, <code>RuntimeEventsTests.InputAfterTheStartRuleIsSkippedAsOneRun</code></td><td>structural</td></tr>
+<tr id="AK092NWV3X" data-kind="table-row"><td>RDPG-RECOVERY-015(6)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="44GRG72KGH" data-kind="table-row"><td>RDPG-RECOVERY-016(1)</td><td><code>RuntimeEventsTests.AMissingTokenIsReportedAndNothingIsConsumed</code>, <code>SplitGuardRecoveryTests.ARecoverableRepetitionReachesTheEndOfInput</code></td><td>structural</td></tr>
+<tr id="YND6NSQ9GX" data-kind="table-row"><td>RDPG-RECOVERY-016(2)</td><td><code>RuntimeEventsTests.InputAfterTheStartRuleIsSkippedAsOneRun</code></td><td>structural</td></tr>
+<tr id="PN26KXTY0E" data-kind="table-row"><td>RDPG-RECOVERY-016(3)</td><td><code>RuntimeEventsTests.ADecisionWithNoAlternativeReportsWhatItExpected</code></td><td>structural</td></tr>
+<tr id="526PCDKDTE" data-kind="table-row"><td>RDPG-RECOVERY-016(4)</td><td><code>RuntimeEventsTests.ADecisionWithNoAlternativeReportsWhatItExpected</code>, <code>SplitGuardRecoveryTests.RecoveryInsideACompositeSkipsItsRemainingParts</code></td><td>structural</td></tr>
+<tr id="0PDNVHNETQ" data-kind="table-row"><td>RDPG-RECOVERY-016(5)</td><td><code>SplitGuardRecoveryTests.ARecoverableRepetitionReachesTheEndOfInput</code></td><td>structural</td></tr>
+<tr id="56YTYQ9A6X" data-kind="table-row"><td>RDPG-RECOVERY-017</td><td><code>PrimitiveTests.GuardTrialParsesCountTowardTheNestingLimit</code>, <code>RuntimeEventsTests.NestingPastTheLimitStopsTheParse</code></td><td>structural</td></tr>
+<tr id="G616WW2KCD" data-kind="table-row"><td>RDPG-RECOVERY-018(1)</td><td><code>ReviewSemanticsTests.GuardsUseOneStartCursorAndOnlyAtomsAdvance</code></td><td>structural</td></tr>
+<tr id="TG89VYM3CH" data-kind="table-row"><td>RDPG-RECOVERY-018(2)</td><td><code>ReviewSemanticsTests.GuardsUseOneStartCursorAndOnlyAtomsAdvance</code></td><td>structural</td></tr>
+<tr id="96F999T97G" data-kind="table-row"><td>RDPG-RECOVERY-018(3)</td><td><code>ReviewSemanticsTests.GuardsUseOneStartCursorAndOnlyAtomsAdvance</code></td><td>structural</td></tr>
+<tr id="D6ZYSGQ8X2" data-kind="table-row"><td>RDPG-RECOVERY-018(4)</td><td><code>OperandPlanningTests.ASplitBelowAGuardsRootScopesOnlyWhatItWraps</code>, <code>OperandTests.AGuardThatFailsAfterReadingPartsLeavesTheCompositeWhole</code>, <code>OperandTests.ASplitInsideAGuardScopesOnlyWhatItWraps</code></td><td>structural</td></tr>
+<tr id="M9ZB84850X" data-kind="table-row"><td>RDPG-RECOVERY-019(1)</td><td><code>OperandTests.NoOperatorContinuesASealedRule</code></td><td>structural</td></tr>
+<tr id="1FMJR8377Q" data-kind="table-row"><td>RDPG-RECOVERY-019(2)</td><td><code>OperandTests.AnOperatorAfterASealedRuleIsNotPartOfItsExpression</code>, <code>OperandTests.NoOperatorContinuesASealedRule</code>, <code>OperandTests.OperatorsApplyAgainOnceATokenFollowsTheSealedRule</code></td><td>structural</td></tr>
+<tr id="8W44Z5B1VM" data-kind="table-row"><td>RDPG-RECOVERY-019(3)</td><td><code>OperandTests.OperatorsApplyAgainOnceATokenFollowsTheSealedRule</code></td><td>structural</td></tr>
+<tr id="QHAS298MDR" data-kind="table-row"><td>RDPG-RECOVERY-019(4)</td><td><code>OperandPlanningTests.AGuardThatTakesTokensWithoutATrialKeepsATrialsSeal</code>, <code>OperandTests.ATrialParseIsSealedWhereTheParseIs</code></td><td>structural</td></tr>
+<tr id="HNAV42XNF4" data-kind="table-row"><td>RDPG-RECOVERY-020(1)</td><td><code>OperandTests.AParseStopsAtItsWorkLimitWhereverThatFalls</code>, <code>OperandTests.TrialParsesThatMultiplyAreStoppedByTheLimitAndNotByTime</code>, <code>OperandTests.WorkIsCountedTheSameEveryTimeAndStartsAgainForEachParser</code></td><td>structural</td></tr>
+<tr id="56ZCY09H9Z" data-kind="table-row"><td>RDPG-RECOVERY-020(2)</td><td><code>OperandTests.ALimitReachedInsideAGuardIsNotKeptAsItsAnswer</code>, <code>OperandTests.AParseStopsAtItsWorkLimitWhereverThatFalls</code>, <code>OperandTests.TrialParsesThatMultiplyAreStoppedByTheLimitAndNotByTime</code></td><td>structural</td></tr>
+<tr id="0ASH6WGHSR" data-kind="table-row"><td>RDPG-RECOVERY-020(3)</td><td><code>OperandTests.TheDefaultLimitGrowsWithTheTokens</code></td><td>structural</td></tr>
+<tr id="DF4KVCY3FV" data-kind="table-row"><td>RDPG-RECOVERY-020(4)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="P3K477WK1P" data-kind="table-row"><td>RDPG-RECOVERY-021(1)</td><td><code>OperandPlanningTests.AGuardPlanAsksTheMemoBeforeItEvaluates</code>, <code>OperandPlanningTests.AGuardThatOnlyReadsWhereItStandsIsNotKept</code>, <code>OperandTests.AGuardAskedAgainAtTheSamePlaceIsAnsweredFromTheMemo</code>, <code>OperandTests.TheMemoChangesNoEventOfAnyParse</code>, <code>OperandTests.TrialParsesThatMultiplyAreStoppedByTheLimitAndNotByTime</code></td><td>structural</td></tr>
+<tr id="PXCS3MXAFD" data-kind="table-row"><td>RDPG-RECOVERY-021(2)</td><td><code>OperandTests.AGuardAskedAgainAtTheSamePlaceIsAnsweredFromTheMemo</code></td><td>structural</td></tr>
+<tr id="AYSV7WG48F" data-kind="table-row"><td>RDPG-RECOVERY-021(3)</td><td><code>OperandTests.ALimitReachedInsideAGuardIsNotKeptAsItsAnswer</code>, <code>OperandTests.TheMemoChangesNoEventOfAnyParse</code></td><td>structural</td></tr>
+<tr id="JN6JVGJS3Y" data-kind="table-row"><td>RDPG-RECOVERY-021(4)</td><td><code>OperandTests.TheMemoKeepsNoMoreAnswersThanItsLimit</code></td><td>structural</td></tr>
+<tr id="4KYDHRMYXJ" data-kind="table-row"><td>RDPG-RECOVERY-021(5)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="DWN37FM41P" data-kind="table-row"><td>RDPG-RECOVERY-021(6)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+</tbody>
+</table>
+</section>
+</article>

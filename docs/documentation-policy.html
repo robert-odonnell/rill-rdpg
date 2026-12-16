@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>Rdpg documentation maintenance</title>
+<article id="8C0ATFVN62" data-kind="note">
+<h1>Rdpg documentation maintenance</h1>
+<p>Each specification chapter declares its authority (DRAFT, APPROVED or NORMATIVE) and conformance in its front matter.
+The Rdpg grammar language and generated-parser semantics are specified under <a href="../spec/30-parser-generation/README.html"><code>spec/30-parser-generation</code></a>.</p>
+<p>Files under <code>docs/</code> are operational and contributor documentation.
+They describe commands, repository layout, and current implementation details; they do not independently establish parser-language semantics.</p>
+<section id="JAVHD7P418" data-kind="section">
+<h2>Required updates</h2>
+<p>Update operational documentation in the same change when modifying:</p>
+<ul>
+<li>the source generator's bootstrap, diagnostics, or generated file names;</li>
+<li>pipeline stage order or component ownership;</li>
+<li>generation and snapshot workflows;</li>
+<li>contributor build and test commands; or</li>
+<li>checked-in generated-artifact procedures.</li>
+</ul>
+<p>Semantic changes to the Rdpg grammar language, analysis, recovery, or generated parser contract begin as revisions in <code>spec/30-parser-generation</code> and follow the central authority lifecycle.</p>
+</section>
+<section id="ZKQVFXR5QW" data-kind="section">
+<h2>Operational verification</h2>
+<p>Before merging an Rdpg documentation change:</p>
+<ol>
+<li>run the Rdpg build and test suites;</li>
+<li>verify examples by building and running them;</li>
+<li>validate documented generated filenames;</li>
+<li>confirm links resolve; and</li>
+<li>confirm every named command and repository path exists.</li>
+</ol>
+<p>Use the product name <code>Rdpg</code>.
+Use cross-platform commands and relative paths.</p>
+</section>
+</article>

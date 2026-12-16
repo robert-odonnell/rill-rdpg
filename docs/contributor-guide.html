@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>Contributor Guide</title>
+<article id="398KMXQA0W" data-kind="note">
+<h1>Contributor Guide</h1>
+<section id="JGQBMH4RK8" data-kind="section">
+<h2>Prerequisites</h2>
+<ul>
+<li>.NET SDK 10.x</li>
+<li>Repository cloned with solution root at <code>Rdpg.sln</code></li>
+</ul>
+<p>Check SDK:</p>
+<pre><code data-lang="bash">dotnet --info</code></pre>
+</section>
+<section id="EKXV449M4X" data-kind="section">
+<h2>Build and Test Baseline</h2>
+<p>From repo root:</p>
+<pre><code data-lang="bash">dotnet restore
+dotnet build --no-restore
+dotnet test Rdpg.sln --nologo</code></pre>
+</section>
+<section id="FNSCM1DHJ7" data-kind="section">
+<h2>Local Generation Smoke Checks</h2>
+<p><code>examples/tiny-language</code> gets its lexer and parser from an ordinary build, with <code>Rdpg.SourceGenerator</code> as an analyzer reference.
+It writes a copy of the generated source under <code>obj/</code>, named <code>TinyLanguage.Parser.Rdpg.g.cs</code> and <code>TinyLanguage.Lexer.Rdpg.g.cs</code>.</p>
+<pre><code data-lang="bash">dotnet run --project examples/tiny-language -- "let x = 1 + 2 * 3; print -x;"</code></pre>
+<p><code>Rdpg.SourceGenerator.Tests</code> runs the generator over every fixture grammar (<code>FixtureGrammarTests</code>) and compiles the result with no usings of its own.</p>
+</section>
+<section id="WX10P1RE70" data-kind="section">
+<h2>Snapshot Update Workflow</h2>
+<p>Snapshot mode is controlled by environment variable <code>RDPG_UPDATE_SNAPSHOTS</code>.</p>
+<p>Update snapshots:</p>
+<pre><code data-lang="bash">dotnet test Rdpg.Core.Tests/Rdpg.Core.Tests.csproj -e RDPG_UPDATE_SNAPSHOTS=1 --nologo</code></pre>
+<p>Then validate in normal mode:</p>
+<pre><code data-lang="bash">dotnet test Rdpg.Core.Tests/Rdpg.Core.Tests.csproj --nologo</code></pre>
+<p>Notes:</p>
+<ul>
+<li><code>SnapshotUpdateTests</code> writes golden snapshots when <code>RDPG_UPDATE_SNAPSHOTS=1</code>.</li>
+<li><code>SnapshotGuardFact</code> / <code>SnapshotGuardTheory</code> skip regular snapshot checks during update mode.</li>
+<li>Commit only intentional snapshot diffs.</li>
+</ul>
+</section>
+<section id="91ZKDMQD11" data-kind="section">
+<h2>Golden/Parity Expectations</h2>
+<p><code>Rdpg.Core.Tests</code> validates:</p>
+<ul>
+<li>Parser DSL snapshots (<code>Rdpg.Core.Tests/Snapshots/*.dsl*</code>)</li>
+<li>Dispatch and token-set snapshot fragments</li>
+<li>Generated C# output (<code>Rdpg.Core.Tests/Snapshots/Generation/*.golden</code>)</li>
+<li>Freshness of the parsers and lexer checked in under <code>Rdpg.Runtime.Tests/Generated</code> (<code>GeneratedFixtureFreshnessTests</code>)</li>
+<li>The Unicode data Rdpg carries (<code>Rdpg.Planning/Lexing/*.Data.g.cs</code>): the general category of each code unit for <code>@unicode</code> (<code>UnicodeCategoryDataTests</code>), and the ID_Start and ID_Continue ranges for <code>@property</code> (<code>UnicodePropertyDataTests</code>), both from the running .NET's <code>CharUnicodeInfo</code>.
+A newer .NET whose data differs fails them until the update command above rewrites the files (RDPG-LEX-003).</li>
+</ul>
+<p>The snapshot and parity tests verify emitted text contracts.
+<code>Rdpg.Runtime.Tests</code> compiles the checked-in fixture parsers and lexer against <code>Rdpg.Runtime</code> and executes them.
+After an emitter change, regenerate them with the snapshot update command above; the freshness tests fail until they are current.</p>
+</section>
+<section id="SVPJ5J8B0N" data-kind="section">
+<h2>Architecture Guardrails</h2>
+<p><code>ArchitectureTests</code> in Rdpg.Core.Tests reads the built assemblies: the pipeline and the runtime reference no Roslyn assembly (RDPG-SOURCEGEN-008), and the emitter references only <code>Rdpg.Core</code> and never the interner (RDPG-CONTRACT-001(3)).</p>
+</section>
+<section id="1ARD7XGC28" data-kind="section">
+<h2>Hosts</h2>
+<p>The pipeline and the generator run under .NET Framework as well as .NET, and the runtime has a <code>netstandard2.0</code> build.
+<code>Rdpg.Framework.Tests</code> (net48, Windows) runs the generator on .NET Framework Roslyn over every fixture grammar, in several cultures, and requires the checked-in fixture parsers; it then runs those parsers against the runtime's <code>netstandard2.0</code> build.
+On Windows, also build <code>examples/tiny-language</code> with Visual Studio's MSBuild, as the IDE's Build command does.</p>
+</section>
+<section id="XKH81W5ZRR" data-kind="section">
+<h2>Packages and releases</h2>
+<p>CI (<code>.github/workflows/ci.yml</code>) tests on Linux and Windows, packs <code>Rdpg.Runtime</code> and <code>Rdpg.SourceGenerator</code>, and builds the tiny-language example from the packages alone (<code>eng/package-smoke.sh</code>).
+Every build keeps its packages as an artifact.
+Untagged builds use <code>&lt;VersionPrefix&gt;-ci.&lt;run&gt;</code>; a <code>vX.Y.Z</code> tag gives the packages version <code>X.Y.Z</code>.</p>
+<p>To release, raise <code>VersionPrefix</code> in <code>Directory.Build.props</code> if needed and push a tag <code>vX.Y.Z</code>: CI publishes X.Y.Z to nuget.org from the <code>nuget</code> environment by trusted publishing (a nuget.org policy for this repository and <code>ci.yml</code>; the environment's <code>NUGET_USER</code> secret names the nuget.org account).</p>
+</section>
+<section id="95EYRGB5AS" data-kind="section">
+<h2>Pre-PR Checklist</h2>
+<ol>
+<li>Run restore/build/test baseline.</li>
+<li>Run target-specific generation smoke check(s) for modified behavior.</li>
+<li>Update snapshots only when behavior change is intentional.</li>
+<li>Update docs when changing generator/language/planning/emission behavior.</li>
+<li>Ensure no stale architecture terminology is introduced.</li>
+<li>Verify <code>.github/workflows</code> assumptions still match local contributor instructions.</li>
+</ol>
+</section>
+</article>

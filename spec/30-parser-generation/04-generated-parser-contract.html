@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>Generated-parser contract</title>
+<article id="RDPG-CONTRACT" data-kind="specification">
+<h1>Generated-parser contract</h1>
+<table data-kind="front-matter">
+<tr><th>title</th><td>Generated-parser contract</td></tr>
+<tr><th>part</th><td>parser-generation</td></tr>
+<tr><th>authority</th><td>NORMATIVE</td></tr>
+<tr><th>version</th><td>0.1</td></tr>
+<tr><th>conformance</th><td>VERIFIED</td></tr>
+<tr><th>replaces</th><td></td></tr>
+<tr><th>depends-on</th><td><ul><li>RDPG-INDEX</li></ul></td></tr>
+</table>
+<p>This chapter specifies the boundary between the parser plan produced by analysis and planning and the C# source file the emitter writes: the neutral emit model the emitter consumes, the referential-integrity gate that model must pass before it is rendered, and the observable contract — the runtime library the parser compiles against, deterministic emission order, naming and provenance, and emission choices — that a generated parser presents once emitted.
+It does not own how a <code>ParserPlan</code> is derived (analysis and planning), how the runtime behaves when a parser runs (RDPG-RECOVERY), code-generation mechanics beyond what is contractually observable, or Rill-language host integration (conformance).</p>
+<p>Input is a validated <code>ParserPlan</code>; output is generated C# source that completes the consumer's partial parser and lexer classes, produced by assembling the plan into an ordered, referentially-checked emit model and then rendering that model.
+The source compiles against the <code>Rdpg.Runtime</code> library as emitted.</p>
+<section id="M5RAXQ2H0X" data-kind="section">
+<h2>Why the generated parser looks like this</h2>
+<p>Parse functions report Enter/Exit events to a sink rather than returning a tree (RDPG-CONTRACT-013).
+The sink lets each consumer keep what it needs: a compiler builds its syntax tree, an inspector records tokens, missing input and skipped runs, from the same parser.
+<code>Mark</code> and <code>EnterAt</code> let a Pratt operator take its already-parsed left operand as its first child without imposing a tree class.</p>
+<p>The neutral emit model stays even with one target (RDPG-CONTRACT-001, RDPG-CONTRACT-006(1)).
+It gives the validator, the DSL snapshots and the C# renderer the same named tables and instructions, so the renderer works without the interner and without repeating analysis; the architecture tests enforce the dependency.
+It does not wait on a second backend for its justification.</p>
+<p>The runtime primitives live in the shared <code>Rdpg.Runtime</code> (RDPG-CONTRACT-009(1), (2)).
+Before rdpg became a Roslyn source generator, every host supplied them, which was brittle and error-prone: a fix to split traversal, guard cursors or recovery had to reach each copy.
+There is no reason to move them back.
+The runtime builds for <code>netstandard2.0</code> and the generator must give the same output on .NET Framework (RDPG-CONTRACT-009(8), RDPG-CONTRACT-014(3)) because Roslyn source generators require it, for as long as Roslyn does.
+Token and node kinds are <code>ushort</code> by design (RDPG-CONTRACT-009(3)); there is no plan to widen them.</p>
+<p>Units are ordered by call dependency (RDPG-CONTRACT-004) for reproducibility, not for C#: equivalent builds give the same sequence for source review, DSL snapshots and golden files, strongly connected components keep mutually recursive units together, and the lowest original index settles otherwise arbitrary choices.
+The parser carries no token spellings (RDPG-CONTRACT-009(7)) because it consumes an already-classified token buffer: prediction, soft tokens and splitting need kind IDs and part widths, which a handwritten lexer supplies as readily as a generated one.</p>
+<p>A consumer's build generates the parser it compiles from its current grammar (RDPG-CONTRACT-010(3)).
+A checked-in review snapshot is compared with that output. rdpg's own fixture parsers are test inputs and reviewable expected output, compiled and executed by the runtime suite, with a freshness test that regenerates them and compares the text (RDPG-CONFORM-008(2)).</p>
+</section>
+<section id="G8E8YTBBVP" data-kind="section">
+<h2>Model</h2>
+<p>The emit model contains token, guard, decision, recovery, Pratt, and rule-unit sections.
+Its units must be ordered by call dependency and its references validated before rendering.
+The C# emitter is its only consumer.</p>
+<pre><code data-lang="mermaid">flowchart LR
+    Plan["ParserPlan"]
+    Sections["Per-concern section builders"]
+    Order["EmitUnitOrderBuilder\n(call-dependency order)"]
+    Validate["EmitProgramContractValidator.Validate"]
+    Model["Neutral emit model\n(EmitParserProgram)"]
+    Emitter["CSharpCodeGenerator"]
+    Out["one .cs file per class"]
+    Runtime["Rdpg.Runtime"]
+
+    Plan --&gt; Sections --&gt; Order --&gt; Validate --&gt; Model
+    Model --&gt; Emitter --&gt; Out
+    Out -. "compiles against" .-&gt; Runtime</code></pre>
+<p>The parser's generated file holds the token enum, the node enum, and the parser class's part.
+When the grammar has a <code>@lexer</code> block, the lexer's file holds the lexer class's part and its error enum (RDPG-LEX-016).
+The parser class derives from the runtime's <code>Parser&lt;TToken, TNode&gt;</code> and carries the grammar's tables.
+A host constructs it over a token buffer and a sink, calls <code>Parse()</code>, which parses the start rule, and receives the parse as events (RDPG-RECOVERY-015).</p>
+</section>
+<section id="X7R30BJ6G0" data-kind="section">
+<h2>Emitter-owned choices</h2>
+<p>The neutral emit model does not mandate node-kind declarations or identifier collision-safety; the emitter decides them.
+The C# emitter emits a node-kind enum and de-duplicates token, rule, and OP-scope names with a deterministic numeric suffix on collision.</p>
+</section>
+<section id="6ZK5XCW5KN" data-kind="section">
+<h2>Rules and invariants</h2>
+<section id="RDPG-CONTRACT-001" data-kind="rule">
+<h3>RDPG-CONTRACT-001 — A single neutral emit model feeds the emitter</h3>
+<ol>
+<li id="RDPG-CONTRACT-001(1)" data-kind="clause">
+<p>A generated parser is rendered from one neutral emit model: a fixed-order, flat sequence of table sections (tokens, names, token-sets, split-policies, guards, decisions, recovery, Pratt) followed by per-rule and per-Pratt instruction units.
+When built, the lexer section follows the parser sections.</p>
+</li>
+<li id="RDPG-CONTRACT-001(2)" data-kind="clause">
+<p>Generation must assemble one <code>EmitParserProgram</code> per run and supply it unchanged to the emitter.</p>
+</li>
+<li id="RDPG-CONTRACT-001(3)" data-kind="clause">
+<p>The emitter reads nothing else: <code>Rdpg.Emit.CSharp</code> references no rdpg assembly but <code>Rdpg.Core</code>, where the emit model lives, and does not use the grammar's interner.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONTRACT-002" data-kind="rule">
+<h3>RDPG-CONTRACT-002 — Referential integrity gates rendering</h3>
+<ol>
+<li id="RDPG-CONTRACT-002(1)" data-kind="clause">Before the emitter renders the emit model, contract validation must check every token, token-set, rule, decision-plan, guard-plan, split-mode, and OP-scope reference the model carries against the ids the model itself declares, and check every call reference's rule id and OP-scope against the originating <code>ParserPlan</code>.
+This check runs on the parser sections before the builder adds the optional lexer section and returns the model.</li>
+</ol>
+</section>
+<section id="RDPG-CONTRACT-003" data-kind="rule">
+<h3>RDPG-CONTRACT-003 — A contract violation is an unconditional hard failure</h3>
+<ol>
+<li id="RDPG-CONTRACT-003(1)" data-kind="clause">
+<p>Any referential-integrity violation throws <code>InvalidOperationException</code> naming the missing or invalid id; there is no severity level, warning, or recoverable path.</p>
+</li>
+<li id="RDPG-CONTRACT-003(2)" data-kind="clause">
+<p>In the source generator this, like any other exception raised while assembling, validating, or rendering the program, is reported as <code>RDPG900</code>, a generation failure distinct from the grammar-level diagnostics of the same run (RDPG-SOURCEGEN-005(2)).</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONTRACT-004" data-kind="rule">
+<h3>RDPG-CONTRACT-004 — Deterministic call-dependency order</h3>
+<ol>
+<li id="RDPG-CONTRACT-004(1)" data-kind="clause">
+<p>Parser functions and Pratt units must be ordered by their call-dependency graph.</p>
+</li>
+<li id="RDPG-CONTRACT-004(2)" data-kind="clause">
+<p>Dependencies include rule calls, optional-expression calls, Pratt-parse calls, and Pratt atom and suffix calls.</p>
+</li>
+<li id="RDPG-CONTRACT-004(3)" data-kind="clause">
+<p>The ordering must use strongly connected components and a topological ordering of those components.</p>
+</li>
+<li id="RDPG-CONTRACT-004(4)" data-kind="clause">
+<p>Ties are broken by each component's minimum original unit index.</p>
+</li>
+<li id="RDPG-CONTRACT-004(5)" data-kind="clause">
+<p>Reordering occurs only when there is more than one component.</p>
+</li>
+<li id="RDPG-CONTRACT-004(6)" data-kind="clause">
+<p>Identical grammar input must produce identical emitted unit order.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONTRACT-006" data-kind="rule">
+<h3>RDPG-CONTRACT-006 — One C# target</h3>
+<ol>
+<li id="RDPG-CONTRACT-006(1)" data-kind="clause">
+<p>Reference: C# is the only output target, so there is no setting that chooses another.</p>
+</li>
+<li id="RDPG-CONTRACT-006(2)" data-kind="clause">
+<p>Generation must write one file for each class it completes (RDPG-CONTRACT-010(5)).</p>
+</li>
+<li id="RDPG-CONTRACT-006(3)" data-kind="clause">
+<p>The emitter must render the neutral section sequence it is given, in order and unchanged.</p>
+</li>
+<li id="RDPG-CONTRACT-006(4)" data-kind="clause">
+<p>C# syntax and declarations are governed by the emitter's own requirements.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONTRACT-008" data-kind="rule">
+<h3>RDPG-CONTRACT-008 — Runtime and generated-text evidence</h3>
+<ol>
+<li id="RDPG-CONTRACT-008(1)" data-kind="clause">
+<p>Runtime conformance requires generating a parser from a fixture grammar, compiling it against <code>Rdpg.Runtime</code> as emitted, and executing split, guard, and recovery scenarios.</p>
+</li>
+<li id="RDPG-CONTRACT-008(2)" data-kind="clause">
+<p>Golden-file comparison of emitted C# establishes generated-text conformance only.</p>
+</li>
+<li id="RDPG-CONTRACT-008(3)" data-kind="clause">
+<p>Comparison normalizes line endings and trims the ends.
+It must not be reported as executed-parser conformance.</p>
+</li>
+<li id="RDPG-CONTRACT-008(4)" data-kind="clause">
+<p>Reference: Recorded evidence and required conformance categories are specified in RDPG-CONFORM.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONTRACT-009" data-kind="rule">
+<h3>RDPG-CONTRACT-009 — A generated parser compiles against the runtime library</h3>
+<ol>
+<li id="RDPG-CONTRACT-009(1)" data-kind="clause">
+<p>Reference: This rule replaces RDPG-CONTRACT-005, under which every host defined the runtime primitives a generated parser calls.</p>
+</li>
+<li id="RDPG-CONTRACT-009(2)" data-kind="clause">
+<p>A generated file must compile against <code>Rdpg.Runtime</code> with no change.
+It defines everything else it uses, and it never requires a host to define a primitive.</p>
+</li>
+<li id="RDPG-CONTRACT-009(3)" data-kind="clause">
+<p>The parser class must derive from <code>Rdpg.Runtime.Parser&lt;TToken, TNode&gt;</code>, where <code>TToken</code> and <code>TNode</code> are the file's own token and node enums.
+Both enums have underlying type <code>ushort</code>.</p>
+</li>
+<li id="RDPG-CONTRACT-009(4)" data-kind="clause">
+<p>The file must name the runtime contract it was generated for, as <code>Rdpg.Runtime.ContractV1</code>, when it builds its tables.
+A file generated for another contract therefore fails to compile rather than misbehaving at run time.</p>
+</li>
+<li id="RDPG-CONTRACT-009(5)" data-kind="clause">
+<p>The tables the parser hands the runtime are the grammar's <code>EndOfInput</code> kind (added after the declared token kinds if the grammar omits it), every soft token with its base token (RDPG-GRAMMAR-004(3)), and every split mapping with its mode, composite, parts, and part widths.</p>
+</li>
+<li id="RDPG-CONTRACT-009(6)" data-kind="clause">
+<p>The parser's generated part declares one public constructor, taking a <code>TokenBuffer</code> and an <code>IParseSink</code>.</p>
+</li>
+<li id="RDPG-CONTRACT-009(7)" data-kind="clause">
+<p>The parser class exposes its tables as <code>Tables</code>, from which a host reads which kinds stand in for another.
+It carries no list of token spellings: a grammar's spellings reach text through its generated lexer (RDPG-LEX).</p>
+</li>
+<li id="RDPG-CONTRACT-009(8)" data-kind="clause">
+<p><code>Rdpg.Runtime</code> has a <code>net10.0</code> build and a <code>netstandard2.0</code> build.
+A generated file must compile and run against either.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONTRACT-010" data-kind="rule">
+<h3>RDPG-CONTRACT-010 — Names, visibility, and provenance</h3>
+<ol>
+<li id="RDPG-CONTRACT-010(1)" data-kind="clause">
+<p>Generation completes partial classes that the consumer declares: the parser class, and the lexer class when one is asked for (RDPG-LEX-016(1)).
+It is given each class's namespace, its name, and whether it is public; the source generator takes them from the attributed classes themselves (RDPG-SOURCEGEN-002(3)).</p>
+</li>
+<li id="RDPG-CONTRACT-010(2)" data-kind="clause">
+<p>Each file must begin with <code>// &lt;auto-generated /&gt;</code>, followed by a generation comment and the runtime-contract comment.
+In a source-generator build the generation comment names the grammar file.
+Direct emitter calls may supply the grammar file name.</p>
+</li>
+<li id="RDPG-CONTRACT-010(3)" data-kind="clause">
+<p>Reference: The consumer's build generates the files it compiles (RDPG-CONFORM-009).
+A consumer that keeps generated files for review or as fixtures checks their freshness by regenerating them and comparing the text.</p>
+</li>
+<li id="RDPG-CONTRACT-010(4)" data-kind="clause">
+<p>The emitted files must compile without warnings.
+They must contain no unreachable code, unused locals, or unused fields.</p>
+</li>
+<li id="RDPG-CONTRACT-010(5)" data-kind="clause">
+<p>The parser's file declares the token enum <code>TokenKind</code>, the node enum <code>NodeKind</code>, and the parser's part.
+The lexer's file declares the lexer's error enum and the lexer's part, and declares <code>TokenKind</code> itself when no parser is generated.
+Each enum is in the namespace of the class whose file declares it, and is public when that class is public and internal otherwise.
+A file in another namespace names <code>TokenKind</code> qualified.</p>
+</li>
+<li id="RDPG-CONTRACT-010(6)" data-kind="clause">
+<p>A generated part declares <code>partial class</code>, the class's name, and its base class, and no other modifier: the consumer's declaration gives the class's accessibility and any <code>sealed</code>.
+The base class is written with <code>global::</code>, so a consumer class named <code>Parser</code> or <code>Lexer</code> compiles.</p>
+</li>
+<li id="RDPG-CONTRACT-010(7)" data-kind="clause">
+<p>The parse function of an emitted, named <code>@ll</code> rule, including an operator-table target, is <code>public void Parse_&lt;Rule&gt;()</code>, using the rule's emitted C# identifier.
+Synthesised rule functions, operator-local rule functions, and binding-power helpers are private.
+When the grammar declares a <code>@start</code> rule, the parser also declares <code>public void Parse()</code>, which parses that rule.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONTRACT-011" data-kind="rule">
+<h3>RDPG-CONTRACT-011 — Host-built node kinds</h3>
+<ol>
+<li id="RDPG-CONTRACT-011(1)" data-kind="clause">The node enum lists every rule's node kind, then the names of the grammar's <code>@nodes</code> block (RDPG-GRAMMAR-011) in declaration order.
+A <code>@nodes</code> name is a node kind the host builds; no parse function opens a node of that kind.</li>
+</ol>
+</section>
+<section id="RDPG-CONTRACT-012" data-kind="rule">
+<h3>RDPG-CONTRACT-012 — Soft tokens are accepted where their base is</h3>
+<ol>
+<li id="RDPG-CONTRACT-012(1)" data-kind="clause">
+<p>Generated code must never compare a token against a kind that has soft tokens with <code>==</code>.
+It asks the runtime's <code>Accepts(expected, actual)</code>, which holds for the kind itself and each of its soft tokens.</p>
+</li>
+<li id="RDPG-CONTRACT-012(2)" data-kind="clause">
+<p>A switch that has a case for a token with soft tokens must also route each of those soft tokens to that case, unless another case of the same switch names it.</p>
+</li>
+<li id="RDPG-CONTRACT-012(3)" data-kind="clause">
+<p><code>Expect</code>, <code>Match</code>, <code>InSet</code>, and <code>GuardExpect</code> accept soft tokens through the runtime's own table (RDPG-RECOVERY-014).</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONTRACT-013" data-kind="rule">
+<h3>RDPG-CONTRACT-013 — Parse functions report structure; they return nothing</h3>
+<ol>
+<li id="RDPG-CONTRACT-013(1)" data-kind="clause">
+<p>A rule's parse function returns nothing.
+It opens its node with <code>Enter(kind)</code> and closes it with <code>Exit(kind)</code>; a nested rule's node becomes a child of whatever node is open when it starts.</p>
+</li>
+<li id="RDPG-CONTRACT-013(2)" data-kind="clause">
+<p>A Pratt parse function notes <code>Mark()</code> before it parses a left operand.
+When an operator binds, it opens the operator's node with <code>EnterAt(mark, kind)</code>, which makes the left operand that node's first child.
+A left-associative chain reuses the same mark.</p>
+</li>
+<li id="RDPG-CONTRACT-013(3)" data-kind="clause">
+<p>A guard trial-parse function opens a guard-depth scope with <code>EnterGuard()</code> and emits nothing.</p>
+</li>
+<li id="RDPG-CONTRACT-013(4)" data-kind="clause">
+<p>The parse function of a <code>@sealed</code> rule calls <code>Seal()</code> after <code>Exit(kind)</code>, and its trial-parse function calls <code>GuardSeal()</code> when the trial succeeds.
+In a grammar that declares a sealed rule, each turn of an operator loop begins by leaving the loop when <code>Sealed</code> holds, and each turn of a trial's operator loop when <code>GuardSealed</code> holds (RDPG-RECOVERY-019).
+A grammar that declares none has neither test.</p>
+</li>
+<li id="RDPG-CONTRACT-013(5)" data-kind="clause">
+<p>The plan function of a guard with a <code>@try</code> first asks the runtime for a kept answer (<code>GuardKey</code>, <code>GuardRecall</code>).
+Only when there is none does it evaluate the guard, in a function of its own, and it hands the answer to <code>GuardRemember</code> (RDPG-RECOVERY-021).
+A guard with no <code>@try</code> is evaluated where it is asked, as before; where it has a <code>@sequence</code> and the grammar seals a rule, it returns through <code>GuardKeepSeal</code>, which leaves a trial parse as sealed as the guard found it (RDPG-RECOVERY-019(4)).</p>
+</li>
+<li id="RDPG-CONTRACT-013(6)" data-kind="clause">
+<p>A <code>@split</code> below a guard's root is evaluated through <code>GuardInSplit(mode, …)</code>, which holds the mode for that part of the expression (RDPG-RECOVERY-018(4)).</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONTRACT-014" data-kind="rule">
+<h3>RDPG-CONTRACT-014 — The generated text depends only on its inputs</h3>
+<ol>
+<li id="RDPG-CONTRACT-014(1)" data-kind="clause">
+<p>The generated text depends on the grammar, the target namespaces, class names and accessibility, the optional grammar file name, and the inspection option.
+The runtime that hosts the generator, and that runtime's culture, must not change it.</p>
+</li>
+<li id="RDPG-CONTRACT-014(2)" data-kind="clause">
+<p>Numbers in the generated text are written in the invariant culture.</p>
+</li>
+<li id="RDPG-CONTRACT-014(3)" data-kind="clause">
+<p>Reference: Character data is carried with rdpg rather than read from the host (RDPG-LEX-003(2)).
+The source generator running on .NET Framework and on .NET 10 generates the same files.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-CONTRACT-015" data-kind="rule">
+<h3>RDPG-CONTRACT-015 — Optional inspection observations</h3>
+<ol>
+<li id="RDPG-CONTRACT-015(1)" data-kind="clause">
+<p>Inspection instrumentation is opt-in.
+With it disabled, generated output is byte-identical to output before inspection support.</p>
+</li>
+<li id="RDPG-CONTRACT-015(2)" data-kind="clause">
+<p>An observer records the result of a predicate evaluated by the parser; it must never re-evaluate that predicate.</p>
+</li>
+<li id="RDPG-CONTRACT-015(3)" data-kind="clause">
+<p>Observations made during trial parsing are marked speculative and are excluded from committed alternative coverage.</p>
+</li>
+</ol>
+</section>
+</section>
+<section id="H0SA2WQKSD" data-kind="section">
+<h2>Conformance</h2>
+<!-- Evidence references correspond to // spec: links in tests. -->
+<table>
+<thead>
+<tr><th>Rule</th><th>Evidence</th><th>Level</th></tr>
+</thead>
+<tbody>
+<tr id="H4YTVSX7NJ" data-kind="table-row"><td>RDPG-CONTRACT-001(1)</td><td><code>CSharpProgramRenderingTests.RenderedProgramFollowsTheSectionOrder</code></td><td>structural</td></tr>
+<tr id="8FZ18TKRRR" data-kind="table-row"><td>RDPG-CONTRACT-001(2)</td><td><code>EmissionClauseConformanceTests.TheEmitterRendersOneFilePerPartFromAnUnchangedNeutralProgram</code></td><td>structural</td></tr>
+<tr id="XAP277TNJV" data-kind="table-row"><td>RDPG-CONTRACT-001(3)</td><td><code>ArchitectureTests.TheEmitterReadsOnlyTheEmitModel</code></td><td>structural</td></tr>
+<tr id="Y6ZMXFWEZ0" data-kind="table-row"><td>RDPG-CONTRACT-002</td><td><code>EmitProgramContractValidatorTests.InvalidCallRefScopeOrRule_Throws</code>, <code>EmitProgramContractValidatorTests.MissingDecisionPlan_Throws</code>, <code>EmitProgramContractValidatorTests.MissingGuardPlanReferencedByVirtualSuffix_Throws</code>, <code>EmitProgramContractValidatorTests.OutOfRangeTokenSetReference_Throws</code></td><td>structural</td></tr>
+<tr id="2K2DP31E9W" data-kind="table-row"><td>RDPG-CONTRACT-003(1)</td><td><code>EmitProgramContractValidatorTests.InvalidCallRefScopeOrRule_Throws</code>, <code>EmitProgramContractValidatorTests.MissingDecisionPlan_Throws</code>, <code>EmitProgramContractValidatorTests.MissingGuardPlanReferencedByVirtualSuffix_Throws</code>, <code>EmitProgramContractValidatorTests.OutOfRangeTokenSetReference_Throws</code></td><td>structural</td></tr>
+<tr id="9CQTSSSCCG" data-kind="table-row"><td>RDPG-CONTRACT-003(2)</td><td><code>DiagnosticTests.AnExceptionFromRdpgIsAnErrorNotAThrow</code></td><td>structural</td></tr>
+<tr id="3MCC39NYKK" data-kind="table-row"><td>RDPG-CONTRACT-004(1)</td><td><code>EmissionClauseConformanceTests.CyclesStayTogetherAndIndependentComponentsUseOriginalOrder</code></td><td>structural</td></tr>
+<tr id="0W63JY98VV" data-kind="table-row"><td>RDPG-CONTRACT-004(2)</td><td><code>EmissionClauseConformanceTests.EveryCallFormContributesADependencyEdge</code></td><td>structural</td></tr>
+<tr id="PXE02MXRP7" data-kind="table-row"><td>RDPG-CONTRACT-004(3)</td><td><code>EmissionClauseConformanceTests.CyclesStayTogetherAndIndependentComponentsUseOriginalOrder</code></td><td>structural</td></tr>
+<tr id="44P0RHYZ96" data-kind="table-row"><td>RDPG-CONTRACT-004(4)</td><td><code>EmissionClauseConformanceTests.CyclesStayTogetherAndIndependentComponentsUseOriginalOrder</code></td><td>structural</td></tr>
+<tr id="WJP4QGQP15" data-kind="table-row"><td>RDPG-CONTRACT-004(5)</td><td><code>EmissionClauseConformanceTests.AGraphWithOneComponentPreservesItsOriginalUnitOrder</code></td><td>structural</td></tr>
+<tr id="WJ6HT5828Y" data-kind="table-row"><td>RDPG-CONTRACT-004(6)</td><td><code>EmissionClauseConformanceTests.CyclesStayTogetherAndIndependentComponentsUseOriginalOrder</code></td><td>structural</td></tr>
+<tr id="97CGN6M37E" data-kind="table-row"><td>RDPG-CONTRACT-006(1)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="ASY09T74Q0" data-kind="table-row"><td>RDPG-CONTRACT-006(2)</td><td><code>EmissionClauseConformanceTests.TheEmitterRendersOneFilePerPartFromAnUnchangedNeutralProgram</code>, <code>PartialEmissionTests.EachEnumGoesWithItsClassAndTakesItsAccessibility</code></td><td>structural</td></tr>
+<tr id="Y7MVFRRVPB" data-kind="table-row"><td>RDPG-CONTRACT-006(3)</td><td><code>EmissionClauseConformanceTests.TheEmitterConsumesTheOrderedNeutralSectionsUnchanged</code></td><td>structural</td></tr>
+<tr id="1GN654C9CS" data-kind="table-row"><td>RDPG-CONTRACT-006(4)</td><td><code>EmissionClauseConformanceTests.TheEmitterRendersOneFilePerPartFromAnUnchangedNeutralProgram</code></td><td>structural</td></tr>
+<tr id="ZNT89T1VRC" data-kind="table-row"><td>RDPG-CONTRACT-008(1)</td><td><code>GeneratedFixtureFreshnessTests.CheckedInFixtureParserIsCurrent</code></td><td>structural</td></tr>
+<tr id="39SFRAA5SQ" data-kind="table-row"><td>RDPG-CONTRACT-008(2)</td><td><code>GenerationOutputParityTests.CSharpOutputMatchesComplexLanguageGolden</code></td><td>structural</td></tr>
+<tr id="GX31TQEJNY" data-kind="table-row"><td>RDPG-CONTRACT-008(3)</td><td><code>GenerationOutputParityTests.GoldenTextNormalizationIgnoresLineEndingsAndOuterWhitespaceOnly</code></td><td>structural</td></tr>
+<tr id="Z9CVAHH8WK" data-kind="table-row"><td>RDPG-CONTRACT-008(4)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="H7X48SSPZT" data-kind="table-row"><td>RDPG-CONTRACT-009(1)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="5NANX0W549" data-kind="table-row"><td>RDPG-CONTRACT-009(2)</td><td><code>ContractTests.AGeneratedParserIsARuntimeParserOverItsOwnEnums</code>, <code>FixtureGrammarTests.TheGeneratedCodeNeedsNoConsumerUsingsAndCompilesCleanly</code></td><td>structural</td></tr>
+<tr id="DMCVESEJ9F" data-kind="table-row"><td>RDPG-CONTRACT-009(3)</td><td><code>ContractTests.AGeneratedParserIsARuntimeParserOverItsOwnEnums</code>, <code>CSharpProgramRenderingTests.RenderedProgramFollowsTheSectionOrder</code></td><td>structural</td></tr>
+<tr id="3EHKVA6GKJ" data-kind="table-row"><td>RDPG-CONTRACT-009(4)</td><td><code>CSharpProgramRenderingTests.RenderedProgramFollowsTheSectionOrder</code></td><td>structural</td></tr>
+<tr id="SHATA6DEM8" data-kind="table-row"><td>RDPG-CONTRACT-009(5)</td><td><code>PrimitiveTests.ContractTablesRejectMalformedSoftTokensAndSplits</code>, <code>PrimitiveTests.TheBufferAndTheTablesMustAgreeOnEndOfInput</code></td><td>structural</td></tr>
+<tr id="1NEM1FJW1J" data-kind="table-row"><td>RDPG-CONTRACT-009(6)</td><td><code>ContractTests.AGeneratedParserIsARuntimeParserOverItsOwnEnums</code>, <code>CSharpProgramRenderingTests.RenderedProgramFollowsTheSectionOrder</code>, <code>PrimitiveTests.TheBufferAndTheTablesMustAgreeOnEndOfInput</code></td><td>structural</td></tr>
+<tr id="S8SRGM10ZY" data-kind="table-row"><td>RDPG-CONTRACT-009(7)</td><td><code>RuntimeContractEmissionTests.TheParserExposesItsTablesAndNoSpellingList</code></td><td>structural</td></tr>
+<tr id="QMWCJ7R4XJ" data-kind="table-row"><td>RDPG-CONTRACT-009(8)</td><td><code>FrameworkHostTests.AGeneratedLexerAndParserRunOnTheNetStandardRuntime</code></td><td>structural</td></tr>
+<tr id="3F1DDDQ70G" data-kind="table-row"><td>RDPG-CONTRACT-010(1)</td><td><code>GenerationTests.EachTargetGetsOneFileNamedForIt</code>, <code>GenerationTests.TheEnumsTakeTheTargetsAccessibility</code></td><td>structural</td></tr>
+<tr id="7BJX6JCXJE" data-kind="table-row"><td>RDPG-CONTRACT-010(2)</td><td><code>GenerationTests.TheHeaderNamesTheGrammarFileWithoutItsDirectory</code></td><td>structural</td></tr>
+<tr id="XMMST0BDWP" data-kind="table-row"><td>RDPG-CONTRACT-010(3)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="VD6QWQ5E0Y" data-kind="table-row"><td>RDPG-CONTRACT-010(4)</td><td><code>ContractTests.AGeneratedParserIsARuntimeParserOverItsOwnEnums</code>, <code>FixtureGrammarTests.TheGeneratedCodeNeedsNoConsumerUsingsAndCompilesCleanly</code></td><td>structural</td></tr>
+<tr id="BMMQ5DPSFD" data-kind="table-row"><td>RDPG-CONTRACT-010(5)</td><td><code>GenerationTests.AParserNeedsNoLexerAndALexerNeedsNoParser</code>, <code>PartialEmissionTests.ALexerWithoutAParserDeclaresTheTokenEnum</code>, <code>PartialEmissionTests.EachEnumGoesWithItsClassAndTakesItsAccessibility</code></td><td>structural</td></tr>
+<tr id="M6GKKDAK1X" data-kind="table-row"><td>RDPG-CONTRACT-010(6)</td><td><code>GenerationTests.ALexerAndParserNamedLikeTheRuntimesClassesCompileAndRun</code>, <code>PartialEmissionTests.APartDeclaresNoModifiersAndQualifiesItsBase</code></td><td>structural</td></tr>
+<tr id="NWZWX0MS1Y" data-kind="table-row"><td>RDPG-CONTRACT-010(7)</td><td><code>FixtureGrammarTests.ARuleRdpgSynthesisesIsPrivate</code>, <code>GenerationTests.AGrammarWithoutAStartRuleHasNoParse</code>, <code>GenerationTests.TheParsersApiIsParseAndTheGrammarsOwnRules</code></td><td>structural</td></tr>
+<tr id="MR8E1P4YQF" data-kind="table-row"><td>RDPG-CONTRACT-011</td><td><code>RuntimeContractEmissionTests.HostNodeKindsFollowTheRulesKinds</code></td><td>structural</td></tr>
+<tr id="NG770N9W1K" data-kind="table-row"><td>RDPG-CONTRACT-012(1)</td><td><code>RuntimeContractEmissionTests.KindsWithSoftTokensAreTestedThroughTheRuntime</code>, <code>RuntimeEventsTests.ASoftTokenIsItsBaseWhereTheBaseIsExpected</code></td><td>structural</td></tr>
+<tr id="AQ3C5VV4X5" data-kind="table-row"><td>RDPG-CONTRACT-012(2)</td><td><code>RuntimeContractEmissionTests.KindsWithSoftTokensAreTestedThroughTheRuntime</code>, <code>RuntimeEventsTests.ASoftTokenIsItselfWhereTheGrammarNamesIt</code></td><td>structural</td></tr>
+<tr id="FWJ8BMF70G" data-kind="table-row"><td>RDPG-CONTRACT-012(3)</td><td><code>RuntimeEventsTests.ASoftTokenIsItsBaseWhereTheBaseIsExpected</code></td><td>structural</td></tr>
+<tr id="AQSV30N8TT" data-kind="table-row"><td>RDPG-CONTRACT-013(1)</td><td><code>RuntimeContractEmissionTests.ParseFunctionsReportStructureAndReturnNothing</code></td><td>structural</td></tr>
+<tr id="QS3A0999QY" data-kind="table-row"><td>RDPG-CONTRACT-013(2)</td><td><code>RuntimeContractEmissionTests.ParseFunctionsReportStructureAndReturnNothing</code>, <code>RuntimeEventsTests.ALeftAssociativeChainWrapsTheSameOperandAgain</code>, <code>RuntimeEventsTests.PrefixInfixAndPostfixOperatorsBindByPrecedence</code></td><td>structural</td></tr>
+<tr id="H0H1W2RF97" data-kind="table-row"><td>RDPG-CONTRACT-013(3)</td><td><code>PrimitiveTests.GuardTrialParsesCountTowardTheNestingLimit</code>, <code>RuntimeContractEmissionTests.ParseFunctionsReportStructureAndReturnNothing</code></td><td>structural</td></tr>
+<tr id="FDHKKEZ7HP" data-kind="table-row"><td>RDPG-CONTRACT-013(4)</td><td><code>OperandPlanningTests.OperatorLoopsTestForASealedOperandOnlyInAGrammarThatSealsOne</code>, <code>OperandTests.ATrialParseIsSealedWhereTheParseIs</code>, <code>OperandTests.NoOperatorContinuesASealedRule</code></td><td>structural</td></tr>
+<tr id="4B31687NZ8" data-kind="table-row"><td>RDPG-CONTRACT-013(5)</td><td><code>OperandPlanningTests.AGuardPlanAsksTheMemoBeforeItEvaluates</code>, <code>OperandPlanningTests.AGuardThatOnlyReadsWhereItStandsIsNotKept</code>, <code>OperandPlanningTests.AGuardThatTakesTokensWithoutATrialKeepsATrialsSeal</code>, <code>OperandTests.AGuardAskedAgainAtTheSamePlaceIsAnsweredFromTheMemo</code></td><td>structural</td></tr>
+<tr id="ZJ63YBDG5Q" data-kind="table-row"><td>RDPG-CONTRACT-013(6)</td><td><code>OperandPlanningTests.ASplitBelowAGuardsRootScopesOnlyWhatItWraps</code></td><td>structural</td></tr>
+<tr id="0NXBJKM6XP" data-kind="table-row"><td>RDPG-CONTRACT-014(1)</td><td><code>FrameworkHostTests.TheGeneratorOnDotNetFrameworkWritesTheCheckedInFiles</code>, <code>HostIndependenceTests.TheHostCultureDoesNotChangeTheGeneratedText</code></td><td>structural</td></tr>
+<tr id="Q90D45HV85" data-kind="table-row"><td>RDPG-CONTRACT-014(2)</td><td><code>HostIndependenceTests.TheHostCultureDoesNotChangeTheGeneratedText</code></td><td>structural</td></tr>
+<tr id="ZC817HRB9X" data-kind="table-row"><td>RDPG-CONTRACT-014(3)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="69VJFGBKRY" data-kind="table-row"><td>RDPG-CONTRACT-015(1)</td><td><code>InspectionEmissionTests.InspectionOffPreservesExistingGeneratedBytes</code></td><td>structural</td></tr>
+<tr id="KJBB746HWQ" data-kind="table-row"><td>RDPG-CONTRACT-015(2)</td><td><code>InspectorTests.InspectionPreservesParsingAndDetectsReferenceDifferences</code>, <code>InspectorTests.ObserversReceiveOneEvaluationAndExcludeTrialCoverage</code></td><td>structural</td></tr>
+<tr id="VTAC8SVM40" data-kind="table-row"><td>RDPG-CONTRACT-015(3)</td><td><code>InspectorTests.InspectionPreservesParsingAndDetectsReferenceDifferences</code>, <code>InspectorTests.ObserversReceiveOneEvaluationAndExcludeTrialCoverage</code></td><td>structural</td></tr>
+</tbody>
+</table>
+</section>
+</article>
