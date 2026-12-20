@@ -28,6 +28,22 @@ public abstract class Lexer
 
     public int Position => position;
 
+    // A language adapter can finish a token under a different lexical goal
+    // (e.g. rescan a slash as a regular expression). Keep the enclosing mode
+    // and brace depth, and make @after see the resulting token. The adapter
+    // owns diagnostics and trivia in the range it consumes.
+    public void ResumeAfter(int end, ushort kind)
+    {
+        if (end < position || end > text.Length)
+            throw new ArgumentOutOfRangeException(nameof(end));
+        if (kind >= tables.TokenCount || kind == tables.EndOfInput)
+            throw new ArgumentOutOfRangeException(nameof(kind));
+        if (ended)
+            throw new InvalidOperationException("Cannot resume a lexer after end of input.");
+        position = end;
+        previous = kind;
+    }
+
     // The next token. At the end of the text this is EndOfInput, every time.
     public LexToken Next()
     {

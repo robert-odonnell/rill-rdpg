@@ -6,6 +6,37 @@ namespace Rdpg.Runtime.Tests;
 // lexer-runtime.ebnf: the generated TemplateLexer, run over text.
 public sealed class LexerTests
 {
+    [Fact]
+    public void RescanPreservesTheEnclosingModeAndSetsThePreviousToken()
+    {
+        var lexer = new TemplateLexer("`x${ {a} /b/ }z`".AsMemory());
+        Assert.Equal(TokenKind.TemplateStart, (TokenKind)lexer.Next().Kind);
+        Assert.Equal(TokenKind.TemplateText, (TokenKind)lexer.Next().Kind);
+        Assert.Equal(TokenKind.HoleStart, (TokenKind)lexer.Next().Kind);
+        Assert.Equal(TokenKind.LeftBrace, (TokenKind)lexer.Next().Kind);
+        lexer.ResumeAfter(7, (ushort)TokenKind.Word);
+        Assert.Equal(TokenKind.RightBrace, (TokenKind)lexer.Next().Kind);
+        lexer.ResumeAfter(lexer.Position, (ushort)TokenKind.Word);
+        Assert.Equal(TokenKind.Slash, (TokenKind)lexer.Next().Kind);
+        lexer.ResumeAfter(12, (ushort)TokenKind.Word);
+        Assert.Equal(TokenKind.HoleEnd, (TokenKind)lexer.Next().Kind);
+        Assert.Equal(TokenKind.TemplateText, (TokenKind)lexer.Next().Kind);
+        Assert.Equal(TokenKind.TemplateEnd, (TokenKind)lexer.Next().Kind);
+    }
+
+    [Fact]
+    public void RescanCannotRewindSkipPastTheSourceOrInventAKind()
+    {
+        var lexer = new TemplateLexer("x".AsMemory());
+        lexer.Next();
+        Assert.Throws<ArgumentOutOfRangeException>(() => lexer.ResumeAfter(0, (ushort)TokenKind.Word));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lexer.ResumeAfter(2, (ushort)TokenKind.Word));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lexer.ResumeAfter(1, ushort.MaxValue));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lexer.ResumeAfter(1, (ushort)TokenKind.EndOfInput));
+        lexer.Next();
+        Assert.Throws<InvalidOperationException>(() => lexer.ResumeAfter(1, (ushort)TokenKind.Word));
+    }
+
     // spec: RDPG-LEX-008(1), RDPG-LEX-016(5), RDPG-LEX-010(2)
     [Fact]
     public void AKeywordLookupGivesEveryWordSpellingItsOwnKind()
