@@ -7,6 +7,19 @@ namespace Rdpg.Runtime.Tests;
 public sealed class LexerTests
 {
     [Fact]
+    public void StartInModeScansFromAnAbsoluteOffsetWithTheSelectedRules()
+    {
+        var lexer = new TemplateLexer("before text ${x}".AsMemory());
+        Assert.Throws<ArgumentOutOfRangeException>(() => lexer.StartInMode(ushort.MaxValue, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lexer.StartInMode(0, -1));
+        lexer.StartInMode(1, 7);
+        var text = lexer.Next();
+        Assert.Equal((TokenKind.TemplateText, 7, 5), ((TokenKind)text.Kind, text.Start, text.Length));
+        Assert.Throws<InvalidOperationException>(() => lexer.StartInMode(1, 7));
+        Assert.Equal(TokenKind.HoleStart, (TokenKind)lexer.Next().Kind);
+    }
+
+    [Fact]
     public void RescanPreservesTheEnclosingModeAndSetsThePreviousToken()
     {
         var lexer = new TemplateLexer("`x${ {a} /b/ }z`".AsMemory());

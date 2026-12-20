@@ -28,6 +28,20 @@ public abstract class Lexer
 
     public int Position => position;
 
+    // Start a fresh scanner at a language-selected lexical goal. Mode ids
+    // are the zero-based indices of the grammar's @mode declarations.
+    public void StartInMode(ushort mode, int start)
+    {
+        if (mode >= tables.Modes.Length)
+            throw new ArgumentOutOfRangeException(nameof(mode));
+        if (start < 0 || start > text.Length)
+            throw new ArgumentOutOfRangeException(nameof(start));
+        if (previous >= 0 || position != 0 || ended)
+            throw new InvalidOperationException("Only a fresh lexer can select its starting mode.");
+        frames[0] = new Frame(mode, 0);
+        position = start;
+    }
+
     // A language adapter can finish a token under a different lexical goal
     // (e.g. rescan a slash as a regular expression). Keep the enclosing mode
     // and brace depth, and make @after see the resulting token. The adapter
