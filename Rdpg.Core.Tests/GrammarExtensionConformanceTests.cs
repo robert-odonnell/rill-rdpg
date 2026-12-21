@@ -146,7 +146,7 @@ public sealed class GrammarExtensionConformanceTests
 
     // spec: RDPG-ANALYSIS-014(5)
     [Fact]
-    public void ARuleInsideAnOperatorBlockCanDeclareLookahead()
+    public void ARuleAnOperatorEntryReadsCanDeclareLookahead()
     {
         var (model, diagnostics, interner) = Analyze("""
             Start @start = Expr ;

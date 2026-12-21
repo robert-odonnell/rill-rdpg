@@ -99,7 +99,7 @@ With no start rule, it keeps every computed set (RDPG-ANALYSIS-007(3)).</p>
 <h3>RDPG-RECOVERY-003 — gated recovery-function emission</h3>
 <ol>
 <li id="RDPG-RECOVERY-003(1)" data-kind="clause">
-<p>A rule surfaces as a callable <code>EmitRecoveryFunc</code> only when its recovery data is actually consumed: one of its dispatch branches carries a Sync no-match action, or it is a Pratt-atom / OP-local rule with more than one production case.</p>
+<p>A rule surfaces as a callable <code>EmitRecoveryFunc</code> only when its recovery data is actually consumed: one of its dispatch branches carries a Sync no-match action, or it is an operator entry's operand with more than one production case.</p>
 </li>
 <li id="RDPG-RECOVERY-003(2)" data-kind="clause">
 <p>Every other reachable rule keeps its computed sets in the shared table but emits no recovery function.</p>

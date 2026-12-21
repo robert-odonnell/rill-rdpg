@@ -61,9 +61,8 @@ var parser = new Parser(lexer.Tokenize(), sink);
 parser.Parse();          // parses the grammar's @start rule
 ```
 
-`Parse_Program()` and its siblings parse individual reachable, named rules
-declared in `@ll`, including operator-table targets. Rules Rdpg synthesizes
-and functions local to operator tables are private. `Parse()` is emitted
+`Parse_Program()` and its siblings parse individual reachable productions,
+including operator entries. Rules Rdpg synthesizes are private. `Parse()` is emitted
 when the grammar declares a `@start` rule.
 
 The generated code is C# 12, so a project on an older `LangVersion` (.NET

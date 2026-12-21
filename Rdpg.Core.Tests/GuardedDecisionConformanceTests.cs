@@ -101,6 +101,18 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Equal(["Pair", "Shared"], names);
     }
 
+    // spec: RDPG-GRAMMAR-005(4)
+    [Theory]
+    [InlineData("Start @start = Pair ; Pair = $A ; Pair = $B ;", "RULE_DUP")]
+    [InlineData("Start @start = Missing ;", "REF_UNK_RULE")]
+    [InlineData("Start @start = Expr ; Expr @op(Ops) = Missing ; @operators Ops { @level p10 { @left: $A; } }", "REF_UNK_RULE")]
+    [InlineData("Start @start = Expr ; Expr @op(Ops) = Atom ; Atom = $B ; @operators Ops { @level p10 { @suffix: $A -> Missing; } }", "REF_UNK_RULE")]
+    public void ARuleReferenceNamesTheOneProductionOfItsName(string grammar, string code)
+    {
+        var (_, diagnostics, _) = Analyze(grammar);
+        Assert.Contains(diagnostics.Items, d => d.Code == code && d.Severity == DiagSeverity.Error);
+    }
+
     // spec: RDPG-GRAMMAR-012(1), RDPG-GRAMMAR-014(1)
     [Theory]
     [InlineData("@sealed(5)", "", "SEALED_ARG_COUNT")]

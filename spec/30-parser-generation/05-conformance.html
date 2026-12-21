@@ -118,7 +118,7 @@ Its element counts equal the packed HIR collections it was built from, and proje
 <p>Ending in any other operation — a bare token-expectation or rule-call action with no explicit terminator, or a loop case ending in <code>CaseTransfer</code> — is rejected before the plan is trusted for emission.</p>
 </li>
 <li id="RDPG-CONFORM-005(3)" data-kind="clause">
-<p>Plan validation must enforce this per-context rule across every function's dispatch, loop, and optional-tokens cases and across Pratt atom/local-rule dispatch cases, throwing <code>InvalidOperationException</code> naming the rule id and case index on violation.</p>
+<p>Plan validation must enforce this per-context rule across every function's dispatch, loop, and optional-tokens cases and across the dispatch cases of each operator entry's operand, throwing <code>InvalidOperationException</code> naming the rule id and case index on violation.</p>
 </li>
 </ol>
 </section>
@@ -133,7 +133,7 @@ Its element counts equal the packed HIR collections it was built from, and proje
 These cases must produce diagnostics rather than uncaught exceptions.</p>
 </li>
 <li id="RDPG-CONFORM-006(3)" data-kind="clause">
-<p>Grammar-source recovery tests must verify continuation past malformed <code>@tokens</code>, <code>@ll</code>, and <code>@op</code> constructs at the next token group, rule declaration, or following rule, respectively.</p>
+<p>Grammar-source recovery tests must verify continuation past malformed <code>@tokens</code> groups, productions, and <code>@operators</code> declarations at the next token group, the next production, or the production that follows the table, respectively.</p>
 </li>
 <li id="RDPG-CONFORM-006(4)" data-kind="clause">
 <p>Token-stream mark tests must verify failure on commit after disposal, repeated commit, and commit or disposal outside strict nesting order.</p>

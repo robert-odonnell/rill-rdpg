@@ -21,17 +21,19 @@ Grammar lowering, analysis, planning, and generated-parser execution are specifi
 <h2>Why the grammar language is shaped this way</h2>
 <p>A rule has one guard predicate with one optional lookahead limit (RDPG-GRAMMAR-006(1)).
 An author who needs two conditions writes <code>A &amp;&amp; B</code> inside it, where both start at the same cursor; combining two separately limited guards would need a further rule about which limit applies where, so a second <code>@guard</code> is an error rather than an implicit <code>&amp;&amp;</code>.</p>
-<p>An <code>@op</code> block is a convenient place to define an expression's atoms and suffixes, and ordinary productions may need the same rules, so a bare reference outside the block falls back to a rule declared inside one (RDPG-GRAMMAR-005(4)).
-An <code>@ll</code> definition still wins, and two matching blocks give the generator no basis for choosing, hence the error.
+<p>Every rule is a top-level production, and an operator table holds operators only (RDPG-GRAMMAR-005(4), RDPG-GRAMMAR-007).
+A name therefore means one rule wherever it is written, and a suffix rule two entries share builds one node kind in both.
+Several expression forms that read the same operators from different starting levels are entries to one table (RDPG-GRAMMAR-016): each says which levels it takes and what it leaves out, so the precedence is written once and the entries cannot drift apart.
+Levels are named and ordered rather than numbered, so inserting a level renumbers nothing and a rule names the level it means.
 <code>#name</code> says explicitly "read this as a rule reference"; a bare identifier already means that, so <code>#Expr</code> and <code>Expr</code> are deliberately the same reference (RDPG-GRAMMAR-005(1), (2)).
 The sigil changes neither scope nor lookup order.</p>
 <p><code>@postfix</code> and <code>@suffix</code> are separate fixities because they do different work (RDPG-GRAMMAR-007).
 A postfix operator such as Rill's <code>++</code> is complete at its token; a suffix such as Rill's call must go on to parse arguments and a closing <code>)</code>, which is what <code>"(" -&gt; CallSuffix</code> supplies.
-<code>@over(N)</code> constrains the left operand of an infix operator.
+<code>@over(level)</code> constrains the left operand of an infix operator.
 A marker where its operation has no meaning is an error rather than ignored (RDPG-GRAMMAR-007(2), (4)), because a grammar that looks restrictive but accepts something else is worse than one that does not compile.</p>
 <p><code>@when</code> guards exactly the optional piece that is ambiguous, in place, without adding a helper node to every consumer's parse events (RDPG-GRAMMAR-013(2)).
 TypeScript's <code>TypeReference</code> always parses the type name and takes its type arguments only when no line break intervenes.
-An empty right-hand side has a concrete use too (RDPG-GRAMMAR-006(1), RDPG-GRAMMAR-010(2)): operator entry points take their productions from a Pratt table, and TypeScript's <code>ImplicitEos @virtual</code> recognises a permitted statement boundary without consuming a token.
+An empty right-hand side has a concrete use too (RDPG-GRAMMAR-006(1), RDPG-GRAMMAR-010(2)): TypeScript's <code>ImplicitEos @virtual</code> recognises a permitted statement boundary without consuming a token.
 <code>@virtual</code> is what distinguishes that successful empty match from a declaration with no productions.</p>
 <p>Guard atoms test something: <code>@any</code> the current token against alternatives, <code>@sequence</code> successive tokens.
 An argument-free atom is an error (RDPG-GRAMMAR-008(3)) so that an empty test is caught rather than given a constant truth value.
@@ -101,11 +103,12 @@ Without a sink, a lexical error propagates as <code>DiagRecoveryException</code>
 <h3>RDPG-GRAMMAR-003 — Top-level block structure</h3>
 <ol>
 <li id="RDPG-GRAMMAR-003(1)" data-kind="clause">
-<p>A grammar source file is a sequence of top-level blocks, each introduced by exactly one of the keywords <code>@tokens</code>, <code>@split</code>, <code>@ll</code>, <code>@op</code>, <code>@nodes</code>, or <code>@lexer</code>.
+<p>A grammar source file is a sequence of top-level blocks: a production, which begins with the plain identifier that names its rule (RDPG-GRAMMAR-006), or a block introduced by exactly one of the keywords <code>@tokens</code>, <code>@split</code>, <code>@operators</code>, <code>@nodes</code>, or <code>@lexer</code>.
 RDPG-LEX owns the <code>@lexer</code> block.</p>
 </li>
 <li id="RDPG-GRAMMAR-003(2)" data-kind="clause">
-<p>Any other leading token at the top level is a <code>PARSE</code> error; the file does not stop there — the parser resynchronizes to the next block boundary and keeps parsing the remaining blocks into the same grammar.</p>
+<p>Any other leading token at the top level is a <code>PARSE</code> error; the file does not stop there — the parser resynchronizes to the next production or block and keeps parsing the remaining blocks into the same grammar.
+A production that fails to parse resynchronizes past its <code>;</code>, and a keyword block at the next block keyword.</p>
 </li>
 </ol>
 </section>
@@ -141,8 +144,9 @@ A <code>Base</code> that is not a token or string reference is a <code>SOFT_BAD_
 <p>A plain identifier used as a rule name and a sigil-prefixed identifier used as a reference are lexically the same token kind, disambiguated only by a leading-sigil check, never by token subtype.</p>
 </li>
 <li id="RDPG-GRAMMAR-005(4)" data-kind="clause">
-<p>A rule reference outside an <code>@op</code> block that names no <code>@ll</code> rule resolves to the rule of that name declared inside an <code>@op</code> block, provided exactly one <code>@op</code> block declares one; when more than one does, the reference is a <code>REF_AMBIG_RULE</code> error.
-A reference inside an <code>@op</code> block still resolves to that block's own rule first.</p>
+<p>Every rule is a production declared once, at the top level; a second production of the same name is a <code>RULE_DUP</code> error.
+A rule reference names that production wherever it is written: in a production, in a guard, as an entry's operand, or in a suffix mapping of an operator table or an entry.
+A name no production declares is a <code>REF_UNK_RULE</code> error.</p>
 </li>
 </ol>
 </section>
@@ -150,35 +154,42 @@ A reference inside an <code>@op</code> block still resolves to that block's own 
 <h3>RDPG-GRAMMAR-006 — Rule declaration and LL expression grammar</h3>
 <ol>
 <li id="RDPG-GRAMMAR-006(1)" data-kind="clause">
-<p>A rule declaration — in <code>@ll</code>, and identically nested inside <code>@op</code> — is a bare identifier, zero or more attributes drawn from a fixed set of twelve (<code>@start</code>, <code>@op</code>, <code>@first</code>, <code>@recover</code>, <code>@pattern</code>, <code>@atom</code>, <code>@ll</code>, <code>@split</code>, <code>@virtual</code>, <code>@sealed</code>, <code>@leveled</code>, <code>@attach</code>) in any combination or count, an <code>=</code>, an optional right-hand-side LL expression, and a <code>;</code>; omitting the right-hand side entirely (an immediate <code>;</code>) yields an empty rule body rather than an error.</p>
+<p>A rule declaration — a production, written at the top level — is a bare identifier, zero or more attributes drawn from a fixed set of fifteen (<code>@start</code>, <code>@op</code>, <code>@first</code>, <code>@recover</code>, <code>@pattern</code>, <code>@ll</code>, <code>@split</code>, <code>@virtual</code>, <code>@sealed</code>, <code>@expected</code>, <code>@reject</code>, <code>@attach</code>, <code>@below</code>, <code>@except</code>, <code>@suffix</code>) in any combination or count, an <code>=</code>, an optional right-hand-side LL expression, and a <code>;</code>; omitting the right-hand side entirely (an immediate <code>;</code>) yields an empty rule body rather than an error.</p>
 </li>
 <li id="RDPG-GRAMMAR-006(2)" data-kind="clause">
 <p>An LL expression is an alternation of <code>,</code>-joined sequences of primaries — a reference, a parenthesized group, an optional <code>[...]</code> (with an optional trailing <code>@guarded</code> marker), a repetition <code>{...}</code> (with an optional trailing <code>@loop</code> marker), an inline <code>@split</code> wrapper, or an inline <code>@when</code> wrapper (RDPG-GRAMMAR-013) — and a sequence with zero primaries is itself syntactically legal, which is how a rule or alternative can be empty.</p>
 </li>
 <li id="RDPG-GRAMMAR-006(3)" data-kind="clause">
 <p>A rule declaration may additionally carry at most one <code>@guard</code> clause, in the same position as its attributes and in any order among them; a second <code>@guard</code> on one rule is a <code>PARSE</code> error.
-The clause has the same syntax as an operator entry's, and attaches the guard to the rule rather than to an operator.</p>
+The clause has the same syntax as an operator's in an operator table, and attaches the guard to the rule rather than to an operator.</p>
 </li>
 </ol>
 </section>
 <section id="RDPG-GRAMMAR-007" data-kind="rule">
-<h3>RDPG-GRAMMAR-007 — Operator-precedence block grammar</h3>
+<h3>RDPG-GRAMMAR-007 — Operator tables</h3>
 <ol>
 <li id="RDPG-GRAMMAR-007(1)" data-kind="clause">
 <p>Reference: Binding-power evaluation and candidate order are owned by <code>RDPG-ANALYSIS-017</code>.
-An <code>@op</code> block names a target rule and holds an ordered list of items, each either a precedence declaration (<code>@prefix</code>/<code>@left</code>/<code>@right</code>/<code>@postfix</code>/<code>@suffix</code>, an integer precedence, and a comma-separated operator list) or an ordinary nested rule declaration for local pattern/atom rules.</p>
+<code>@operators Name [@leveled] { @level name { ... } ... }</code> declares an operator table: an ordered list of levels, each a name and a brace-delimited list of declarations.
+A declaration is a fixity (<code>@prefix</code>/<code>@left</code>/<code>@right</code>/<code>@postfix</code>/<code>@suffix</code>), a <code>:</code>, a comma-separated operator list and a <code>;</code>.
+Levels bind in the order they are written, loosest first: each later level binds tighter, and the operators of one level tie.
+A table holds operators only; the rules it names are productions like any other, and a rule reads the table through an entry (RDPG-GRAMMAR-016).
+A table name declared twice is an <code>OP_DUP</code> error.</p>
 </li>
 <li id="RDPG-GRAMMAR-007(2)" data-kind="clause">
-<p>Within an operator entry, a <code>-&gt; ref</code> suffix-rule mapping is syntactically valid only under <code>@suffix</code> fixity, and is itself optional even there — using <code>-&gt;</code> under any other fixity is a hard <code>PARSE</code> error.</p>
+<p>Within an operator of a declaration, a <code>-&gt; ref</code> suffix-rule mapping is syntactically valid only under <code>@suffix</code> fixity, and is itself optional even there — using <code>-&gt;</code> under any other fixity is a hard <code>PARSE</code> error.</p>
 </li>
 <li id="RDPG-GRAMMAR-007(3)" data-kind="clause">
-<p>Each operator entry may independently carry an optional <code>@virtual</code> marker and an optional <code>@guard</code> clause, in that order, after the optional suffix mapping.</p>
+<p>Each operator of a declaration may independently carry an optional <code>@virtual</code> marker and an optional <code>@guard</code> clause, in that order, after the optional suffix mapping.</p>
 </li>
 <li id="RDPG-GRAMMAR-007(4)" data-kind="clause">
-<p>In a <code>@left</code> or <code>@right</code> declaration, <code>@over(N)</code> may follow the precedence; RDPG-ANALYSIS-020(5) says what it means.
-On any other fixity it is a <code>PARSE</code> error.
-Any declaration may also say <code>@level(name)</code> there, which RDPG-GRAMMAR-015(1) says.</p>
+<p>In a <code>@left</code> or <code>@right</code> declaration, <code>@over(name)</code> may follow the fixity, at most once (<code>@over is given once</code>); RDPG-ANALYSIS-020(5) says what it means.
+On any other fixity, or after the operator list, it is a <code>PARSE</code> error.
+It names a level of the same table; another name is a <code>LEVEL_NOT_IN_TABLE</code> error.</p>
 </li>
+<li id="RDPG-GRAMMAR-007(5)" data-kind="clause">A level is named by one plain identifier and declares at least one operator; an empty level is a <code>LEVEL_EMPTY</code> error.
+A level name is declared once in the whole grammar, in one table: a second declaration is a <code>LEVEL_DUPLICATE</code> error.
+So <code>@attach(name)</code>, <code>@below(name)</code> and <code>@over(name)</code> each name exactly one level.</li>
 </ol>
 </section>
 <section id="RDPG-GRAMMAR-008" data-kind="rule">
@@ -186,7 +197,7 @@ Any declaration may also say <code>@level(name)</code> there, which RDPG-GRAMMAR
 <ol>
 <li id="RDPG-GRAMMAR-008(1)" data-kind="clause">
 <p>A guard clause is <code>@guard</code>, an optional <code>@limit(N)</code> integer argument, then a brace-delimited guard expression.
-The same clause form appears on an <code>@op</code> operator entry and on a rule declaration.</p>
+The same clause form appears on an operator in an operator table and on a rule declaration.</p>
 </li>
 <li id="RDPG-GRAMMAR-008(2)" data-kind="clause">
 <p>The expression is a boolean tree — n-ary <code>||</code> (lowest precedence), n-ary <code>&amp;&amp;</code>, then zero-or-more stacked prefix <code>!</code> — bottoming out at parenthesized groups or atoms.</p>
@@ -206,7 +217,7 @@ Guard evaluation is specified by <code>RDPG-RECOVERY-018</code>.</p>
 <h3>RDPG-GRAMMAR-009 — Recoverable parse errors</h3>
 <ol>
 <li id="RDPG-GRAMMAR-009(1)" data-kind="clause">
-<p>A construct the parser cannot recognize — a block, token group, token def, split declaration, rule declaration, OP item, or guard-expression body — does not by itself abort the parse: the parser must record one diagnostic for it (code <code>LEX</code> from the lexer, <code>PARSE</code> from the parser) and resynchronize to the nearest boundary for that construct, so later well-formed constructs still parse into the same grammar.</p>
+<p>A construct the parser cannot recognize — a block, token group, token def, split declaration, rule declaration, level, operator declaration, or guard-expression body — does not by itself abort the parse: the parser must record one diagnostic for it (code <code>LEX</code> from the lexer, <code>PARSE</code> from the parser) and resynchronize to the nearest boundary for that construct, so later well-formed constructs still parse into the same grammar.</p>
 </li>
 <li id="RDPG-GRAMMAR-009(2)" data-kind="clause">
 <p>A guard expression that fails to parse is not omitted from its enclosing operator: the parser substitutes a poisoned, zero-argument <code>@any</code> atom in its place and continues parsing the rest of the file normally.</p>
@@ -231,7 +242,7 @@ How its productions are decided is RDPG-ANALYSIS-013(5).</p>
 </li>
 <li id="RDPG-GRAMMAR-010(2)" data-kind="clause">
 <p>A <code>@virtual</code> rule's empty right-hand side is the empty string, so the rule matches without consuming a token.
-An empty right-hand side on any other rule is still a placeholder with no productions, as an <code>@op</code> target's is.</p>
+An empty right-hand side on any other rule is still a placeholder with no productions; on an operator entry, which names its operand there, it is an <code>OP_ENTRY_ATOM</code> error (RDPG-GRAMMAR-016(1)).</p>
 </li>
 </ol>
 </section>
@@ -251,7 +262,7 @@ The generated node enum lists them after the rules' kinds (RDPG-CONTRACT-011).</
 <section id="RDPG-GRAMMAR-012" data-kind="rule">
 <h3>RDPG-GRAMMAR-012 — A <code>@sealed</code> rule ends its operand</h3>
 <ol>
-<li id="RDPG-GRAMMAR-012(1)" data-kind="clause"><code>@sealed</code> takes no argument (one is a <code>SEALED_ARG_COUNT</code> error) and may be declared on any rule, in <code>@ll</code> or inside <code>@op</code>.
+<li id="RDPG-GRAMMAR-012(1)" data-kind="clause"><code>@sealed</code> takes no argument (one is a <code>SEALED_ARG_COUNT</code> error) and may be declared on any rule.
 It says that what the rule parses is whole: no operator of any operator table applies to it.
 What that means for a parse is RDPG-ANALYSIS-019 and RDPG-RECOVERY-019.</li>
 </ol>
@@ -274,25 +285,49 @@ Where a named rule with a <code>@guard</code> would put a node of its own name a
 </ol>
 </section>
 <section id="RDPG-GRAMMAR-014" data-kind="rule">
-<h3>RDPG-GRAMMAR-014 — A <code>@leveled</code> operator rule</h3>
+<h3>RDPG-GRAMMAR-014 — A <code>@leveled</code> operator table</h3>
 <ol>
-<li id="RDPG-GRAMMAR-014(1)" data-kind="clause"><code>@leveled</code> takes no argument; one is a <code>LEVELED_ARG_COUNT</code> error.
-On an operator-table target, it makes the table bind by level, as RDPG-ANALYSIS-020 says.</li>
+<li id="RDPG-GRAMMAR-014(1)" data-kind="clause"><code>@leveled</code> follows the name of an <code>@operators</code> table, at most once (<code>@leveled is given once</code>), and takes no argument; one is a <code>LEVELED_ARG_COUNT</code> error.
+It makes every entry of the table bind by level, as RDPG-ANALYSIS-020 says.</li>
 </ol>
 </section>
 <section id="RDPG-GRAMMAR-015" data-kind="rule">
-<h3>RDPG-GRAMMAR-015 — Named binding levels: <code>@level</code> and <code>@attach</code></h3>
+<h3>RDPG-GRAMMAR-015 — Named binding levels and <code>@attach</code></h3>
 <ol>
-<li id="RDPG-GRAMMAR-015(1)" data-kind="clause">In an operator table, a <code>@left</code>, <code>@right</code>, <code>@prefix</code> or <code>@suffix</code> declaration may say <code>@level(name)</code> after its precedence (<code>@right 10 @over(130) @level(assignment): "="</code>), before or after <code>@over</code>, each at most once (<code>@level is given once</code>).
-The name stands for that declaration's binding power.
-A name stands for one binding power in the whole grammar: the tables may give it more than once, but a second binding power for it is a <code>LEVEL_NAME_CONFLICT</code> error.</li>
-<li id="RDPG-GRAMMAR-015(2)" data-kind="clause"><code>@attach(name)</code> on a rule that is not an operator table restricts where the rule stands as an operand: only where the operand it begins is read at the named level or looser, as RDPG-ANALYSIS-021 says.
-It takes one argument, the name of a level a table gives (<code>ATTACH_ARG</code>, <code>ATTACH_UNKNOWN_LEVEL</code>), and a rule takes at most one (<code>ATTACH_DUPLICATE</code>).
+<li id="RDPG-GRAMMAR-015(1)" data-kind="clause">The name of a level (<code>@level assignment { ... }</code>, RDPG-GRAMMAR-007(5)) stands for the binding power of every operator the level declares.
+It is declared once in the grammar, so it stands for one binding power wherever a rule names it.</li>
+<li id="RDPG-GRAMMAR-015(2)" data-kind="clause"><code>@attach(name)</code> on a rule that is not an operator entry restricts where the rule stands as an operand: only where the operand it begins is read at the named level or looser, as RDPG-ANALYSIS-021 says.
+It takes one argument, the name of a level a table declares (<code>ATTACH_ARG</code>, <code>ATTACH_UNKNOWN_LEVEL</code>), and a rule takes at most one (<code>ATTACH_DUPLICATE</code>).
 A form that TypeScript reads only as a whole assignment expression, such as an arrow function or a <code>yield</code>, is written <code>@attach(assignment)</code> and is then no operand of a tighter operator.</li>
-<li id="RDPG-GRAMMAR-015(3)" data-kind="clause"><code>@attach(name)</code> on the rule of a <code>@leveled</code> operator table (RDPG-GRAMMAR-014) makes a reference to that table enter it at the named binding power: the loop takes no operator looser than the level, and its operand is read at that level.
-On a table that is not <code>@leveled</code> it is an <code>ATTACH_NOT_LEVELED</code> error.</li>
-<li id="RDPG-GRAMMAR-015(4)" data-kind="clause">A rule that declares <code>@attach</code> must be able to begin the operand of a <code>@leveled</code> table: be that table's atom, or lead one of the atom's productions, or lead a rule that does, and so on.
+<li id="RDPG-GRAMMAR-015(3)" data-kind="clause"><code>@attach(name)</code> on an entry of a <code>@leveled</code> operator table (RDPG-GRAMMAR-014, RDPG-GRAMMAR-016) makes a reference to the entry enter it at the named binding power: the entry selects no level looser than the named one, and its operand is read at that level.
+On an entry of a table that is not <code>@leveled</code> it is an <code>ATTACH_NOT_LEVELED</code> error.</li>
+<li id="RDPG-GRAMMAR-015(4)" data-kind="clause">A rule that declares <code>@attach</code> must be able to begin the operand of an entry of a <code>@leveled</code> table: be that entry's operand, or lead one of the operand's productions, or lead a rule that does, and so on.
 A rule nothing reads there would carry a level that never applies, and is a <code>LEVEL_NOT_OPERAND</code> error.</li>
+</ol>
+</section>
+<section id="RDPG-GRAMMAR-016" data-kind="rule">
+<h3>RDPG-GRAMMAR-016 — Operator entries: <code>@op(Table)</code></h3>
+<ol>
+<li id="RDPG-GRAMMAR-016(1)" data-kind="clause">A production <code>Rule @op(Table) = Operand ;</code> is an entry to the <code>@operators</code> table it names: the rule is parsed by that table's operators over operands the rule <code>Operand</code> reads.
+<code>@op</code> takes one argument, the name of a table (<code>OP_ARG</code>), names a declared table (<code>OP_UNKNOWN_TABLE</code>), and is given once (<code>OP_DUPLICATE</code>).
+The right-hand side is exactly one rule reference, the operand; anything else, an empty right-hand side included, is an <code>OP_ENTRY_ATOM</code> error.
+Any number of entries may read one table, and the planner gives each its own Pratt table (RDPG-ANALYSIS-017): an operator's operands are read by the entry that read the operator, never by another entry of the table.</li>
+<li id="RDPG-GRAMMAR-016(2)" data-kind="clause">An entry selects a run of the table's levels, at the binding powers the table gives them.
+Without <code>@attach</code> or <code>@below</code> it selects every level.
+<code>@attach(level)</code> makes the named level the first, loosest level selected, and the level the entry is entered at (RDPG-GRAMMAR-015(3)); <code>@below(level)</code> selects only the levels looser than the named one.
+Each names a level of the entry's own table: a name no table declares is <code>ATTACH_UNKNOWN_LEVEL</code> for <code>@attach</code> and <code>LEVEL_UNKNOWN</code> for <code>@below</code>, and a level of another table is <code>LEVEL_NOT_IN_TABLE</code>.
+<code>@below</code> takes one level name (<code>BELOW_ARG</code>) and is given once (<code>BELOW_DUPLICATE</code>); a <code>@below</code> level no tighter than the <code>@attach</code> level would select no level and is a <code>BELOW_NOT_TIGHTER</code> error.</li>
+<li id="RDPG-GRAMMAR-016(3)" data-kind="clause"><code>@except(...)</code> drops operators from the selection.
+A token (<code>$Name</code> or a string) drops every operator of that token other than a virtual suffix, at every fixity the entry selects it with; a rule name drops the suffix that the rule parses: a token suffix mapped to it, or the virtual suffix of that name.
+Each argument must drop at least one operator the entry would otherwise select (<code>OP_EXCEPT_UNKNOWN</code>); an argument that is neither a token nor a rule name, or an <code>@except</code> with none, is an <code>EXCEPT_ARG</code> error.</li>
+<li id="RDPG-GRAMMAR-016(4)" data-kind="clause"><code>@suffix(token -&gt; Rule, ...)</code> gives the entry its own production for a token suffix it selects: the entry parses that suffix with <code>Rule</code>, and every other entry keeps the rule the table maps.
+The token must be a token suffix the entry selects (<code>OP_SUFFIX_UNKNOWN</code>), each token is mapped once (<code>SUFFIX_DUPLICATE</code>), and the rule must be declared (<code>REF_UNK_RULE</code>); an argument without <code>-&gt;</code> is a <code>PARSE</code> error, as is a <code>-&gt;</code> mapping anywhere but in <code>@suffix</code>.</li>
+<li id="RDPG-GRAMMAR-016(5)" data-kind="clause">A suffix rule a table maps, and a virtual suffix's rule, is an ordinary production (RDPG-GRAMMAR-005(4)), shared by every entry that selects the suffix, so it is one node kind in all of them.
+An entry has no productions of its own: it begins with what its operand begins with and with each prefix operator it selects (RDPG-ANALYSIS-003(1)), unless it declares <code>@first</code>.
+A <code>@pattern</code> rule becomes a pattern of each entry whose guard names it.
+Where two virtual suffixes of one level both apply, the one the table declares first is taken (RDPG-ANALYSIS-017).</li>
+<li id="RDPG-GRAMMAR-016(6)" data-kind="clause">Only an entry selects from a table: <code>@below</code>, <code>@except</code> or <code>@suffix</code> on any other rule is an <code>OP_ENTRY_ATTR</code> error.
+An entry selects at least one operator; a selection that <code>@except</code> empties is an <code>OP_EMPTY_SELECTION</code> error.</li>
 </ol>
 </section>
 </section>
@@ -312,28 +347,29 @@ A rule nothing reads there would carry a level that never applies, and is a <cod
 <tr id="J0SP4H6NDB" data-kind="table-row"><td>RDPG-GRAMMAR-002(3)</td><td><code>GrammarClauseConformanceTests.DecimalNumbersHaveNoSignAndOverflowIsALexicalError</code></td><td>structural</td></tr>
 <tr id="6B7D9Y4FE7" data-kind="table-row"><td>RDPG-GRAMMAR-002(4)</td><td><code>GrammarClauseConformanceTests.AStringDenotesItsDecodedText</code>, <code>GrammarClauseConformanceTests.SingleAndDoubleQuotedStringsWithOneTextAreOneString</code></td><td>structural</td></tr>
 <tr id="42KE24MWGE" data-kind="table-row"><td>RDPG-GRAMMAR-002(5)</td><td><code>GrammarClauseConformanceTests.ALexicalErrorIsReportedAtItsTextAndTheParseGoesOn</code></td><td>structural</td></tr>
-<tr id="6ZGGB3D9G9" data-kind="table-row"><td>RDPG-GRAMMAR-003(1)</td><td><code>AstGraphShapeTests.OpBlock_EmbedsPrecDeclItemsAndSuffixRuleRef</code>, <code>LexerGenerationConformanceTests.AGrammarHasAtMostOneLexerBlock</code>, <code>SplitPolicyAnalysisTests.Analyze_DerivesSplitMappings_FromExplicitDeclarations</code></td><td>structural</td></tr>
+<tr id="6ZGGB3D9G9" data-kind="table-row"><td>RDPG-GRAMMAR-003(1)</td><td><code>AstGraphShapeTests.OperatorsBlock_EmbedsLevelsDeclarationsAndSuffixRuleRef</code>, <code>LexerGenerationConformanceTests.AGrammarHasAtMostOneLexerBlock</code>, <code>SplitPolicyAnalysisTests.Analyze_DerivesSplitMappings_FromExplicitDeclarations</code></td><td>structural</td></tr>
 <tr id="8F0NJJ0ECR" data-kind="table-row"><td>RDPG-GRAMMAR-003(2)</td><td><code>GrammarClauseConformanceTests.UnknownTopLevelInputRecoversAtTheFollowingBlock</code></td><td>structural</td></tr>
 <tr id="P1X5AXDZWG" data-kind="table-row"><td>RDPG-GRAMMAR-004(1)</td><td><code>SplitPolicyAnalysisTests.Analyze_DerivesSplitMappings_FromExplicitDeclarations</code></td><td>structural</td></tr>
 <tr id="SJG6FD2CT1" data-kind="table-row"><td>RDPG-GRAMMAR-004(2)</td><td><code>SplitPolicyAnalysisTests.Analyze_DerivesSplitMappings_FromExplicitDeclarations</code></td><td>structural</td></tr>
 <tr id="T5XD7HXVXB" data-kind="table-row"><td>RDPG-GRAMMAR-004(3)</td><td><code>GrammarExtensionConformanceTests.ALookaheadStringThatBeginsWithABaseTokenBeginsWithItsSoftTokens</code>, <code>GrammarExtensionConformanceTests.ASoftGroupMustNameAToken</code>, <code>GrammarExtensionConformanceTests.ASoftTokenIsTakenWhereverItsBaseTokenIs</code></td><td>structural</td></tr>
-<tr id="WQT3ZQXD7E" data-kind="table-row"><td>RDPG-GRAMMAR-005(1)</td><td><code>AstGraphShapeTests.OpBlock_EmbedsPrecDeclItemsAndSuffixRuleRef</code>, <code>GrammarLlLoweringComponentsTests.EbnfToBnfLowerer_LowersSingleSequenceWithTokenAndRuleRef</code>, <code>GuardAtomValidationTests.AnyAndSequenceTokenArgs_AreAllowed</code>, <code>GuardAtomValidationTests.AnyPatternArg_IsRejected</code>, <code>GuardAtomValidationTests.SequencePatternArg_IsRejected</code>, <code>GuardAtomValidationTests.TryPatternArg_IsAllowed</code>, <code>GuardedDecisionConformanceTests.AHashReferenceInsideAnOperatorBlockNamesTheSameRuleAsABareOne</code></td><td>structural</td></tr>
+<tr id="WQT3ZQXD7E" data-kind="table-row"><td>RDPG-GRAMMAR-005(1)</td><td><code>AstGraphShapeTests.OperatorsBlock_EmbedsLevelsDeclarationsAndSuffixRuleRef</code>, <code>GrammarLlLoweringComponentsTests.EbnfToBnfLowerer_LowersSingleSequenceWithTokenAndRuleRef</code>, <code>GuardAtomValidationTests.AnyAndSequenceTokenArgs_AreAllowed</code>, <code>GuardAtomValidationTests.AnyPatternArg_IsRejected</code>, <code>GuardAtomValidationTests.SequencePatternArg_IsRejected</code>, <code>GuardAtomValidationTests.TryPatternArg_IsAllowed</code>, <code>GuardedDecisionConformanceTests.AHashReferenceInAnOperandNamesTheSameRuleAsABareOne</code></td><td>structural</td></tr>
 <tr id="M2P7V5SARX" data-kind="table-row"><td>RDPG-GRAMMAR-005(2)</td><td><code>AstGraphShapeTests.ExplicitAndImplicitRuleReferencesHaveTheSameAstShape</code></td><td>structural</td></tr>
 <tr id="9H164C8385" data-kind="table-row"><td>RDPG-GRAMMAR-005(3)</td><td><code>GrammarClauseConformanceTests.SigilsRequireANameAndKeepTheIdentifierTokenKind</code></td><td>structural</td></tr>
-<tr id="ZF3BK7X8TW" data-kind="table-row"><td>RDPG-GRAMMAR-005(4)</td><td><code>GuardedDecisionConformanceTests.AnLLRuleReachesARuleDeclaredInsideAnOperatorBlockByName</code>, <code>GuardedDecisionConformanceTests.AHashReferenceInsideAnOperatorBlockNamesTheSameRuleAsABareOne</code></td><td>structural</td></tr>
-<tr id="M3H0KX8KEB" data-kind="table-row"><td>RDPG-GRAMMAR-006(1)</td><td><code>GrammarLlLoweringComponentsTests.RulePolicyExtractor_ExtractsStartLlkFirstAndRecover</code>, <code>GuardedDecisionConformanceTests.AVirtualRuleClaimsNoTokenAndItsGuardDecidesAnyOther</code>, <code>LeveledTableGrammarTests.LeveledIsAnOperatorRuleAttributeWithNoArgument</code>, <code>OperandPlanningTests.OnlyALeveledTableTracksHowTightlyItsOperandIsBound</code>, <code>OperandPlanningTests.SealedIsARuleAttributeWithNoArgument</code></td><td>structural</td></tr>
+<tr id="ZF3BK7X8TW" data-kind="table-row"><td>RDPG-GRAMMAR-005(4)</td><td><code>GuardedDecisionConformanceTests.ARuleReferenceNamesTheOneProductionOfItsName</code></td><td>structural</td></tr>
+<tr id="M3H0KX8KEB" data-kind="table-row"><td>RDPG-GRAMMAR-006(1)</td><td><code>GrammarLlLoweringComponentsTests.RulePolicyExtractor_ExtractsStartLlkFirstAndRecover</code>, <code>GuardedDecisionConformanceTests.AVirtualRuleClaimsNoTokenAndItsGuardDecidesAnyOther</code>, <code>OperandPlanningTests.OnlyALeveledTableTracksHowTightlyItsOperandIsBound</code>, <code>OperandPlanningTests.SealedIsARuleAttributeWithNoArgument</code></td><td>structural</td></tr>
 <tr id="WYP25K3TVC" data-kind="table-row"><td>RDPG-GRAMMAR-006(2)</td><td><code>AstGraphShapeTests.LlRule_EmbedsGroupOptionalRepeatChildren</code>, <code>GrammarLlLoweringComponentsTests.EbnfToBnfLowerer_LowersSingleSequenceWithTokenAndRuleRef</code></td><td>structural</td></tr>
 <tr id="EDNFBFF43D" data-kind="table-row"><td>RDPG-GRAMMAR-006(3)</td><td><code>GuardedProductionConformanceTests.ARuleDeclarationCarriesAtMostOneGuardClauseAmongItsAttributes</code></td><td>structural</td></tr>
-<tr id="1Y18QW444N" data-kind="table-row"><td>RDPG-GRAMMAR-007(1)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
-<tr id="41QJK22R7M" data-kind="table-row"><td>RDPG-GRAMMAR-007(2)</td><td><code>AstGraphShapeTests.OpBlock_EmbedsPrecDeclItemsAndSuffixRuleRef</code></td><td>structural</td></tr>
-<tr id="CBWVVYRF7B" data-kind="table-row"><td>RDPG-GRAMMAR-007(3)</td><td><code>AstGraphShapeTests.OpBlock_EmbedsPrecDeclItemsAndSuffixRuleRef</code></td><td>structural</td></tr>
-<tr id="2S1K553WC8" data-kind="table-row"><td>RDPG-GRAMMAR-007(4)</td><td><code>LeveledTableGrammarTests.OverFollowsThePrecedenceOfALeftOrRightOperator</code>, <code>LeveledTableGrammarTests.OverOnAnyOtherFixityOrPositionIsAParseError</code></td><td>structural</td></tr>
+<tr id="1Y18QW444N" data-kind="table-row"><td>RDPG-GRAMMAR-007(1)</td><td><code>AstGraphShapeTests.OperatorsBlock_EmbedsLevelsDeclarationsAndSuffixRuleRef</code>, <code>LeveledTableGrammarTests.ALevelIsNamedByOneName</code>, <code>LeveledTableGrammarTests.LeveledIsATableAttributeWithNoArgument</code>, <code>LeveledTableGrammarTests.LevelsBindInBlockOrderLoosestFirst</code></td><td>structural</td></tr>
+<tr id="41QJK22R7M" data-kind="table-row"><td>RDPG-GRAMMAR-007(2)</td><td><code>AstGraphShapeTests.OperatorsBlock_EmbedsLevelsDeclarationsAndSuffixRuleRef</code></td><td>structural</td></tr>
+<tr id="CBWVVYRF7B" data-kind="table-row"><td>RDPG-GRAMMAR-007(3)</td><td><code>AstGraphShapeTests.OperatorsBlock_EmbedsLevelsDeclarationsAndSuffixRuleRef</code></td><td>structural</td></tr>
+<tr id="2S1K553WC8" data-kind="table-row"><td>RDPG-GRAMMAR-007(4)</td><td><code>LeveledTableGrammarTests.OverFollowsTheFixityOfALeftOrRightOperator</code>, <code>LeveledTableGrammarTests.OverIsGivenOnce</code>, <code>LeveledTableGrammarTests.OverNamesALevelOfItsOwnTable</code>, <code>LeveledTableGrammarTests.OverOnAnyOtherFixityOrPositionIsAParseError</code></td><td>structural</td></tr>
+<tr id="BZF8ZKH5XM" data-kind="table-row"><td>RDPG-GRAMMAR-007(5)</td><td><code>LeveledTableGrammarTests.ALevelDeclaresAnOperator</code>, <code>LeveledTableGrammarTests.ALevelIsNamedByOneName</code>, <code>LeveledTableGrammarTests.ALevelNameIsDeclaredOnce</code></td><td>structural</td></tr>
 <tr id="WDXJV77Y65" data-kind="table-row"><td>RDPG-GRAMMAR-008(1)</td><td><code>AstGraphShapeTests.GuardClausesPreserveTheirOptionalIntegerLimit</code>, <code>GuardedProductionConformanceTests.ARuleDeclarationCarriesAtMostOneGuardClauseAmongItsAttributes</code></td><td>structural</td></tr>
 <tr id="WS72DSDX1Q" data-kind="table-row"><td>RDPG-GRAMMAR-008(2)</td><td><code>AstGraphShapeTests.GuardExpression_EmbedsBooleanTreeByReferences</code></td><td>structural</td></tr>
 <tr id="5WVE726DQ1" data-kind="table-row"><td>RDPG-GRAMMAR-008(3)</td><td><code>AstGraphShapeTests.GuardExpression_EmbedsBooleanTreeByReferences</code>, <code>AstGraphShapeTests.GuardExpression_ParsesSplitWrapperNode</code>, <code>GuardedDecisionConformanceTests.NewlineIsAGuardAtomTheRuntimeAnswers</code>, <code>GuardedDecisionConformanceTests.TryAcceptsAParenthesisedAlternativeAsOneArgument</code></td><td>structural</td></tr>
 <tr id="CQET22FD96" data-kind="table-row"><td>RDPG-GRAMMAR-008(4)</td><td><code>DecisionTests.GuardedDecisionsChooseAsTheGrammarSays</code>, <code>GuardedDecisionConformanceTests.NewlineIsAGuardAtomTheRuntimeAnswers</code>, <code>GuardedDecisionConformanceTests.TryAcceptsAParenthesisedAlternativeAsOneArgument</code></td><td>structural</td></tr>
-<tr id="7QV66Y8W20" data-kind="table-row"><td>RDPG-GRAMMAR-009(1)</td><td><code>ParserRecoveryTests.ParseLLBlock_RecoversToNextRuleDeclaration</code>, <code>ParserRecoveryTests.ParseOPBlock_RecoversMalformedGuardAndParsesFollowingRules</code>, <code>ParserRecoveryTests.ParseTokensBlock_RecoversToNextTokenGroup</code></td><td>structural</td></tr>
-<tr id="9729JHR97A" data-kind="table-row"><td>RDPG-GRAMMAR-009(2)</td><td><code>ParserRecoveryTests.ParseOPBlock_RecoversMalformedGuardAndParsesFollowingRules</code></td><td>structural</td></tr>
+<tr id="7QV66Y8W20" data-kind="table-row"><td>RDPG-GRAMMAR-009(1)</td><td><code>ParserRecoveryTests.ParseOperatorsBlock_RecoversMalformedGuardAndParsesFollowingRules</code>, <code>ParserRecoveryTests.ParseRule_RecoversToNextRuleDeclaration</code>, <code>ParserRecoveryTests.ParseTokensBlock_RecoversToNextTokenGroup</code></td><td>structural</td></tr>
+<tr id="9729JHR97A" data-kind="table-row"><td>RDPG-GRAMMAR-009(2)</td><td><code>ParserRecoveryTests.ParseOperatorsBlock_RecoversMalformedGuardAndParsesFollowingRules</code></td><td>structural</td></tr>
 <tr id="C1008E1Z4H" data-kind="table-row"><td>RDPG-GRAMMAR-009(3)</td><td><code>GrammarClauseConformanceTests.DefaultErrorAndWarningCapsAreIndependentAndAbortWhenExceeded</code></td><td>structural</td></tr>
 <tr id="VMFD3K4A71" data-kind="table-row"><td>RDPG-GRAMMAR-009(4)</td><td><code>GrammarClauseConformanceTests.DefaultErrorAndWarningCapsAreIndependentAndAbortWhenExceeded</code></td><td>structural</td></tr>
 <tr id="XKKSCBCC48" data-kind="table-row"><td>RDPG-GRAMMAR-009(5)</td><td><code>GrammarClauseConformanceTests.NonThrowingDiagnosticCapsSignalRecoveryToStop</code>, <code>GrammarClauseConformanceTests.ParsingEndsAfterTheNonThrowingCap</code></td><td>structural</td></tr>
@@ -345,11 +381,17 @@ A rule nothing reads there would carry a level that never applies, and is a <cod
 <tr id="XAESX2F0KM" data-kind="table-row"><td>RDPG-GRAMMAR-013(1)</td><td><code>OperandPlanningTests.AGuardedPartIsARuleOfRdpgsOwnWithItsGuard</code>, <code>OperandTests.AGuardedPartIsTakenWhereItsGuardHoldsAndMakesNoNode</code></td><td>structural</td></tr>
 <tr id="M23RJ9SNK3" data-kind="table-row"><td>RDPG-GRAMMAR-013(2)</td><td><code>OperandTests.AGuardedPartIsTakenWhereItsGuardHoldsAndMakesNoNode</code></td><td>structural</td></tr>
 <tr id="XCQ78MXVYJ" data-kind="table-row"><td>RDPG-GRAMMAR-013(3)</td><td><code>OperandPlanningTests.AGuardedPartIsARuleOfRdpgsOwnWithItsGuard</code></td><td>structural</td></tr>
-<tr id="C4A4W2K92A" data-kind="table-row"><td>RDPG-GRAMMAR-014</td><td><code>LeveledTableGrammarTests.LeveledIsAnOperatorRuleAttributeWithNoArgument</code>, <code>GuardedDecisionConformanceTests.AnArgumentToAnAttributeThatTakesNoneIsAnError</code></td><td>structural</td></tr>
-<tr id="99F85X1SQN" data-kind="table-row"><td>RDPG-GRAMMAR-015(1)</td><td><code>LeveledTableGrammarTests.APrecedenceIsNamedWithLevel</code>, <code>LeveledTableGrammarTests.ALevelNameIsOneName</code>, <code>LeveledTableGrammarTests.ANameStandsForOneBindingPower</code></td><td>structural</td></tr>
+<tr id="C4A4W2K92A" data-kind="table-row"><td>RDPG-GRAMMAR-014</td><td><code>GuardedDecisionConformanceTests.AnArgumentToAnAttributeThatTakesNoneIsAnError</code>, <code>LeveledTableGrammarTests.AnEntryAttachedToALevelIsEnteredThere</code>, <code>LeveledTableGrammarTests.AttachNamesOneLevelATableGives</code>, <code>LeveledTableGrammarTests.LeveledIsATableAttributeWithNoArgument</code>, <code>LeveledTableGrammarTests.LeveledIsGivenOnceWithoutArguments</code>, <code>LeveledTableGrammarTests.OnlyAnEntryOfALeveledTableIsEnteredAtALevel</code></td><td>structural</td></tr>
+<tr id="99F85X1SQN" data-kind="table-row"><td>RDPG-GRAMMAR-015(1)</td><td><code>LevelTests.ALevelRuleIsPassedOverWhereItsOperandIsReadTighter</code>, <code>LevelTests.ALevelRuleStandsWhereItsOperandIsReadNoTighterThanItsLevel</code></td><td>structural</td></tr>
 <tr id="H0GSD5MSCS" data-kind="table-row"><td>RDPG-GRAMMAR-015(2)</td><td><code>LeveledTableGrammarTests.AttachIsARuleAttributeNamingTheLevelItStandsAt</code>, <code>LeveledTableGrammarTests.AttachNamesOneLevelATableGives</code>, <code>LevelTests.WhereALevelRuleIsPassedOverTheRuleAfterItReportsItsCodeAtTheWord</code></td><td>structural</td></tr>
-<tr id="YH6BR8ZT83" data-kind="table-row"><td>RDPG-GRAMMAR-015(3)</td><td><code>LeveledTableGrammarTests.ALeveledTableAttachedToALevelIsEnteredThere</code>, <code>LeveledTableGrammarTests.OnlyALeveledTableIsEnteredAtALevel</code></td><td>structural</td></tr>
+<tr id="YH6BR8ZT83" data-kind="table-row"><td>RDPG-GRAMMAR-015(3)</td><td><code>LeveledTableGrammarTests.AnEntryAttachedToALevelIsEnteredThere</code>, <code>LeveledTableGrammarTests.AttachNamesOneLevelATableGives</code>, <code>LeveledTableGrammarTests.OnlyAnEntryOfALeveledTableIsEnteredAtALevel</code></td><td>structural</td></tr>
 <tr id="R45NY04VZ4" data-kind="table-row"><td>RDPG-GRAMMAR-015(4)</td><td><code>LeveledTableGrammarTests.AnAttachedRuleMustBeAbleToBeginTheOperandOfALeveledTable</code></td><td>structural</td></tr>
+<tr id="1ZYBQ068WD" data-kind="table-row"><td>RDPG-GRAMMAR-016(1)</td><td><code>OperatorEntryGrammarTests.AnEntryArgumentIsParsed</code>, <code>OperatorEntryGrammarTests.AnEntryNamesOneTableAndOneOperand</code>, <code>OperatorEntryGrammarTests.AnEntryWithoutSelectionTakesTheWholeTable</code></td><td>structural</td></tr>
+<tr id="8HBQ2YMNNS" data-kind="table-row"><td>RDPG-GRAMMAR-016(2)</td><td><code>LeveledTableGrammarTests.AnEntryAttachedToALevelIsEnteredThere</code>, <code>OperatorEntryGrammarTests.AnEntryWithoutSelectionTakesTheWholeTable</code>, <code>OperatorEntryGrammarTests.AttachAndBelowNameLevelsOfTheEntrysTable</code>, <code>OperatorEntryGrammarTests.AttachAndBelowSelectARunOfLevels</code></td><td>structural</td></tr>
+<tr id="Z8VPXJPPVC" data-kind="table-row"><td>RDPG-GRAMMAR-016(3)</td><td><code>OperatorEntryGrammarTests.ExceptAndSuffixNameWhatTheEntrySelects</code>, <code>OperatorEntryGrammarTests.ExceptDropsOperatorsFromTheSelection</code></td><td>structural</td></tr>
+<tr id="3J6JVFA4TA" data-kind="table-row"><td>RDPG-GRAMMAR-016(4)</td><td><code>OperatorEntryGrammarTests.ExceptAndSuffixNameWhatTheEntrySelects</code>, <code>OperatorEntryGrammarTests.SuffixReplacesATokenSuffixRuleForOneEntry</code></td><td>structural</td></tr>
+<tr id="P26X2RNQ8B" data-kind="table-row"><td>RDPG-GRAMMAR-016(5)</td><td><code>OperatorEntryGrammarTests.AnEntryBeginsWithItsOperandOrASelectedPrefixOperator</code>, <code>OperatorEntryGrammarTests.SuffixReplacesATokenSuffixRuleForOneEntry</code></td><td>structural</td></tr>
+<tr id="19CHVX6EPT" data-kind="table-row"><td>RDPG-GRAMMAR-016(6)</td><td><code>OperatorEntryGrammarTests.ExceptAndSuffixNameWhatTheEntrySelects</code>, <code>OperatorEntryGrammarTests.OnlyAnEntrySelectsFromATable</code></td><td>structural</td></tr>
 </tbody>
 </table>
 </section>

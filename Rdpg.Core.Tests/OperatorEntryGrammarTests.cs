@@ -154,7 +154,7 @@ public sealed class OperatorEntryGrammarTests
         Assert.Contains(misplaced.Items, d => d.Code == "PARSE" && d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-ANALYSIS-003(3)
+    // spec: RDPG-ANALYSIS-003(1), RDPG-GRAMMAR-016(5)
     [Theory]
     // The operand's tokens and the prefix operators the entry selects.
     [InlineData("Probe @op(Expressions) = Atom ;", "\"!\" \"(\" \"-\" $A")]

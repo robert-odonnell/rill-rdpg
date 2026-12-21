@@ -221,8 +221,8 @@ A file in another namespace names <code>TokenKind</code> qualified.</p>
 The base class is written with <code>global::</code>, so a consumer class named <code>Parser</code> or <code>Lexer</code> compiles.</p>
 </li>
 <li id="RDPG-CONTRACT-010(7)" data-kind="clause">
-<p>The parse function of an emitted, named <code>@ll</code> rule, including an operator-table target, is <code>public void Parse_&lt;Rule&gt;()</code>, using the rule's emitted C# identifier.
-Synthesised rule functions, operator-local rule functions, and binding-power helpers are private.
+<p>The parse function of an emitted production, including an operator entry, is <code>public void Parse_&lt;Rule&gt;()</code>, using the rule's emitted C# identifier.
+Synthesised rule functions and binding-power helpers are private.
 When the grammar declares a <code>@start</code> rule, the parser also declares <code>public void Parse()</code>, which parses that rule.</p>
 </li>
 </ol>
