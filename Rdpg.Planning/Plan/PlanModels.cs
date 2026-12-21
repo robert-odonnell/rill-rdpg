@@ -10,6 +10,8 @@ public record PlanMarkNode(RuleId Rule) : PlanOperation;
 public record PlanCommitNode(RuleId Rule) : PlanOperation;
 public record PlanSeal : PlanOperation;
 public record PlanSealAt(int Level) : PlanOperation;
+// An `@attach` rule checks its level where it begins (RDPG-ANALYSIS-021(1)).
+public record PlanRequireLevel(int Level) : PlanOperation;
 public record PlanRuleDiagnostic(int Code, string Message, bool Reject) : PlanOperation;
 public record PlanBeginSplit(int SplitModeId) : PlanOperation;
 public record PlanEndSplit : PlanOperation;

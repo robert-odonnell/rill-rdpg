@@ -71,6 +71,16 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains(diags.Items, d => d.Severity == DiagSeverity.Error && d.Code == "PARSE");
     }
 
+    // spec: RDPG-GRAMMAR-007(4)
+    [Theory]
+    [InlineData("@right 10 @over(130) @over(140): \"=\";")]
+    [InlineData("@right 10 @over(130) @level(assignment) @over(130): \"=\";")]
+    public void OverIsGivenOnce(string declaration)
+    {
+        var (_, _, diags) = Parse(Tokens + "@op Expr { " + declaration + " Atom @atom = $A ; }");
+        Assert.Contains(diags.Items, d => d.Severity == DiagSeverity.Error && d.Code == "PARSE" && d.Message.Contains("@over is given once", StringComparison.Ordinal));
+    }
+
     private const string LevelTable = """
         @op Expr {
           @right 5 @over(30) @level(assignment): "=";
@@ -157,6 +167,39 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains("level=5", dsl);
         Assert.Contains("seal-at level=5", dsl);
         Assert.Contains(" operands", dsl);
+    }
+
+    // spec: RDPG-ANALYSIS-021(1)
+    [Fact]
+    public void AnAttachedRuleChecksItsLevelWhereItBegins()
+    {
+        // Reached through a rule with one production, which makes no decision, so no
+        // decision asks its level: the rule and its trial parse check it themselves.
+        var source = Tokens + LevelEntry + LevelTable.Replace("Atom @atom = Form | $A ;", "Atom @atom = Lead | $A ; Lead = Form ;", StringComparison.Ordinal);
+
+        var (_, _, _, _, diags) = TestPipelineHelpers.RunFrontEnd(source);
+        Assert.DoesNotContain(diags.Items, d => d.Severity == DiagSeverity.Error);
+        Assert.Contains("require-level level=5", TestPipelineHelpers.GenerateParserDsl(source));
+        Assert.Contains("RequireLevel(5);", TestPipelineHelpers.GenerateParserProgramCSharp(source));
+    }
+
+    // spec: RDPG-ANALYSIS-021(1), RDPG-RECOVERY-019, RDPG-RECOVERY-022
+    [Fact]
+    public void ARuleBothSealedAndAttachedStandsAtItsLevelAndIsSealed()
+    {
+        // `@sealed` stops every operator after the rule, so it holds the level's seal too;
+        // the level still decides where the rule stands.
+        var source = Tokens + LevelEntry + LevelTable.Replace("Form @attach(assignment)", "Form @attach(assignment) @sealed", StringComparison.Ordinal);
+
+        var (_, _, _, _, diags) = TestPipelineHelpers.RunFrontEnd(source);
+        Assert.DoesNotContain(diags.Items, d => d.Severity == DiagSeverity.Error);
+        var dsl = TestPipelineHelpers.GenerateParserDsl(source);
+        Assert.Contains("require-level level=5", dsl);
+        Assert.DoesNotContain("seal-at", dsl);
+        var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(source);
+        Assert.Contains("RequireLevel(5);", csharp);
+        Assert.Contains("Seal();", csharp);
+        Assert.DoesNotContain("SealAt(", csharp);
     }
 
     // spec: RDPG-GRAMMAR-015(3), RDPG-GRAMMAR-014(1)

@@ -29,7 +29,16 @@ public sealed class PlanFunctionBuilder(PlanDecisionLowerer decisionLowerer, Pla
 
             var rule = ctx.GrammarModel.Rules[ruleId];
             var kind = rule.Scope == RuleScope.OPLocal ? PlanFunctionKind.OPLocalRule : PlanFunctionKind.LLRule;
-            var ops = new List<PlanOperation> { new PlanMarkNode(rule.Id) };
+            var ops = new List<PlanOperation>();
+            var attached = ctx.GrammarModel.RuleLevels.TryGetValue(ruleId, out var level);
+            if (attached)
+            {
+                // RDPG-ANALYSIS-021(1): a decision asks the level only where it has
+                // another production to choose, so the rule checks it on every path.
+                ops.Add(new PlanRequireLevel(level));
+            }
+
+            ops.Add(new PlanMarkNode(rule.Id));
             if (ctx.GrammarModel.RuleDiagnostics.TryGetValue(ruleId, out var diagnostic))
             {
                 // The grammar lexer decodes escapes and keeps the enclosing quotes.
@@ -66,11 +75,13 @@ public sealed class PlanFunctionBuilder(PlanDecisionLowerer decisionLowerer, Pla
                 ops.Add(new PlanEndSplit());
             }
             ops.Add(new PlanCommitNode(rule.Id));
+            // A rule both `@sealed` and `@attach`ed is sealed: no operator continues
+            // it, which includes every operator tighter than its level.
             if (ctx.GrammarModel.SealedRules.Contains(ruleId))
             {
                 ops.Add(new PlanSeal());
             }
-            else if (ctx.GrammarModel.RuleLevels.TryGetValue(ruleId, out var level))
+            else if (attached)
             {
                 // RDPG-RECOVERY-022: no operator tighter than the rule's level continues it.
                 ops.Add(new PlanSealAt(level));

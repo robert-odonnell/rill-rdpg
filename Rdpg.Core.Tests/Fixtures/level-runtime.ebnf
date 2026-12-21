@@ -12,6 +12,7 @@
     "{": LeftBrace; "}": RightBrace;
     "+": Plus; "*": Star; "-": Minus; "=": Assign; "?": Question; ":": Colon;
     "!": Bang; ";": Semi; "~": Tilde;
+    "await": AwaitWord; "give": GiveWord; "%": Percent;
   }
 }
 
@@ -31,13 +32,16 @@
   // A guard whose trial reads the same operand at another binding power first.
   Peeked @guard { @try(Unary, "~") } = Unary, "~" ;
 
-  Expr @op @leveled @first($A, "yield", "fn", "(", "[", "-") = ;
-  Unary @op @leveled @attach(unary) @first($A, "yield", "fn", "(", "[", "-") = ;
+  Expr @op @leveled @first($A, "yield", "fn", "(", "[", "-", "await", "give") = ;
+  Unary @op @leveled @attach(unary) @first($A, "yield", "fn", "(", "[", "-", "await", "give") = ;
   // The operand Unary reads: an atom of Expr, reached from the LL section.
   Primary = Atom ;
 
   // A table whose atom is another table's expression.
-  Wrap @op @leveled @first($A, "yield", "fn", "(", "[", "-") = ;
+  Wrap @op @leveled @first($A, "yield", "fn", "(", "[", "-", "await", "give") = ;
+
+  // A table a guard's trial enters where an operand of Expr begins.
+  Inner @op @leveled @first("give") = ;
 }
 
 @op Expr
@@ -50,7 +54,7 @@
   @postfix 25: "!";
   @suffix 30: "(" -> Call;
 
-  Atom @atom = Lift | "fn" | Yield | MisplacedYield | $A | "(", Expr, ")" | "[", Wrap, "]" ;
+  Atom @atom = Lift | "fn" | Yield | MisplacedYield | $A | "(", Expr, ")" | "[", Wrap, "]" | Waiting | Boxed | Plain ;
 
   // As loose as an assignment, with an operand of its own or none.
   Yield @attach(assignment) = "yield", [ Expr ] ;
@@ -59,6 +63,16 @@
 
   // A guarded form as loose as `+`. Where it is passed over, `fn` is read alone.
   Lift @attach(additive) @guard { @try("fn", "{") } = "fn", "{", "}" ;
+
+  // A level rule reached through a rule with one production: no decision asks its
+  // level, so the rule checks it where it begins.
+  Waiting = Await ;
+  Await @attach(assignment) = "await", [ Expr ] ;
+
+  // A guard asked where an operand begins: its trial reads Inner there at the
+  // operand's floor, as the parse would. Where Give is passed over, Plain reads it.
+  Boxed @guard { @try(Inner, "%") } = Inner, "%" ;
+  Plain = "give", $A, "%" ;
 
   Call = "(", ")" ;
   Conditional = "?", Expr, ":", Expr ;
@@ -79,4 +93,12 @@
   @left 10: "+";
 
   WrapAtom @atom = Unary ;
+}
+
+@op Inner
+{
+  @left 10: "+";
+
+  InnerAtom @atom = Give ;
+  Give @attach(assignment) = "give", [ $A ] ;
 }

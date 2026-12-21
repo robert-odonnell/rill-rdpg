@@ -440,12 +440,19 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
 
     // A trial parse of a `@sealed` rule seals the trial as the rule's parse
     // seals the parser (RDPG-CONTRACT-013(4)).
-    // An `@attach` rule's seals the trial at its level (RDPG-RECOVERY-022).
-    public void EmitSealedGuardParseFunction(int ruleId, int? level = null)
+    // An `@attach` rule's seals the trial at its level (RDPG-RECOVERY-022), and
+    // fails where its operand is read tighter than the level, as its parse
+    // reports there (RDPG-ANALYSIS-021(1)).
+    public void EmitSealedGuardParseFunction(int ruleId, int? level = null, int? requiredLevel = null)
     {
         using (Block($"private bool {GuardParseFunctionName(ruleId)}(ref int pos, int limitPos)"))
         {
             WriteLine("using var guardScope = EnterGuard();");
+            if (requiredLevel is { } required)
+            {
+                WriteLine($"if (!OperandAllows(pos, {required})) return false;");
+            }
+
             WriteLine($"if (!{GuardParseFunctionName(ruleId)}{SealedBodySuffix}(ref pos, limitPos)) return false;");
             WriteLine(level is { } at ? $"GuardSealAt({at});" : "GuardSeal();");
             WriteLine("return true;");

@@ -229,6 +229,9 @@ public static class ParserDslPrettyPrinter
             case EmitSealAt sealAt:
                 sb.Append($"seal-at level={sealAt.Level}");
                 break;
+            case EmitRequireLevel requireLevel:
+                sb.Append($"require-level level={requireLevel.Level}");
+                break;
             case EmitEndNode end:
                 sb.Append($"end-node rule={end.RuleId}");
                 break;

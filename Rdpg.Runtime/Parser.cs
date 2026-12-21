@@ -318,6 +318,21 @@ public abstract class Parser<TToken, TNode>
     // parser's operand, one inside a trial the trial's.
     protected bool OperandAllows(int cursor, int level) => OperandFloorAt(Tag(GuardState(cursor))) <= level;
 
+    // An `@attach` rule's parse checks its level itself, where it begins, as its
+    // trial parse does: a decision asks the level only where it has another
+    // production to choose, so a rule reached through a rule with one production,
+    // or as the only claim on its token, would otherwise stand at any level. Read
+    // where its operand is bound tighter than the level, no production applies
+    // there: that is reported, and the form is read as written (RDPG-ANALYSIS-021(1)).
+    protected void RequireLevel(int level)
+    {
+        if (OperandAllows(0, level))
+            return;
+
+        var view = Peek(0);
+        ReportFailure(new ParseProblem(ProblemKind.NoAlternative, [], Event(view, view.Kind)));
+    }
+
     private int OperandFloorAt(long here) =>
         guardDepth == 0
             ? operandAt == here ? operandFloor : int.MinValue
@@ -336,9 +351,15 @@ public abstract class Parser<TToken, TNode>
     protected GuardMemoKey GuardKey(int plan, int cursor, int limitCursor)
     {
         Charge();
-        // A guard the parser asks starts its trials with no operand open.
+        // A guard the parser asks starts its trials with the parser's operand
+        // open, so a table a trial enters where that operand begins reads it at
+        // the floor the parse reads it at (RDPG-ANALYSIS-021(4)). The key's floor
+        // below is that operand's, so an answer is kept per floor.
         if (guardDepth == 0)
-            guardOperandAt = NoOperand;
+        {
+            guardOperandAt = operandAt;
+            guardOperandFloor = operandFloor;
+        }
         var (at, mapping, part) = GuardState(cursor);
         var limit = limitCursor == int.MaxValue
             ? long.MaxValue

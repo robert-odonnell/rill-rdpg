@@ -59,7 +59,8 @@ public sealed record EmitGuardArg(EmitGuardArgKind Kind, int Id);
 public sealed record EmitGuardPatternDispatch(int PatternId, int RuleId);
 // Decision, when present, is the parser's own choice among the productions,
 // which a guard's trial parse makes the same way.
-// SealLevel is an `@attach` rule's level: the trial is sealed above it (RDPG-RECOVERY-022).
+// SealLevel is an `@attach` rule's level: the trial fails where its operand is read tighter
+// (RDPG-ANALYSIS-021(1)) and, unless the rule is also Sealed, is sealed above it (RDPG-RECOVERY-022).
 public sealed record EmitGuardRulePayload(int RuleId, IReadOnlyList<EmitGuardProduction> Productions, EmitDecisionPlan? Decision = null, int SplitModeId = -1, bool Sealed = false, int? SealLevel = null);
 public sealed record EmitGuardProduction(IReadOnlyList<EmitGuardProductionSymbol> Symbols);
 public sealed record EmitGuardProductionSymbol(EmitGuardSymbolKind Kind, int Id);
@@ -148,6 +149,8 @@ public sealed record EmitEndNode(int RuleId) : EmitInstruction;
 public sealed record EmitSeal : EmitInstruction;
 // The `@attach` rule just parsed ends its operand at its level: no tighter operator continues it (RDPG-RECOVERY-022).
 public sealed record EmitSealAt(int Level) : EmitInstruction;
+// An `@attach` rule about to be parsed checks its level (RDPG-ANALYSIS-021(1)).
+public sealed record EmitRequireLevel(int Level) : EmitInstruction;
 public sealed record EmitRuleDiagnostic(int Code, string Message, bool Reject) : EmitInstruction;
 public sealed record EmitBeginSplit(int SplitModeId) : EmitInstruction;
 public sealed record EmitEndSplit : EmitInstruction;

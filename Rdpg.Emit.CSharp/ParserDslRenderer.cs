@@ -147,6 +147,9 @@ internal sealed class ParserDslRenderer
             case EmitSealAt sealAt:
                 dialect.WriteLine($"SealAt({sealAt.Level});");
                 break;
+            case EmitRequireLevel requireLevel:
+                dialect.WriteLine($"RequireLevel({requireLevel.Level});");
+                break;
             case EmitBeginSplit beginSplit:
                 dialect.WriteLine(dialect.SplitScopeStatement(beginSplit.SplitModeId));
                 break;
@@ -697,7 +700,8 @@ internal sealed class ParserDslRenderer
             var sealsTrial = rule.Sealed || rule.SealLevel is not null;
             if (sealsTrial)
             {
-                dialect.EmitSealedGuardParseFunction(rule.RuleId, rule.Sealed ? null : rule.SealLevel);
+                // A rule both `@sealed` and `@attach`ed seals the trial fully.
+                dialect.EmitSealedGuardParseFunction(rule.RuleId, rule.Sealed ? null : rule.SealLevel, rule.SealLevel);
                 dialect.WriteLine();
             }
 

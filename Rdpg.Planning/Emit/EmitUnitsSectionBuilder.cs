@@ -74,6 +74,9 @@ internal sealed class EmitUnitsSectionBuilder(
                 case PlanSealAt sealAt:
                     ops.Add(new EmitSealAt(sealAt.Level));
                     break;
+                case PlanRequireLevel requireLevel:
+                    ops.Add(new EmitRequireLevel(requireLevel.Level));
+                    break;
                 case PlanBeginSplit beginSplit:
                     ops.Add(new EmitBeginSplit(beginSplit.SplitModeId));
                     break;

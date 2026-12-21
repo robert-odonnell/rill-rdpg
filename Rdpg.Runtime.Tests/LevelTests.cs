@@ -56,6 +56,42 @@ public sealed class LevelTests
         Assert.Equal(at, problem.Start);
     }
 
+    // spec: RDPG-ANALYSIS-021(1)
+    [Theory]
+    // Reached through a rule with one production, as the only claim on its word:
+    // no decision asks the level, and the rule stands where it may.
+    [InlineData("AwaitWord A", "(Start (Statement (Atom (Waiting (Await AwaitWord (Atom A))))) EndOfInput)")]
+    [InlineData("A Assign AwaitWord A", "(Start (Statement (Expr (Atom A) Assign (Atom (Waiting (Await AwaitWord (Atom A)))))) EndOfInput)")]
+    [InlineData("TryMarker AwaitWord A Tilde", "(Start (Statement (TryCase TryMarker (Ended (Atom (Waiting (Await AwaitWord (Atom A)))) Tilde))) EndOfInput)")]
+    public void ALevelRuleNoDecisionAsksAboutStandsWhereItsLevelAllows(string input, string tree)
+    {
+        var run = Parse(input);
+        Assert.Empty(run.Sink.Problems);
+        Assert.Equal(tree, run.Sink.Tree());
+    }
+
+    // spec: RDPG-ANALYSIS-021(1)
+    [Theory]
+    // Where it may not, the rule checks its level itself: no production applies at
+    // the word, which is reported there, and the form is read as written.
+    [InlineData("A Plus AwaitWord A", 4, "(Start (Statement (Expr (Atom A) Plus (Atom (Waiting (Await AwaitWord (Atom A)))))) EndOfInput)")]
+    [InlineData("Minus AwaitWord A", 2, "(Start (Statement (Expr Minus (Atom (Waiting (Await AwaitWord (Atom A)))))) EndOfInput)")]
+    [InlineData("Hash AwaitWord", 2, "(Start (Statement (UnaryCase Hash (UnaryAtom (Primary (Atom (Waiting (Await AwaitWord))))))) EndOfInput)")]
+    // A trial checks it as the parse does: `Ended` is not chosen, and the parse reports the word.
+    [InlineData("TryMarker A Plus AwaitWord A Tilde", 6, null)]
+    public void ALevelRuleNoDecisionAsksAboutChecksItsLevelWhereItBegins(string input, int at, string? tree)
+    {
+        var run = Parse(input);
+        if (tree is not null)
+            Assert.Equal(tree, run.Sink.Tree());
+        else
+            Assert.DoesNotContain("Ended", run.Sink.Tree(), StringComparison.Ordinal);
+        var first = run.Sink.Problems[0];
+        Assert.Equal(ProblemKind.NoAlternative, first.Kind);
+        Assert.Equal(at, first.Start);
+        Assert.Equal(TokenKind.AwaitWord, (TokenKind)first.Found.Kind);
+    }
+
     // ---- the rule that reports it ------------------------------------------
 
     // spec: RDPG-GRAMMAR-015(2), RDPG-RECOVERY-017(1)
@@ -162,6 +198,26 @@ public sealed class LevelTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
+    // spec: RDPG-ANALYSIS-021(4), RDPG-RECOVERY-021(1)
+    [Theory]
+    // A guard asked where an operand of Expr begins: its trial enters Inner there and
+    // reads it at the operand's floor, as the parse would. At the top of Expr Give
+    // stands and Boxed is chosen; as the right operand of `+` it does not, so the
+    // trial fails and Plain reads the words.
+    [InlineData("GiveWord A Percent", "(Start (Statement (Atom (Boxed (InnerAtom (Give GiveWord A)) Percent))) EndOfInput)")]
+    [InlineData("A Assign GiveWord A Percent", "(Start (Statement (Expr (Atom A) Assign (Atom (Boxed (InnerAtom (Give GiveWord A)) Percent)))) EndOfInput)")]
+    [InlineData("A Plus GiveWord A Percent", "(Start (Statement (Expr (Atom A) Plus (Atom (Plain GiveWord A Percent)))) EndOfInput)")]
+    [InlineData("Minus GiveWord A Percent", "(Start (Statement (Expr Minus (Atom (Plain GiveWord A Percent)))) EndOfInput)")]
+    // Each place keeps its own answer: the memo is keyed by the operand's floor.
+    [InlineData("A Plus GiveWord A Percent Semi GiveWord A Percent",
+        "(Start (Statement (Expr (Atom A) Plus (Atom (Plain GiveWord A Percent)))) Semi (Statement (Atom (Boxed (InnerAtom (Give GiveWord A)) Percent))) EndOfInput)")]
+    public void AGuardAskedWhereAnOperandBeginsReadsItAtTheOperandsFloor(string input, string tree)
+    {
+        var run = Parse(input);
+        Assert.Empty(run.Sink.Problems);
+        Assert.Equal(tree, run.Sink.Tree());
+    }
+
     // spec: RDPG-RECOVERY-021(3)
     [Theory]
     [MemberData(nameof(Inputs))]
@@ -179,6 +235,8 @@ public sealed class LevelTests
         "TryMarker Fn LeftBrace RightBrace Tilde", "TryMarker Fn LeftBrace RightBrace Star A Tilde",
         "LeftBracket Minus YieldWord A RightBracket", "Fn LeftBrace RightBrace Tilde Semi A Tilde",
         "YieldWord Fn LeftBrace RightBrace Semi Hash Fn LeftBrace RightBrace",
+        "A Plus AwaitWord A", "TryMarker A Plus AwaitWord A Tilde", "A Plus GiveWord A Percent Semi GiveWord A Percent",
+        "GiveWord A Percent Semi A Plus GiveWord A Percent",
     ];
 
     private static (LevelParser Parser, RecordingSink<TokenKind, NodeKind> Sink) Parse(
