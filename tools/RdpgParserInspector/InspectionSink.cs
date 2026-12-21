@@ -81,9 +81,10 @@ public sealed class InspectionSink(GrammarCompiler grammar, int traceLimit) : IP
         Diagnostics.Add(new
         {
             severity = "error",
-            code = p.Kind.ToString(),
-            start = p.Found.Start,
-            message = $"{p.Kind}: found {TokenName(p.Found.Kind)}; expected {string.Join(", ", p.Expected.Select(t => TokenName(t)))}",
+            code = p.Code == 0 ? p.Kind.ToString() : p.Code.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            start = p.Start,
+            length = p.Length,
+            message = p.Message ?? $"{p.Kind}: found {TokenName(p.Found.Kind)}; expected {string.Join(", ", p.Expected.Select(t => TokenName(t)))}",
             expected = p.Expected,
             found = p.Found,
             nodeId = Parent

@@ -25,6 +25,53 @@ public sealed class InspectorTests
         Assert.Equal(3, sink.ObservationCount);
     }
 
+    [Fact]
+    public void OnlyAnExplicitLexerAdapterValidatesTokens()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(directory.FullName, "Example.ebnf");
+            var partialPath = Path.Combine(directory.FullName, "Scanner.cs");
+            File.WriteAllText(path, """
+                @tokens {
+                  Special { EndOfInput: EndOfInput; Error: Error; }
+                  Words { Word: Word; }
+                }
+                @ll { Program @start = $Word, $EndOfInput ; }
+                @lexer { @mode Default { $Word = 'x', { 'x' } @validate(Inspect) ; } }
+                """);
+            File.WriteAllText(partialPath, """
+                namespace Language.Generated;
+                partial class Scanner
+                {
+                    protected override void Validate(ushort code, ReadOnlySpan<char> token, int start)
+                    {
+                        if (code == (ushort)ScannerError.Inspect && token.Length > 1)
+                            ReportError(1234, start + 1, 1);
+                    }
+                }
+                """);
+
+            using var bare = GrammarCompiler.Build(path);
+            var uncheckedToken = bare.CreateLexer("x");
+            uncheckedToken.Tokenize();
+            Assert.True(Assert.Single(uncheckedToken.Errors).RequiresValidator);
+
+            using var adapted = GrammarCompiler.Build(path, lexerPartial: partialPath);
+            var valid = adapted.CreateLexer("x");
+            valid.Tokenize();
+            Assert.Empty(valid.Errors);
+            var invalid = adapted.CreateLexer("xx");
+            invalid.Tokenize();
+            Assert.Equal(new LexError(1234, 1, 1), Assert.Single(invalid.Errors));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private enum Token : ushort { EndOfInput }
     private enum Node : ushort { Start }
 
