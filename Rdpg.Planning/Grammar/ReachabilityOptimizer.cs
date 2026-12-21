@@ -30,23 +30,6 @@ public class ReachabilityOptimizer
             bnfByRule[bnfRule.Rule.Value] = bnfRule;
         }
 
-        var opLocalBySpec = new Dictionary<int, List<int>>();
-        for (var i = 0; i < grammarModel.Rules.Count; i++)
-        {
-            var rule = grammarModel.Rules[i];
-            if (rule.Scope != RuleScope.OPLocal)
-            {
-                continue;
-            }
-
-            if (!opLocalBySpec.TryGetValue(rule.OPScope.Value, out var list))
-            {
-                list = [];
-                opLocalBySpec[rule.OPScope.Value] = list;
-            }
-            list.Add(rule.Id.Value);
-        }
-
         var plansByTarget = new Dictionary<int, List<PrattPlan>>();
         foreach (var plan in grammarModel.PrattPlans)
         {
@@ -76,14 +59,6 @@ public class ReachabilityOptimizer
                     if (plan.AtomRule.Value >= 0)
                     {
                         queue.Enqueue(plan.AtomRule.Value);
-                    }
-
-                    if (opLocalBySpec.TryGetValue(plan.Spec.Value, out var locals))
-                    {
-                        foreach (var localRule in locals)
-                        {
-                            queue.Enqueue(localRule);
-                        }
                     }
 
                     for (var i = 0; i < plan.SuffixOps.Count; i++)

@@ -16,7 +16,6 @@ public enum ParserDslSectionKind : byte
 public sealed record ParserDslProgram(
     IReadOnlyList<EmitToken> Tokens,
     IReadOnlyList<EmitRuleName> Rules,
-    IReadOnlyList<EmitOPScopeName> OPScopeTargets,
     IReadOnlyList<EmitTokenSet> TokenSets,
     IReadOnlyList<EmitSplitMode> SplitModes,
     IReadOnlyList<EmitSplitMapping> SplitMappings,
@@ -51,7 +50,6 @@ public sealed record ParserDslProgram(
         var startRule = -1;
         EmitLexer? lexer = null;
         IReadOnlyList<EmitRuleName> rules = [];
-        IReadOnlyList<EmitOPScopeName> opScopeTargets = [];
         IReadOnlyList<EmitTokenSet> tokenSets = [];
         IReadOnlyList<EmitSplitMode> splitModes = [];
         IReadOnlyList<EmitSplitMapping> splitMappings = [];
@@ -76,7 +74,6 @@ public sealed record ParserDslProgram(
                     break;
                 case EmitNameTable nameTable:
                     rules = nameTable.Rules;
-                    opScopeTargets = nameTable.OPScopeTargets;
                     hostNodes = nameTable.HostNodes ?? [];
                     startRule = nameTable.StartRule;
                     break;
@@ -120,7 +117,6 @@ public sealed record ParserDslProgram(
         return new ParserDslProgram(
             tokens,
             rules,
-            opScopeTargets,
             tokenSets,
             splitModes,
             splitMappings,

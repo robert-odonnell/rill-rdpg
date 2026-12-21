@@ -23,7 +23,6 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
 
     private IReadOnlyList<EmitToken> tokens = [];
     private IReadOnlyList<EmitRuleName> rules = [];
-    private IReadOnlyList<EmitOPScopeName> opScopeTargets = [];
     private IReadOnlyList<EmitTokenSet> tokenSets = [];
     private IReadOnlyList<EmitSplitMode> splitModes = [];
     private IReadOnlyList<EmitSplitMapping> splitMappings = [];
@@ -53,7 +52,6 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
     {
         tokens = view.Tokens;
         rules = view.Rules;
-        opScopeTargets = view.OPScopeTargets;
         tokenSets = view.TokenSets;
         splitModes = view.SplitModes;
         splitMappings = view.SplitMappings;
@@ -64,7 +62,7 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
         softTokensOfBase = softTokens
             .GroupBy(soft => soft.Base)
             .ToDictionary(group => group.Key, group => group.Select(soft => soft.Token).OrderBy(id => id).ToList());
-        naming = new CSharpNameContext(tokens, rules, opScopeTargets);
+        naming = new CSharpNameContext(tokens, rules);
     }
 
     // Starts the file that completes `type`. Only the lexer's file names the
@@ -178,8 +176,8 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
     public void BeginParserFunction(EmitParserFunction function)
     {
         // Only the grammar's own rules are the class's API (RDPG-CONTRACT-010(7)).
-        var accessibility = function.Kind == EmitParserFunctionKind.LLRule && !Naming.IsSynthetic(function.RuleId) ? "public" : "private";
-        WriteLine($"{accessibility} void {Naming.ParseFunctionName(function.SelfCall)}()");
+        var accessibility = Naming.IsSynthetic(function.RuleId) ? "private" : "public";
+        WriteLine($"{accessibility} void {Naming.ParseFunctionNameForRule(function.RuleId)}()");
         WriteLine("{");
         functionScope = Indent();
     }
@@ -488,7 +486,7 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
 
     // ---- declarations -------------------------------------------------------
 
-    private CSharpNameContext Naming => naming ??= new CSharpNameContext(tokens, rules, opScopeTargets);
+    private CSharpNameContext Naming => naming ??= new CSharpNameContext(tokens, rules);
 
     private bool DeclaresEndOfInput => tokens.Any(token => token.KindName == EndOfInputName);
 

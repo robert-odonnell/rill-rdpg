@@ -4,8 +4,7 @@ namespace Rdpg.Emit.CSharp;
 
 public sealed class CSharpNameContext(
     IReadOnlyList<EmitToken> tokens,
-    IReadOnlyList<EmitRuleName> rules,
-    IReadOnlyList<EmitOPScopeName> opScopeTargets)
+    IReadOnlyList<EmitRuleName> rules)
 {
     private readonly Dictionary<int, string> tokenById = EmitNameMap.Build(
         tokens.Select(static t => (t.Id, t.KindName)),
@@ -14,11 +13,6 @@ public sealed class CSharpNameContext(
 
     private readonly Dictionary<int, string> ruleById = EmitNameMap.Build(
         rules.Select(static r => (r.Id, r.Name)),
-        CSharpNaming.SanitizeName,
-        ensureUnique: true);
-
-    private readonly Dictionary<int, string> opScopeById = EmitNameMap.Build(
-        opScopeTargets.Select(static s => (s.Id, s.TargetRuleName)),
         CSharpNaming.SanitizeName,
         ensureUnique: true);
 
@@ -32,15 +26,7 @@ public sealed class CSharpNameContext(
 
     public string ParseFunctionNameForRule(int ruleId) => $"Parse_{RuleSymbol(ruleId)}";
 
-    public string ParseFunctionName(EmitCallRef callRef)
-    {
-        if (callRef.Kind == EmitCallKind.OPLocalRule)
-        {
-            var scope = opScopeById.TryGetValue(callRef.OPScopeId, out var scopeName) ? scopeName : "UnknownScope";
-            return $"Parse_{scope}_{RuleSymbol(callRef.RuleId)}";
-        }
-        return ParseFunctionNameForRule(callRef.RuleId);
-    }
+    public string ParseFunctionName(EmitCallRef callRef) => ParseFunctionNameForRule(callRef.RuleId);
 
     public string ParseCall(EmitCallRef callRef) => $"{ParseFunctionName(callRef)}()";
 

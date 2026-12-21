@@ -202,7 +202,7 @@ public sealed class ControlFlowEmissionTests
     }
 
     private static EmitParserFunction BuildFunction(IReadOnlyList<EmitInstruction> ops)
-        => new(EmitParserFunctionKind.LLRule, 0, new EmitCallRef(0, EmitCallKind.GlobalRule, -1), 0, ops);
+        => new(0, 0, ops);
 
     // The function's body lines, trimmed, from a program holding just that function.
     private static string[] RenderFunction(EmitParserFunction function)
@@ -210,7 +210,7 @@ public sealed class ControlFlowEmissionTests
         var text = TestPipelineHelpers.GenerateParserProgramCSharp(
         [
             new EmitTokensTable([new EmitToken(0, "A")]),
-            new EmitNameTable([new EmitRuleName(0, "Start")], []),
+            new EmitNameTable([new EmitRuleName(0, "Start")]),
             new EmitTokenSetsTable([new EmitTokenSet(0, [0])]),
             new EmitGuardsTable([], [], [], [], []),
             new EmitDecisionsTable([], []),

@@ -40,9 +40,7 @@ internal sealed class EmitUnitsSectionBuilder(
             }
 
             functions.Add(new EmitParserFunction(
-                function.Kind == PlanFunctionKind.OPLocalRule ? EmitParserFunctionKind.OPLocalRule : EmitParserFunctionKind.LLRule,
                 function.Rule.Value,
-                context.BuildCallRefFromMetadata(function.Rule),
                 decisionPlanId,
                 ops));
         }
@@ -90,7 +88,7 @@ internal sealed class EmitUnitsSectionBuilder(
                     ops.Add(new EmitPrattParse(expr.Rule.Value));
                     break;
                 case PlanCallRule call:
-                    ops.Add(new EmitCallRule(context.BuildCallRef(call.Rule, call.Kind, call.OpScope)));
+                    ops.Add(new EmitCallRule(EmitBuildContext.BuildCallRef(call.Rule)));
                     break;
                 case PlanReturn:
                     ops.Add(new EmitReturn());
@@ -120,10 +118,7 @@ internal sealed class EmitUnitsSectionBuilder(
                         [.. loop.BodyLookaheadEntries.Select(ToEmitLookaheadEntry)],
                         [.. loop.ExitLookaheadEntries.Select(ToEmitLookaheadEntry)],
                         loop.RecoveryCall is { } recoveryCall
-                            ? context.BuildCallRef(
-                                recoveryCall.Rule,
-                                recoveryCall.Kind,
-                                recoveryCall.OpScope)
+                            ? EmitBuildContext.BuildCallRef(recoveryCall.Rule)
                             : null));
                     foreach (var bodyCase in loop.BodyCases)
                     {
@@ -152,12 +147,12 @@ internal sealed class EmitUnitsSectionBuilder(
                 case PlanOptionalExpr optional:
                     ops.Add(new EmitOptionalExpr(
                         optional.StartSet,
-                        context.BuildCallRef(optional.ExprRule, optional.ExprKind, optional.ExprOpScope)));
+                        EmitBuildContext.BuildCallRef(optional.ExprRule)));
                     break;
                 case PlanOptionalExprList optional:
                     ops.Add(new EmitOptionalExprList(
                         optional.StartSet,
-                        context.BuildCallRef(optional.ElemRule, optional.ElemKind, optional.ElemOpScope),
+                        EmitBuildContext.BuildCallRef(optional.ElemRule),
                         optional.Separator.Value));
                     break;
             }

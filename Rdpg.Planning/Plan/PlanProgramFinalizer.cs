@@ -34,8 +34,6 @@ public sealed class PlanProgramFinalizer
                 [.. mapping.PartWidths])).OrderBy(mapping => mapping.ModeId.Value).ThenBy(mapping => mapping.CompositeToken.Value)],
             [..model.Tokens.Select(t => t.KindNameTextId)],
             [..model.Rules.Select(r => r.NameTextId)],
-            [..model.Rules.Select(r => new PlanRuleCallMetadata(r.Scope == RuleScope.OPLocal ? PlanCallKind.OPLocalRule : PlanCallKind.GlobalRule, r.OPScope))],
-            [..model.OPSpecs.Select(s => s.TargetRuleNameTextId)],
             [..model.SoftTokens.OrderBy(soft => soft.Key).Select(soft => new PlanSoftToken(soft.Key, soft.Value))],
             [..model.HostNodes.Select(node => node.NameTextId)],
             [..model.Rules.Select(r => r.Synthetic)],

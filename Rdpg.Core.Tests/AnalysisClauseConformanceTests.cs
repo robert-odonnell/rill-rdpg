@@ -49,6 +49,26 @@ public sealed class AnalysisClauseConformanceTests
             Assert.Equal(2, decision.Entries.Count);
     }
 
+    // spec: RDPG-ANALYSIS-007(1)
+    [Fact]
+    public void AGroupInAnEntrysGuardIsTriedByTheGuardButIsNoParseFunction()
+    {
+        var (model, analysis, interner) = TestPipelineHelpers.ParseLowerAndAnalyze("""
+            @tokens { Main { A: A; B: B; C: C; } }
+            Start @start = Expr;
+            Expr @op(Ops) = Atom ;
+            @operators Ops { @level tail { @suffix: Tail @virtual @guard { @try(( $B | $C ), $A) }; } }
+            Atom = $A;
+            Tail = ( $B | $C ), $A;
+            """);
+        var group = Assert.Single(model.Rules, r => r.Synthetic && interner.Get(r.NameTextId).StartsWith("__syn_guard", StringComparison.Ordinal));
+        Assert.Contains(group.Id.Value, analysis.RequiredGuardRuleIds);
+        Assert.DoesNotContain(group.Id.Value, analysis.ReachableRuleIds);
+        var plan = new PlanBuilder(model, analysis, interner, new DiagSink()).Build();
+        Assert.DoesNotContain(plan.Functions, function => function.Rule == group.Id);
+        Assert.Contains(plan.GuardGrammarRules, rule => rule.Rule == group.Id);
+    }
+
     // spec: RDPG-ANALYSIS-007(1), RDPG-ANALYSIS-007(2), RDPG-ANALYSIS-008(2)
     [Fact]
     public void ReachabilityPrunesEmissionButNotAnalyzedRecoveryFacts()
@@ -115,7 +135,7 @@ public sealed class AnalysisClauseConformanceTests
         var ownerName = interner.Intern("Owner");
         var synth = new SynthFactory(interner, model);
         RuleId GetSynth(int source) => synth.GetOrCreateSynth(default, ownerName, SynthKind.Group,
-            source, span, RuleScope.GlobalLL, default);
+            source, span);
         var existing = GetSynth(0);
         var ownedSets = model.GuardRequiredPlans;
         var ownedRules = model.Rules;

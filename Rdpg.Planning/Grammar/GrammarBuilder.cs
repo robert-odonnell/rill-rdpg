@@ -23,11 +23,11 @@ public sealed class GrammarBuilder(GrammarModel program)
     }
 
     // RDPG-ANALYSIS-012: synthetic rules use the same checked lowering gateway.
-    internal RuleId AddSyntheticRule(int nameTextId, RuleScope scope, OPSpecId opScope, SourceSpan span)
+    internal RuleId AddSyntheticRule(int nameTextId, SourceSpan span)
     {
         program.ThrowIfFinalized();
         var id = new RuleId(program.Rules.Count);
-        program.Rules.Add(new(id, nameTextId, scope, opScope, span, Synthetic: true));
+        program.Rules.Add(new(id, nameTextId, span, Synthetic: true));
         return id;
     }
 

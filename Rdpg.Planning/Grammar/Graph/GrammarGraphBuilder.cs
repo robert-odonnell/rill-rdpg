@@ -94,9 +94,7 @@ public static class GrammarGraphBuilder
                     rule.Span,
                     rule.Id,
                     rule.NameTextId,
-                    interner.Get(rule.NameTextId),
-                    rule.Scope,
-                    rule.OPScope);
+                    interner.Get(rule.NameTextId));
             }
 
             return result;
@@ -111,7 +109,7 @@ public static class GrammarGraphBuilder
                 GraphRuleSymbol? targetRule = null;
                 foreach (var rule in grammarModel.Rules)
                 {
-                    if (rule.Scope == RuleScope.GlobalLL && rule.NameTextId == spec.TargetRuleNameTextId)
+                    if (rule.NameTextId == spec.TargetRuleNameTextId)
                     {
                         ruleById.TryGetValue(rule.Id.Value, out targetRule);
                         break;

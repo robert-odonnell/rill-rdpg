@@ -61,7 +61,7 @@ A host constructs it over a token buffer and a sink, calls <code>Parse()</code>,
 <section id="X7R30BJ6G0" data-kind="section">
 <h2>Emitter-owned choices</h2>
 <p>The neutral emit model does not mandate node-kind declarations or identifier collision-safety; the emitter decides them.
-The C# emitter emits a node-kind enum and de-duplicates token, rule, and OP-scope names with a deterministic numeric suffix on collision.</p>
+The C# emitter emits a node-kind enum and de-duplicates token and rule names with a deterministic numeric suffix on collision.</p>
 </section>
 <section id="6ZK5XCW5KN" data-kind="section">
 <h2>Rules and invariants</h2>
@@ -83,7 +83,7 @@ When built, the lexer section follows the parser sections.</p>
 <section id="RDPG-CONTRACT-002" data-kind="rule">
 <h3>RDPG-CONTRACT-002 — Referential integrity gates rendering</h3>
 <ol>
-<li id="RDPG-CONTRACT-002(1)" data-kind="clause">Before the emitter renders the emit model, contract validation must check every token, token-set, rule, decision-plan, guard-plan, split-mode, and OP-scope reference the model carries against the ids the model itself declares, and check every call reference's rule id and OP-scope against the originating <code>ParserPlan</code>.
+<li id="RDPG-CONTRACT-002(1)" data-kind="clause">Before the emitter renders the emit model, contract validation must check every token, token-set, rule, decision-plan, guard-plan, and split-mode reference the model carries, the rule of every call included, against the ids the model itself declares.
 This check runs on the parser sections before the builder adds the optional lexer section and returns the model.</li>
 </ol>
 </section>
@@ -322,8 +322,8 @@ With it disabled, generated output is byte-identical to output before inspection
 <tr id="H4YTVSX7NJ" data-kind="table-row"><td>RDPG-CONTRACT-001(1)</td><td><code>CSharpProgramRenderingTests.RenderedProgramFollowsTheSectionOrder</code></td><td>structural</td></tr>
 <tr id="8FZ18TKRRR" data-kind="table-row"><td>RDPG-CONTRACT-001(2)</td><td><code>EmissionClauseConformanceTests.TheEmitterRendersOneFilePerPartFromAnUnchangedNeutralProgram</code></td><td>structural</td></tr>
 <tr id="XAP277TNJV" data-kind="table-row"><td>RDPG-CONTRACT-001(3)</td><td><code>ArchitectureTests.TheEmitterReadsOnlyTheEmitModel</code></td><td>structural</td></tr>
-<tr id="Y6ZMXFWEZ0" data-kind="table-row"><td>RDPG-CONTRACT-002</td><td><code>EmitProgramContractValidatorTests.InvalidCallRefScopeOrRule_Throws</code>, <code>EmitProgramContractValidatorTests.MissingDecisionPlan_Throws</code>, <code>EmitProgramContractValidatorTests.MissingGuardPlanReferencedByVirtualSuffix_Throws</code>, <code>EmitProgramContractValidatorTests.OutOfRangeTokenSetReference_Throws</code></td><td>structural</td></tr>
-<tr id="2K2DP31E9W" data-kind="table-row"><td>RDPG-CONTRACT-003(1)</td><td><code>EmitProgramContractValidatorTests.InvalidCallRefScopeOrRule_Throws</code>, <code>EmitProgramContractValidatorTests.MissingDecisionPlan_Throws</code>, <code>EmitProgramContractValidatorTests.MissingGuardPlanReferencedByVirtualSuffix_Throws</code>, <code>EmitProgramContractValidatorTests.OutOfRangeTokenSetReference_Throws</code></td><td>structural</td></tr>
+<tr id="Y6ZMXFWEZ0" data-kind="table-row"><td>RDPG-CONTRACT-002</td><td><code>EmitProgramContractValidatorTests.CallToAMissingRule_Throws</code>, <code>EmitProgramContractValidatorTests.MissingDecisionPlan_Throws</code>, <code>EmitProgramContractValidatorTests.MissingGuardPlanReferencedByVirtualSuffix_Throws</code>, <code>EmitProgramContractValidatorTests.OutOfRangeTokenSetReference_Throws</code></td><td>structural</td></tr>
+<tr id="2K2DP31E9W" data-kind="table-row"><td>RDPG-CONTRACT-003(1)</td><td><code>EmitProgramContractValidatorTests.CallToAMissingRule_Throws</code>, <code>EmitProgramContractValidatorTests.MissingDecisionPlan_Throws</code>, <code>EmitProgramContractValidatorTests.MissingGuardPlanReferencedByVirtualSuffix_Throws</code>, <code>EmitProgramContractValidatorTests.OutOfRangeTokenSetReference_Throws</code></td><td>structural</td></tr>
 <tr id="9CQTSSSCCG" data-kind="table-row"><td>RDPG-CONTRACT-003(2)</td><td><code>DiagnosticTests.AnExceptionFromRdpgIsAnErrorNotAThrow</code></td><td>structural</td></tr>
 <tr id="3MCC39NYKK" data-kind="table-row"><td>RDPG-CONTRACT-004(1)</td><td><code>EmissionClauseConformanceTests.CyclesStayTogetherAndIndependentComponentsUseOriginalOrder</code></td><td>structural</td></tr>
 <tr id="0W63JY98VV" data-kind="table-row"><td>RDPG-CONTRACT-004(2)</td><td><code>EmissionClauseConformanceTests.EveryCallFormContributesADependencyEdge</code></td><td>structural</td></tr>

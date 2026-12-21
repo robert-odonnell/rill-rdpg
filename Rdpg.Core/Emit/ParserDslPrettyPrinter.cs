@@ -36,10 +36,6 @@ public static class ParserDslPrettyPrinter
                 {
                     sb.AppendLine($"  rule {rule.Id} {rule.Name}");
                 }
-                foreach (var scope in program.OPScopeTargets.OrderBy(s => s.Id))
-                {
-                    sb.AppendLine($"  op-scope {scope.Id} {scope.TargetRuleName}");
-                }
                 break;
             case ParserDslSectionKind.TokenSets:
                 foreach (var set in program.TokenSets.OrderBy(s => s.Id))
@@ -196,7 +192,7 @@ public static class ParserDslPrettyPrinter
                     switch (unit)
                     {
                         case EmitParserFunction function:
-                            sb.AppendLine($"  function kind={function.Kind} rule={function.RuleId} self={FormatCall(function.SelfCall)} decision={function.DecisionPlanId?.ToString() ?? "none"}");
+                            sb.AppendLine($"  function rule={function.RuleId} decision={function.DecisionPlanId?.ToString() ?? "none"}");
                             foreach (var instruction in function.Instructions)
                             {
                                 sb.Append("    ");
@@ -303,7 +299,7 @@ public static class ParserDslPrettyPrinter
     }
 
     private static string FormatCall(EmitCallRef call)
-        => $"{call.Kind}:rule={call.RuleId}:scope={call.OPScopeId}";
+        => $"rule:{call.RuleId}";
 
     private static string FormatEntries(IReadOnlyList<EmitDecisionEntry> entries)
         => "[" + string.Join(", ", entries.Select(e => $"{e.LookaheadTokenId}->{e.ProdIndex}")) + "]";

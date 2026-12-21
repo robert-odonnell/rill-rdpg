@@ -5,15 +5,13 @@ namespace Rdpg.Planning.Emit;
 
 internal static class EmitProgramContractValidator
 {
-    public static void Validate(IReadOnlyList<EmitSection> sections, ParserPlan parserPlan)
+    public static void Validate(IReadOnlyList<EmitSection> sections)
     {
         ArgumentNullException.ThrowIfNull(sections);
-        ArgumentNullException.ThrowIfNull(parserPlan);
 
         var view = ParserDslProgram.Build(sections);
         var tokenIds = view.Tokens.Select(t => t.Id).ToHashSet();
         var ruleIds = view.Rules.Select(r => r.Id).ToHashSet();
-        var opScopeIds = view.OPScopeTargets.Select(s => s.Id).ToHashSet();
         var tokenSetIds = view.TokenSets.Select(s => s.Id).ToHashSet();
         var decisionPlanIds = view.Decisions.Select(d => d.PlanId).ToHashSet();
         var guardPlanIds = view.GuardPlans.Select(g => g.PlanId).ToHashSet();
@@ -24,8 +22,8 @@ internal static class EmitProgramContractValidator
         ValidateDecisionContracts(view, tokenIds, decisionPlanIds, tokenSetIds, guardPlanIds);
         ValidateGuardContracts(view, tokenIds, ruleIds, guardPlanIds, splitModeIds);
         ValidateRecoveryContracts(view, tokenSetIds, ruleIds);
-        ValidatePrattContracts(view, tokenIds, guardPlanIds, ruleIds, opScopeIds, parserPlan);
-        ValidateUnitContracts(view, tokenIds, tokenSetIds, decisionPlanIds, splitModeIds, ruleIds, opScopeIds, parserPlan);
+        ValidatePrattContracts(view, tokenIds, guardPlanIds, ruleIds);
+        ValidateUnitContracts(view, tokenIds, tokenSetIds, decisionPlanIds, splitModeIds, ruleIds);
     }
 
     private static void ValidateTokenTables(
@@ -255,16 +253,14 @@ internal static class EmitProgramContractValidator
         ParserDslProgram view,
         ISet<int> tokenIds,
         ISet<int> guardPlanIds,
-        ISet<int> ruleIds,
-        ISet<int> opScopeIds,
-        ParserPlan parserPlan)
+        ISet<int> ruleIds)
     {
         foreach (var spec in view.PrattSpecs)
         {
             Require(ruleIds.Contains(spec.RuleId), $"Pratt spec references missing rule id {spec.RuleId}.");
             Require(ruleIds.Contains(spec.AtomRuleId), $"Pratt spec for rule {spec.RuleId} references missing atom rule id {spec.AtomRuleId}.");
 
-            ValidateCallRef(spec.AtomCall, $"Pratt atom call for rule {spec.RuleId}", ruleIds, opScopeIds, parserPlan);
+            ValidateCallRef(spec.AtomCall, $"Pratt atom call for rule {spec.RuleId}", ruleIds);
 
             foreach (var op in spec.PrefixOps)
             {
@@ -284,12 +280,12 @@ internal static class EmitProgramContractValidator
             foreach (var suffix in spec.TokenSuffixes)
             {
                 Require(tokenIds.Contains(suffix.TokenId), $"Pratt token suffix references missing token id {suffix.TokenId}.");
-                ValidateCallRef(suffix.Call, $"Pratt token suffix call for rule {spec.RuleId}", ruleIds, opScopeIds, parserPlan);
+                ValidateCallRef(suffix.Call, $"Pratt token suffix call for rule {spec.RuleId}", ruleIds);
             }
 
             foreach (var suffix in spec.VirtualSuffixes)
             {
-                ValidateCallRef(suffix.Call, $"Pratt virtual suffix call for rule {spec.RuleId}", ruleIds, opScopeIds, parserPlan);
+                ValidateCallRef(suffix.Call, $"Pratt virtual suffix call for rule {spec.RuleId}", ruleIds);
                 if (suffix.GuardPlanId >= 0)
                 {
                     Require(guardPlanIds.Contains(suffix.GuardPlanId),
@@ -305,9 +301,7 @@ internal static class EmitProgramContractValidator
         ISet<int> tokenSetIds,
         ISet<int> decisionPlanIds,
         ISet<int> splitModeIds,
-        ISet<int> ruleIds,
-        ISet<int> opScopeIds,
-        ParserPlan parserPlan)
+        ISet<int> ruleIds)
     {
         foreach (var unit in view.Units)
         {
@@ -324,7 +318,6 @@ internal static class EmitProgramContractValidator
             }
 
             Require(ruleIds.Contains(function.RuleId), $"Parser function references missing rule id {function.RuleId}.");
-            ValidateCallRef(function.SelfCall, $"Parser function self call for rule {function.RuleId}", ruleIds, opScopeIds, parserPlan);
 
             if (function.DecisionPlanId is not null)
             {
@@ -345,17 +338,17 @@ internal static class EmitProgramContractValidator
                             $"EmitBeginSplit in parser function {function.RuleId} references missing split mode id {beginSplit.SplitModeId}.");
                         break;
                     case EmitCallRule callRule:
-                        ValidateCallRef(callRule.Call, $"EmitCallRule in parser function {function.RuleId}", ruleIds, opScopeIds, parserPlan);
+                        ValidateCallRef(callRule.Call, $"EmitCallRule in parser function {function.RuleId}", ruleIds);
                         break;
                     case EmitOptionalExpr optionalExpr:
                         ValidateOptionalTokenSetRef(optionalExpr.StartSetId, tokenSetIds, $"EmitOptionalExpr start set in parser function {function.RuleId}");
-                        ValidateCallRef(optionalExpr.Call, $"EmitOptionalExpr call in parser function {function.RuleId}", ruleIds, opScopeIds, parserPlan);
+                        ValidateCallRef(optionalExpr.Call, $"EmitOptionalExpr call in parser function {function.RuleId}", ruleIds);
                         break;
                     case EmitOptionalExprList optionalExprList:
                         ValidateOptionalTokenSetRef(optionalExprList.StartSetId, tokenSetIds, $"EmitOptionalExprList start set in parser function {function.RuleId}");
                         Require(tokenIds.Contains(optionalExprList.SeparatorTokenId),
                             $"EmitOptionalExprList in parser function {function.RuleId} references missing separator token id {optionalExprList.SeparatorTokenId}.");
-                        ValidateCallRef(optionalExprList.Call, $"EmitOptionalExprList call in parser function {function.RuleId}", ruleIds, opScopeIds, parserPlan);
+                        ValidateCallRef(optionalExprList.Call, $"EmitOptionalExprList call in parser function {function.RuleId}", ruleIds);
                         break;
                     case EmitBeginDispatch beginDispatch:
                         Require(decisionPlanIds.Contains(beginDispatch.PlanId),
@@ -401,37 +394,8 @@ internal static class EmitProgramContractValidator
         }
     }
 
-    private static void ValidateCallRef(
-        EmitCallRef call,
-        string context,
-        ISet<int> ruleIds,
-        ISet<int> opScopeIds,
-        ParserPlan parserPlan)
-    {
-        Require(ruleIds.Contains(call.RuleId), $"{context} references missing rule id {call.RuleId}.");
-        Require(call.RuleId >= 0 && call.RuleId < parserPlan.RuleCallMetadata.Length,
-            $"{context} rule id {call.RuleId} is out of range for rule call metadata.");
-
-        var metadata = parserPlan.RuleCallMetadata[call.RuleId];
-        switch (call.Kind)
-        {
-            case EmitCallKind.GlobalRule:
-                Require(call.OPScopeId == -1, $"{context} is global but carries OP scope id {call.OPScopeId}.");
-                Require(metadata.Kind == PlanCallKind.GlobalRule,
-                    $"{context} is global but metadata expects {metadata.Kind}.");
-                break;
-            case EmitCallKind.OPLocalRule:
-                Require(call.OPScopeId >= 0, $"{context} is OP-local but has invalid OP scope id {call.OPScopeId}.");
-                Require(opScopeIds.Contains(call.OPScopeId), $"{context} references missing OP scope id {call.OPScopeId}.");
-                Require(metadata.Kind == PlanCallKind.OPLocalRule,
-                    $"{context} is OP-local but metadata expects {metadata.Kind}.");
-                Require(call.OPScopeId == metadata.OPScope.Value,
-                    $"{context} uses OP scope id {call.OPScopeId}, but metadata expects {metadata.OPScope.Value}.");
-                break;
-            default:
-                throw new InvalidOperationException($"{context} has unsupported call kind {call.Kind}.");
-        }
-    }
+    private static void ValidateCallRef(EmitCallRef call, string context, ISet<int> ruleIds)
+        => Require(ruleIds.Contains(call.RuleId), $"{context} references missing rule id {call.RuleId}.");
 
     private static void ValidateOptionalTokenSetRef(int tokenSetId, ISet<int> tokenSetIds, string context)
     {

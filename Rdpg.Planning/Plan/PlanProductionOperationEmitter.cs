@@ -59,9 +59,7 @@ public sealed class PlanProductionOperationEmitter(PlanBuildContext context, Pla
                 {
                     return true;
                 }
-                var rule = context.GrammarModel.Rules[symbol.Id];
-                var kind = rule.Scope == RuleScope.OPLocal ? PlanCallKind.OPLocalRule : PlanCallKind.GlobalRule;
-                operation = new PlanCallRule(new(symbol.Id), kind, rule.OPScope);
+                operation = new PlanCallRule(new(symbol.Id));
                 return true;
             default:
                 return false;

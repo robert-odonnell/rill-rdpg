@@ -2,8 +2,6 @@ using Rdpg.Planning.Grammar;
 
 namespace Rdpg.Planning.Plan;
 
-public enum PlanFunctionKind : byte { LLRule, OPLocalRule }
-public enum PlanCallKind : byte { GlobalRule, OPLocalRule }
 public abstract record PlanOperation;
 public abstract record PlanOptionalRule(RuleId Rule) : PlanOperation;
 public record PlanMarkNode(RuleId Rule) : PlanOperation;
@@ -16,7 +14,7 @@ public record PlanRuleDiagnostic(int Code, string Message, bool Reject) : PlanOp
 public record PlanBeginSplit(int SplitModeId) : PlanOperation;
 public record PlanEndSplit : PlanOperation;
 public record PlanExpectTok(TokenId Token) : PlanOperation;
-public record PlanCallRule(RuleId Rule, PlanCallKind Kind, OPSpecId OpScope) : PlanOperation;
+public record PlanCallRule(RuleId Rule) : PlanOperation;
 public record PlanReturn : PlanOperation;
 public record PlanCaseTransfer : PlanOperation;
 public record PlanLoopContinue : PlanOperation;
@@ -48,12 +46,12 @@ public record PlanLoop(
     int StopSet,
     PlanCallRule? RecoveryCall = null) : PlanOptionalRule(Rule);
 public record PlanOptionalTokens(RuleId Rule, int StartSet, PlanDecisionEntry[] BodyEntries, PlanDecisionCase[] BodyCases) : PlanOptionalRule(Rule);
-public record PlanOptionalExpr(RuleId Rule, RuleId ExprRule, int StartSet, PlanCallKind ExprKind, OPSpecId ExprOpScope) : PlanOptionalRule(Rule);
-public record PlanOptionalExprList(RuleId Rule, RuleId ElemRule, TokenId Separator, int StartSet, PlanCallKind ElemKind, OPSpecId ElemOpScope) : PlanOptionalRule(Rule);
+public record PlanOptionalExpr(RuleId Rule, RuleId ExprRule, int StartSet) : PlanOptionalRule(Rule);
+public record PlanOptionalExprList(RuleId Rule, RuleId ElemRule, TokenId Separator, int StartSet) : PlanOptionalRule(Rule);
 public record PlanOptionalEmptyOr(RuleId Rule, RuleId BodyRule) : PlanOperation;
-public record PlanFunction(PlanFunctionKind Kind, RuleId Rule, PlanOperation[] Ops);
+public record PlanFunction(RuleId Rule, PlanOperation[] Ops);
 public record PlanTokenSuffixRule(TokenId Token, int Prec, RuleId SuffixRule);
-public record PlanVirtualSuffix(RuleId Rule, int Prec, int GuardPlanIndex, PlanCallKind Kind, OPSpecId OpScope);
+public record PlanVirtualSuffix(RuleId Rule, int Prec, int GuardPlanIndex);
 public record PlanPrefixOp(TokenId Token, int Prec);
 public record PlanPrattTable(int PlanIndex, short[] InfixBp, byte[] InfixRight, short[] PostfixBp);
 public record PlanTokenSet(TokenId[] Tokens);
@@ -72,15 +70,12 @@ public record PlanGrammarProduction(PlanGrammarSymbol[] Symbols);
 // SplitModeId is the rule's own `@split` scope, which a trial parse of the
 // rule honours just as the rule's parse function does; -1 when it has none.
 public record PlanGrammarRule(RuleId Rule, PlanGrammarProduction[] Productions, PlanDispatchPlan? Decision = null, int SplitModeId = -1, bool Sealed = false, int? SealLevel = null);
-public readonly record struct PlanRuleCallMetadata(PlanCallKind Kind, OPSpecId OPScope);
 public record PlanPrattProductionPayload(int[] ProductionIndices, PlanDecisionCase[] ProductionCases);
 public record PlanPrattExpr(
     RuleId Rule,
     int PlanIndex,
     int TableIndex,
     RuleId AtomRule,
-    PlanCallKind AtomKind,
-    OPSpecId AtomOpScope,
     PlanPrattProductionPayload AtomProductions,
     PlanPrefixOp[] PrefixOps,
     PlanTokenSuffixRule[] TokenSuffixes,
@@ -110,8 +105,6 @@ public sealed record ParserPlan(
     PlanSplitMapping[] SplitMappings,
     int[] TokenKindIds,
     int[] RuleIds,
-    PlanRuleCallMetadata[] RuleCallMetadata,
-    int[] OPScopeTargetIds,
     PlanSoftToken[] SoftTokens,
     int[] HostNodeNameIds,
     bool[] SyntheticRules,

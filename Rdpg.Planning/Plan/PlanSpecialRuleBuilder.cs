@@ -130,11 +130,7 @@ public sealed class PlanSpecialRuleBuilder(PlanBuildContext ctx, StartSetBuilder
             return null;
         }
 
-        var symbol = ctx.GrammarModel.Rules[rule.Value];
-        var kind = symbol.Scope == RuleScope.OPLocal
-            ? PlanCallKind.OPLocalRule
-            : PlanCallKind.GlobalRule;
-        return new PlanCallRule(rule, kind, symbol.OPScope);
+        return new PlanCallRule(rule);
     }
 
     public bool TryBuildOptional(BnfRule bnfRule, out PlanOperation optional)
@@ -209,29 +205,23 @@ public sealed class PlanSpecialRuleBuilder(PlanBuildContext ctx, StartSetBuilder
         {
             if (bodyNonTerminal >= 0 && TryMatchListRule(bodyNonTerminal, out var listElemRule, out var listSep))
             {
-                var elemKind = ResolveCallKind(listElemRule, new(ruleId));
-                var elemOpScope = ctx.GrammarModel.Rules[listElemRule].OPScope;
                 var startSetId = startSetBuilder.GetStartSetId(ctx, listElemRule);
-                optional = new PlanOptionalExprList(new(ruleId), new(listElemRule), new(listSep), startSetId, elemKind, elemOpScope);
+                optional = new PlanOptionalExprList(new(ruleId), new(listElemRule), new(listSep), startSetId);
                 return true;
             }
             if (bodyProdIndex >= 0 && TryMatchExprListFromProd(bodyProd!, out var elemRule, out var sepToken))
             {
-                var elemKind = ResolveCallKind(elemRule, new(ruleId));
-                var elemOpScope = ctx.GrammarModel.Rules[elemRule].OPScope;
                 var startSetId = startSetBuilder.GetStartSetId(ctx, elemRule);
-                optional = new PlanOptionalExprList(new(ruleId), new(elemRule), new(sepToken), startSetId, elemKind, elemOpScope);
+                optional = new PlanOptionalExprList(new(ruleId), new(elemRule), new(sepToken), startSetId);
                 return true;
             }
         }
         if (bodyCases.Count == 1 && bodyNonTerminal >= 0)
         {
             var startSetId = startSetBuilder.GetStartSetId(ctx, bodyNonTerminal);
-            var exprKind = ResolveCallKind(bodyNonTerminal, new(ruleId));
-            var exprOpScope = ctx.GrammarModel.Rules[bodyNonTerminal].OPScope;
             if (startSetId >= 0)
             {
-                optional = new PlanOptionalExpr(new(ruleId), new(bodyNonTerminal), startSetId, exprKind, exprOpScope);
+                optional = new PlanOptionalExpr(new(ruleId), new(bodyNonTerminal), startSetId);
                 return true;
             }
             optional = new PlanOptionalEmptyOr(new(ruleId), new(bodyNonTerminal));
@@ -322,17 +312,6 @@ public sealed class PlanSpecialRuleBuilder(PlanBuildContext ctx, StartSetBuilder
         }
         sepTokenId = sym0.Id;
         return true;
-    }
-
-    private PlanCallKind ResolveCallKind(int calleeRuleId, RuleId callerRuleId)
-    {
-        var callee = ctx.GrammarModel.Rules[calleeRuleId];
-        if (callee.Scope != RuleScope.OPLocal)
-        {
-            return PlanCallKind.GlobalRule;
-        }
-        var caller = ctx.GrammarModel.Rules[callerRuleId.Value];
-        return callee.OPScope == caller.OPScope ? PlanCallKind.OPLocalRule : PlanCallKind.GlobalRule;
     }
 }
 

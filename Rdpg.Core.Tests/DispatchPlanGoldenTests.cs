@@ -53,13 +53,13 @@ public sealed class DispatchPlanGoldenTests
                 new EmitToken(0, "A"),
                 new EmitToken(1, "B"),
                 new EmitToken(2, "C")]),
-            new EmitNameTable([new EmitRuleName(0, "Start")], []),
+            new EmitNameTable([new EmitRuleName(0, "Start")]),
             new EmitTokenSetsTable([new EmitTokenSet(0, [0, 1, 2])]),
             new EmitGuardsTable([], [], [], [], []),
             new EmitDecisionsTable([plan], [new EmitDecisionFunction(0, 0)]),
             new EmitRecoveryTable([]),
             new EmitPrattTable([]),
-            new EmitParserFunction(EmitParserFunctionKind.LLRule, 0, new EmitCallRef(0, EmitCallKind.GlobalRule, -1), 0, ops)
+            new EmitParserFunction(0, 0, ops)
         };
 
         return new EmitParserProgram(sections);

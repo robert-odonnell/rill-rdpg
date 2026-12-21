@@ -19,7 +19,6 @@ internal sealed class EmitTokensSectionBuilder(EmitBuildContext context)
     {
         return new EmitNameTable(
             [.. context.ParserPlan.RuleIds.Select((name, index) => new EmitRuleName(index, context.Interner.Get(name), context.ParserPlan.SyntheticRules[index]))],
-            [.. context.ParserPlan.OPScopeTargetIds.Select((name, index) => new EmitOPScopeName(index, context.Interner.Get(name)))],
             [.. context.ParserPlan.HostNodeNameIds.Select(context.Interner.Get)],
             context.ParserPlan.StartRule);
     }

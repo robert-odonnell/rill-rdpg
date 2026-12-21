@@ -50,17 +50,14 @@ public sealed class CSharpProgramRenderingTests
     private static List<EmitSection> Program(IReadOnlyList<EmitInstruction> instructions) =>
     [
         new EmitTokensTable([new EmitToken(0, "A")]),
-        new EmitNameTable([new EmitRuleName(0, "Start")], []),
+        new EmitNameTable([new EmitRuleName(0, "Start")]),
         new EmitTokenSetsTable([new EmitTokenSet(0, [0])]),
         new EmitGuardsTable([], [], [], [], []),
         new EmitDecisionsTable([], []),
         new EmitRecoveryTable([]),
         new EmitPrattTable([]),
         new EmitParserFunction(
-            EmitParserFunctionKind.LLRule,
-            0,
-            new EmitCallRef(0, EmitCallKind.GlobalRule, -1),
-            null,
+            0, null,
             instructions)
     ];
 }

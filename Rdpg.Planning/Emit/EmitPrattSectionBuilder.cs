@@ -20,7 +20,7 @@ internal sealed class EmitPrattSectionBuilder(EmitBuildContext context)
                 .Select(suffix => new EmitTokenSuffix(
                     suffix.Token.Value,
                     suffix.Prec,
-                    context.BuildCallRefFromMetadata(suffix.SuffixRule)))
+                    EmitBuildContext.BuildCallRef(suffix.SuffixRule)))
                 .ToList();
 
             var virtualSuffixes = expr.VirtualSuffixes
@@ -28,13 +28,13 @@ internal sealed class EmitPrattSectionBuilder(EmitBuildContext context)
                     suffix.Rule.Value,
                     suffix.Prec,
                     suffix.GuardPlanIndex,
-                    context.BuildCallRef(suffix.Rule, suffix.Kind, suffix.OpScope)))
+                    EmitBuildContext.BuildCallRef(suffix.Rule)))
                 .ToList();
 
             prattSpecs.Add(new EmitPrattSpec(
                 expr.Rule.Value,
                 expr.AtomRule.Value,
-                context.BuildCallRef(expr.AtomRule, expr.AtomKind, expr.AtomOpScope),
+                EmitBuildContext.BuildCallRef(expr.AtomRule),
                 [.. expr.PrefixOps.Select(op => new EmitPrefixOp(op.Token.Value, op.Prec))],
                 BuildPostfixOps(expr),
                 BuildInfixOps(expr),

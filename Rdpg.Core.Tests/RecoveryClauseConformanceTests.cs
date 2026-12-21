@@ -48,7 +48,7 @@ public sealed class RecoveryClauseConformanceTests
             _ => recovery with { ExpectedSetId = 999 }
         };
         sections[sections.FindIndex(s => s is EmitRecoveryTable)] = new EmitRecoveryTable([invalid]);
-        var error = Assert.Throws<InvalidOperationException>(() => EmitProgramContractValidator.Validate(sections, plan));
+        var error = Assert.Throws<InvalidOperationException>(() => EmitProgramContractValidator.Validate(sections));
         Assert.Contains("999", error.Message, StringComparison.Ordinal);
         Assert.Contains(field, error.Message, StringComparison.OrdinalIgnoreCase);
     }

@@ -33,7 +33,7 @@ public sealed class PlanDispatchCaseMaterializationTests
         var actions = new List<PlanOperation>
         {
             new PlanExpectTok(new TokenId(1)),
-            new PlanCallRule(new RuleId(2), PlanCallKind.GlobalRule, new OPSpecId(0))
+            new PlanCallRule(new RuleId(2))
         };
 
         var materialized = PlanCaseActionPipeline.Materialize(actions, PlanCaseContext.DispatchCase);
@@ -64,7 +64,6 @@ public sealed class PlanDispatchCaseMaterializationTests
     {
         var invalidCase = new PlanDecisionCase(0, [new PlanExpectTok(new TokenId(0))]);
         var function = new PlanFunction(
-            PlanFunctionKind.LLRule,
             new RuleId(0),
             [
                 new PlanDispatch(
@@ -85,20 +84,19 @@ public sealed class PlanDispatchCaseMaterializationTests
     {
         var dispatchCase = new PlanDecisionCase(0, PlanCaseActionPipeline.Materialize([
             new PlanExpectTok(new TokenId(0)),
-            new PlanCallRule(new RuleId(1), PlanCallKind.GlobalRule, new OPSpecId(0))
+            new PlanCallRule(new RuleId(1))
         ], PlanCaseContext.DispatchCase));
 
         var loopCase = new PlanDecisionCase(0, PlanCaseActionPipeline.Materialize([
             new PlanExpectTok(new TokenId(2)),
-            new PlanCallRule(new RuleId(3), PlanCallKind.GlobalRule, new OPSpecId(0))
+            new PlanCallRule(new RuleId(3))
         ], PlanCaseContext.LoopCase));
 
         var optionalCase = new PlanDecisionCase(0, PlanCaseActionPipeline.Materialize([
-            new PlanCallRule(new RuleId(4), PlanCallKind.GlobalRule, new OPSpecId(0))
+            new PlanCallRule(new RuleId(4))
         ], PlanCaseContext.OptionalCase));
 
         var function = new PlanFunction(
-            PlanFunctionKind.LLRule,
             new RuleId(0),
             [
                 new PlanDispatch(
@@ -126,7 +124,6 @@ public sealed class PlanDispatchCaseMaterializationTests
     {
         var invalidCase = new PlanDecisionCase(0, [new PlanLoopContinue()]);
         var function = new PlanFunction(
-            PlanFunctionKind.LLRule,
             new RuleId(0),
             [
                 new PlanDispatch(
@@ -147,7 +144,6 @@ public sealed class PlanDispatchCaseMaterializationTests
     {
         var invalidCase = new PlanDecisionCase(0, [new PlanCaseTransfer()]);
         var function = new PlanFunction(
-            PlanFunctionKind.LLRule,
             new RuleId(0),
             [
                 new PlanLoop(
@@ -177,7 +173,6 @@ public sealed class PlanDispatchCaseMaterializationTests
             [new PlanDecisionCase(0, [new PlanCaseTransfer()])],
             -1);
         var function = new PlanFunction(
-            PlanFunctionKind.LLRule,
             new RuleId(0),
             [
                 new PlanDispatch(
@@ -193,8 +188,6 @@ public sealed class PlanDispatchCaseMaterializationTests
     private static ParserPlan CreateProgram(PlanFunction function)
         => new(
             [function],
-            [],
-            [],
             [],
             [],
             [],

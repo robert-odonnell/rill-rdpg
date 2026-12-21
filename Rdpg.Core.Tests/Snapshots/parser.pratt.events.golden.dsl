@@ -10,7 +10,6 @@ section Names
   rule 1 Expr
   rule 2 Atom
   rule 3 CallSuffix
-  op-scope 0 Expr
 
 section TokenSets
   set 0 = [0, 1]
@@ -44,15 +43,15 @@ section Pratt
   spec rule=1 atom-rule=2
     infix tok=3 prec=10 right=False
     infix tok=4 prec=20 right=False
-    virtual-suffix rule=3 prec=30 guard=-1 call=GlobalRule:rule=3:scope=-1
+    virtual-suffix rule=3 prec=30 guard=-1 call=rule:3
 
 section Units
-  function kind=LLRule rule=0 self=GlobalRule:rule=0:scope=-1 decision=none
+  function rule=0 decision=none
     begin-node rule=0
     pratt-parse rule=1
     end-node rule=0
     return
-  function kind=LLRule rule=2 self=GlobalRule:rule=2:scope=-1 decision=0
+  function rule=2 decision=0
     begin-node rule=2
     begin-dispatch plan=0 no-match=[sync:2]
     begin-case-region prod=0
@@ -69,7 +68,7 @@ section Units
     end-node rule=2
     return
   pratt-unit spec=0
-  function kind=LLRule rule=3 self=GlobalRule:rule=3:scope=-1 decision=none
+  function rule=3 decision=none
     begin-node rule=3
     expect token=1
     expect token=2

@@ -98,7 +98,7 @@ Its element counts equal the packed HIR collections it was built from, and proje
 <h3>RDPG-CONFORM-004 — Emitted-program referential integrity</h3>
 <ol>
 <li id="RDPG-CONFORM-004(1)" data-kind="clause">
-<p>Every identifier an emitted parser program references — token, token set, decision plan, guard plan (including one reachable only via a virtual suffix), rule, and OP scope — must resolve within that same program.</p>
+<p>Every identifier an emitted parser program references — token, token set, decision plan, guard plan (including one reachable only via a virtual suffix), and rule — must resolve within that same program.</p>
 </li>
 <li id="RDPG-CONFORM-004(2)" data-kind="clause">
 <p>Contract validation must check token tables, split policies, decision-plan coverage, guard-plan coverage, recovery contracts, Pratt call-ref validity, and per-unit contracts, in that order, over a <code>ParserDslProgram</code> view of the emitted sections.</p>

@@ -36,13 +36,13 @@ section Recovery
 section Pratt
 
 section Units
-  function kind=LLRule rule=0 self=GlobalRule:rule=0:scope=-1 decision=none
+  function rule=0 decision=none
     begin-node rule=0
-    call GlobalRule:rule=1:scope=-1
-    optional-expr set=0 call=GlobalRule:rule=1:scope=-1
+    call rule:1
+    optional-expr set=0 call=rule:1
     end-node rule=0
     return
-  function kind=LLRule rule=1 self=GlobalRule:rule=1:scope=-1 decision=0
+  function rule=1 decision=0
     begin-node rule=1
     begin-dispatch plan=0 no-match=[sync:1]
     begin-case-region prod=0

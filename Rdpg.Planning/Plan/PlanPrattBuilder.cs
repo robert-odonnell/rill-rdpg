@@ -34,9 +34,7 @@ public sealed class PlanPrattEmitter(GrammarModel GrammarModel, IReadOnlyDiction
                 planIndex,
                 tableIndex,
                 plan.AtomRule,
-                ResolveCallKind(plan.AtomRule, plan.Spec),
-                GrammarModel.Rules[plan.AtomRule.Value].OPScope,
-                BuildProductionPayload(plan.AtomRule, plan.Spec),
+                BuildProductionPayload(plan.AtomRule),
                 [..prefixOps],
                 [..tokenSuffixes],
                 [..virtualSuffixes],
@@ -102,17 +100,11 @@ public sealed class PlanPrattEmitter(GrammarModel GrammarModel, IReadOnlyDiction
                 continue;
             }
 
-            var rule = GrammarModel.Rules[backingRule.Value];
-            virtualSuffixes.Add(new(
-                backingRule,
-                suffix.Prec,
-                suffix.GuardPlanIndex,
-                ResolveCallKind(backingRule, plan.Spec),
-                rule.OPScope));
+            virtualSuffixes.Add(new(backingRule, suffix.Prec, suffix.GuardPlanIndex));
         }
     }
 
-    private PlanPrattProductionPayload BuildProductionPayload(RuleId ruleId, OPSpecId currentSpec)
+    private PlanPrattProductionPayload BuildProductionPayload(RuleId ruleId)
     {
         if (!bnfByRule.TryGetValue(ruleId.Value, out var bnfRule))
         {
@@ -125,14 +117,14 @@ public sealed class PlanPrattEmitter(GrammarModel GrammarModel, IReadOnlyDiction
         {
             var productionIndex = productionIndices[i];
             var production = bnfRule.Productions[productionIndex];
-            var ops = BuildProductionOps(production, currentSpec);
+            var ops = BuildProductionOps(production);
             productionCases.Add(new PlanDecisionCase(i, PlanCaseActionPipeline.Materialize(ops, PlanCaseContext.DispatchCase)));
         }
 
         return new([.. productionIndices], [.. productionCases]);
     }
 
-    private List<PlanOperation> BuildProductionOps(BnfProduction production, OPSpecId currentSpec)
+    private static List<PlanOperation> BuildProductionOps(BnfProduction production)
     {
         var ops = new List<PlanOperation>();
         for (var i = 0; i < production.Symbols.Count; i++)
@@ -144,13 +136,8 @@ public sealed class PlanPrattEmitter(GrammarModel GrammarModel, IReadOnlyDiction
                     ops.Add(new PlanExpectTok(new(symbol.Id)));
                     break;
                 case SymbolKind.NonTerminal:
-                    {
-                        var ruleId = new RuleId(symbol.Id);
-                        var rule = GrammarModel.Rules[ruleId.Value];
-                        var kind = ResolveCallKind(ruleId, currentSpec);
-                        ops.Add(new PlanCallRule(ruleId, kind, rule.OPScope));
-                        break;
-                    }
+                    ops.Add(new PlanCallRule(new(symbol.Id)));
+                    break;
                 case SymbolKind.Epsilon:
                     break;
             }
@@ -174,14 +161,6 @@ public sealed class PlanPrattEmitter(GrammarModel GrammarModel, IReadOnlyDiction
         }
 
         return new(-1);
-    }
-
-    private PlanCallKind ResolveCallKind(RuleId ruleId, OPSpecId currentSpec)
-    {
-        var rule = GrammarModel.Rules[ruleId.Value];
-        return rule.Scope == RuleScope.OPLocal && rule.OPScope == currentSpec
-            ? PlanCallKind.OPLocalRule
-            : PlanCallKind.GlobalRule;
     }
 }
 

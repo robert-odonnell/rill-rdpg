@@ -53,7 +53,7 @@ A width mismatch means the supplied token and the declared decomposition disagre
     RP --&gt; DE["Intern + dedupe by content"]
     DE --&gt; RE["Reachability filter\n(from start symbol)"]
     RE --&gt; RRS["RecoveryRuleSet table"]
-    RRS --&gt; GATE{"Sync no-match action, or\nmulti-production Pratt/local rule?"}
+    RRS --&gt; GATE{"Sync no-match action, or\nmulti-production Pratt atom?"}
     GATE -- yes --&gt; ERF["EmitRecoveryFunc"]
     GATE -- no --&gt; NONE["no recovery func emitted"]
     ERF --&gt; VAL["EmitProgramContractValidator\n.ValidateRecoveryContracts"]

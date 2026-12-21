@@ -48,12 +48,12 @@ public sealed class EmitProgramContractValidatorTests
     [SnapshotGuardFact]
     public void MissingDecisionPlan_Throws()
     {
-        var (_, parserPlan, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar(DispatchGrammar);
+        var (_, _, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar(DispatchGrammar);
         var sections = program.ToList();
         var decisions = sections.OfType<EmitDecisionsTable>().Single();
         ReplaceFirst(sections, section => section is EmitDecisionsTable, new EmitDecisionsTable([], decisions.Functions));
 
-        var ex = Assert.Throws<InvalidOperationException>(() => EmitProgramContractValidator.Validate(sections, parserPlan));
+        var ex = Assert.Throws<InvalidOperationException>(() => EmitProgramContractValidator.Validate(sections));
         Assert.Contains("missing decision plan id", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -61,7 +61,7 @@ public sealed class EmitProgramContractValidatorTests
     [SnapshotGuardFact]
     public void MissingGuardPlanReferencedByVirtualSuffix_Throws()
     {
-        var (_, parserPlan, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar(GuardGrammar);
+        var (_, _, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar(GuardGrammar);
         var sections = program.ToList();
         var guards = sections.OfType<EmitGuardsTable>().Single();
         ReplaceFirst(
@@ -69,7 +69,7 @@ public sealed class EmitProgramContractValidatorTests
             section => section is EmitGuardsTable,
             new EmitGuardsTable([], guards.GuardNodes, guards.GuardAtoms, guards.GuardPatternDispatch, guards.GuardRules));
 
-        var ex = Assert.Throws<InvalidOperationException>(() => EmitProgramContractValidator.Validate(sections, parserPlan));
+        var ex = Assert.Throws<InvalidOperationException>(() => EmitProgramContractValidator.Validate(sections));
         Assert.Contains("missing guard plan id", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -77,34 +77,34 @@ public sealed class EmitProgramContractValidatorTests
     [SnapshotGuardFact]
     public void OutOfRangeTokenSetReference_Throws()
     {
-        var (_, parserPlan, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar(DispatchGrammar);
+        var (_, _, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar(DispatchGrammar);
         var sections = program.ToList();
         var function = sections.OfType<EmitParserFunction>().First();
         var badFunction = function with
         {
-            Instructions = [.. function.Instructions, new EmitOptionalExpr(999, function.SelfCall)]
+            Instructions = [.. function.Instructions, new EmitOptionalExpr(999, new EmitCallRef(function.RuleId))]
         };
         ReplaceFirst(sections, section => section is EmitParserFunction, badFunction);
 
-        var ex = Assert.Throws<InvalidOperationException>(() => EmitProgramContractValidator.Validate(sections, parserPlan));
+        var ex = Assert.Throws<InvalidOperationException>(() => EmitProgramContractValidator.Validate(sections));
         Assert.Contains("token set id 999", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     // spec: RDPG-CONFORM-004(1), RDPG-CONFORM-004(3), RDPG-CONTRACT-003(1), RDPG-CONTRACT-002
     [SnapshotGuardFact]
-    public void InvalidCallRefScopeOrRule_Throws()
+    public void CallToAMissingRule_Throws()
     {
-        var (_, parserPlan, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar(DispatchGrammar);
+        var (_, _, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar(DispatchGrammar);
         var sections = program.ToList();
         var function = sections.OfType<EmitParserFunction>().First();
         var badFunction = function with
         {
-            SelfCall = new EmitCallRef(function.RuleId, EmitCallKind.OPLocalRule, 1234)
+            Instructions = [.. function.Instructions, new EmitCallRule(new EmitCallRef(999))]
         };
         ReplaceFirst(sections, section => section is EmitParserFunction, badFunction);
 
-        var ex = Assert.Throws<InvalidOperationException>(() => EmitProgramContractValidator.Validate(sections, parserPlan));
-        Assert.Contains("OP scope id", ex.Message, StringComparison.OrdinalIgnoreCase);
+        var ex = Assert.Throws<InvalidOperationException>(() => EmitProgramContractValidator.Validate(sections));
+        Assert.Contains("missing rule id 999", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     private static void ReplaceFirst(IList<EmitSection> sections, Func<EmitSection, bool> predicate, EmitSection replacement)

@@ -20,9 +20,7 @@ public sealed class SynthFactory(IInterner interner, GrammarModel lp)
         int ownerNameTextId,
         SynthKind kind,
         int sourceNodeId,
-        SourceSpan span,
-        RuleScope scope,
-        OPSpecId opScope)
+        SourceSpan span)
     {
         var key = new SynthKey(owner, kind, sourceNodeId);
         if (map.TryGetValue(key, out var existing))
@@ -44,7 +42,7 @@ public sealed class SynthFactory(IInterner interner, GrammarModel lp)
         var name = $"__syn_{interner.Get(ownerNameTextId)}_{kindTxt}_{counter++}";
         var nameTextId = interner.Intern(name);
 
-        var id = builder.AddSyntheticRule(nameTextId, scope, opScope, span);
+        var id = builder.AddSyntheticRule(nameTextId, span);
 
         map[key] = id;
         return id;

@@ -19,7 +19,7 @@ public sealed class EmissionClauseConformanceTests
     [InlineData("virtual-suffix")]
     public void EveryCallFormContributesADependencyEdge(string kind)
     {
-        var call = new EmitCallRef(0, EmitCallKind.GlobalRule, -1);
+        var call = new EmitCallRef(0);
         EmitInstruction instruction = kind switch
         {
             "optional" => new EmitOptionalExpr(0, call),
@@ -29,7 +29,7 @@ public sealed class EmissionClauseConformanceTests
         };
         EmitParserFunction[] functions = [Function(0), Function(1) with { Instructions = [instruction] }];
         var pratt = new EmitPrattSpec(2, kind == "atom" ? 0 : 3,
-            new EmitCallRef(kind == "atom" ? 0 : 3, EmitCallKind.GlobalRule, -1), [], [], [],
+            new EmitCallRef(kind == "atom" ? 0 : 3), [], [], [],
             kind == "token-suffix" ? [new EmitTokenSuffix(0, 10, call)] : [],
             kind == "virtual-suffix" ? [new EmitVirtualSuffix(0, 10, 0, call)] : []);
         if (kind is "atom" or "token-suffix" or "virtual-suffix") functions = [Function(0), Function(3)];
@@ -100,6 +100,6 @@ public sealed class EmissionClauseConformanceTests
     }
 
     private static EmitParserFunction Function(int id, params int[] calls) => new(
-        EmitParserFunctionKind.LLRule, id, new EmitCallRef(id, EmitCallKind.GlobalRule, -1), null,
-        calls.Select(target => (EmitInstruction)new EmitCallRule(new EmitCallRef(target, EmitCallKind.GlobalRule, -1))).ToArray());
+        id, null,
+        calls.Select(target => (EmitInstruction)new EmitCallRule(new EmitCallRef(target))).ToArray());
 }

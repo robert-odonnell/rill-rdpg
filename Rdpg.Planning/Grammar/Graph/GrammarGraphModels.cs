@@ -39,9 +39,7 @@ public sealed record GraphRuleSymbol(
     SourceSpan Span,
     RuleId RuleId,
     int NameTextId,
-    string Name,
-    RuleScope Scope,
-    OPSpecId OPScopeId)
+    string Name)
     : GrammarGraphNode(GraphId, Span);
 
 public sealed record GraphOPSpec(

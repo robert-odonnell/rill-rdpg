@@ -5,7 +5,6 @@ public abstract record EmitSection;
 public sealed record EmitTokensTable(IReadOnlyList<EmitToken> Tokens, IReadOnlyList<EmitSoftToken>? SoftTokens = null) : EmitSection;
 public sealed record EmitNameTable(
     IReadOnlyList<EmitRuleName> Rules,
-    IReadOnlyList<EmitOPScopeName> OPScopeTargets,
     IReadOnlyList<string>? HostNodes = null,
     int StartRule = -1) : EmitSection;
 public sealed record EmitTokenSetsTable(IReadOnlyList<EmitTokenSet> TokenSets) : EmitSection;
@@ -36,7 +35,6 @@ public sealed record EmitToken(int Id, string KindName);
 public sealed record EmitSoftToken(int Token, int Base);
 // `Synthetic` marks a rule rdpg made rather than one the grammar declares.
 public sealed record EmitRuleName(int Id, string Name, bool Synthetic = false);
-public sealed record EmitOPScopeName(int Id, string TargetRuleName);
 public sealed record EmitTokenSet(int Id, IReadOnlyList<int> Tokens);
 public sealed record EmitSplitMode(int Id, string Name);
 public sealed record EmitSplitMapping(
@@ -131,14 +129,10 @@ public sealed record EmitInfixOp(int TokenId, int Prec, bool RightAssociative, i
 public sealed record EmitTokenSuffix(int TokenId, int Prec, EmitCallRef Call);
 public sealed record EmitVirtualSuffix(int RuleId, int Prec, int GuardPlanId, EmitCallRef Call);
 
-public enum EmitParserFunctionKind : byte { LLRule, OPLocalRule }
-public enum EmitCallKind : byte { GlobalRule, OPLocalRule }
-public sealed record EmitCallRef(int RuleId, EmitCallKind Kind, int OPScopeId);
+public sealed record EmitCallRef(int RuleId);
 
 public sealed record EmitParserFunction(
-    EmitParserFunctionKind Kind,
     int RuleId,
-    EmitCallRef SelfCall,
     int? DecisionPlanId,
     IReadOnlyList<EmitInstruction> Instructions) : EmitSection;
 

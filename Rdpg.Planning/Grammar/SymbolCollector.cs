@@ -78,7 +78,7 @@ public sealed class RulesCollector(
 
         var nameTextId = rd.Name.TextId;
         var ruleId = new RuleId(grammarModel.Rules.Count);
-        grammarModel.Rules.Add(new(ruleId, nameTextId, RuleScope.GlobalLL, default, rd.Span));
+        grammarModel.Rules.Add(new(ruleId, nameTextId, rd.Span));
         if (!context.GlobalRuleByName.TryAdd(nameTextId, ruleId))
         {
             diags.Error(rd.Name.Span, "RULE_DUP", $"Duplicate rule '{interner.Get(nameTextId)}'.");

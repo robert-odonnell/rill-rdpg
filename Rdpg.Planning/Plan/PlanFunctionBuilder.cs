@@ -28,7 +28,6 @@ public sealed class PlanFunctionBuilder(PlanDecisionLowerer decisionLowerer, Pla
             }
 
             var rule = ctx.GrammarModel.Rules[ruleId];
-            var kind = rule.Scope == RuleScope.OPLocal ? PlanFunctionKind.OPLocalRule : PlanFunctionKind.LLRule;
             var ops = new List<PlanOperation>();
             var attached = ctx.GrammarModel.RuleLevels.TryGetValue(ruleId, out var level);
             if (attached)
@@ -87,7 +86,7 @@ public sealed class PlanFunctionBuilder(PlanDecisionLowerer decisionLowerer, Pla
                 ops.Add(new PlanSealAt(level));
             }
             ops.Add(new PlanReturn());
-            ctx.Functions.Add(new(kind, rule.Id, [.. ops]));
+            ctx.Functions.Add(new(rule.Id, [.. ops]));
         }
     }
 }

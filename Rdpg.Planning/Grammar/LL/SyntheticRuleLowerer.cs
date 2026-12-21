@@ -132,9 +132,10 @@ public sealed class SyntheticRuleLowerer(GrammarModel grammarModel, IInterner in
         bool appendEpsilonProduction)
     {
         var ownerNameTextId = ownerName.TextId;
-        var scope = opScope.HasValue ? RuleScope.OPLocal : RuleScope.GlobalLL;
-        var spec = opScope ?? default;
-        var synthRule = synthFactory.GetOrCreateSynth(ownerRule, ownerNameTextId, kind, sourceNodeId, sourceSpan, scope, spec);
+        // The rule is global wherever it is made. An entry's guard passes the
+        // entry on only so that a guard inside the rule names that entry's
+        // patterns (RDPG-GRAMMAR-016(5)).
+        var synthRule = synthFactory.GetOrCreateSynth(ownerRule, ownerNameTextId, kind, sourceNodeId, sourceSpan);
 
         if (grammarModel.BnfRules.Any(br => br.Rule.Value == synthRule.Value))
         {

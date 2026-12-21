@@ -32,7 +32,7 @@ public sealed class EmitParserProgramBuilder(ParserPlan parserPlan, IInterner in
         var units = new EmitUnitsSectionBuilder(context, decisions.PlanIndex, prattSpecs).Build();
         items.AddRange(units);
 
-        EmitProgramContractValidator.Validate(items, parserPlan);
+        EmitProgramContractValidator.Validate(items);
         if (lexer is not null)
         {
             items.Add(lexer);
