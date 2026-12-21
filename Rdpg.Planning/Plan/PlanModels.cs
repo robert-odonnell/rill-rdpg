@@ -74,7 +74,6 @@ public record PlanGrammarProduction(PlanGrammarSymbol[] Symbols);
 public record PlanGrammarRule(RuleId Rule, PlanGrammarProduction[] Productions, PlanDispatchPlan? Decision = null, int SplitModeId = -1, bool Sealed = false, int? SealLevel = null);
 public readonly record struct PlanRuleCallMetadata(PlanCallKind Kind, OPSpecId OPScope);
 public record PlanPrattProductionPayload(int[] ProductionIndices, PlanDecisionCase[] ProductionCases);
-public record PlanPrattLocalRule(RuleId Rule, PlanPrattProductionPayload Productions);
 public record PlanPrattExpr(
     RuleId Rule,
     int PlanIndex,
@@ -86,7 +85,6 @@ public record PlanPrattExpr(
     PlanPrefixOp[] PrefixOps,
     PlanTokenSuffixRule[] TokenSuffixes,
     PlanVirtualSuffix[] VirtualSuffixes,
-    PlanPrattLocalRule[] LocalRules,
     bool Leveled = false,
     // Infix tokens with the level their left operand must reach (`@over`).
     (int Token, int Over)[]? InfixOver = null,

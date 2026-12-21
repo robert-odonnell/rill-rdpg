@@ -413,14 +413,6 @@ public sealed class LookaheadSets
             }
         }
 
-        foreach (var group in grammarModel.OPLocalRuleGroups)
-        {
-            foreach (var ruleId in group)
-            {
-                unseenCallers.Add(ruleId.Value);
-            }
-        }
-
         var startRules = grammarModel.RulePolicies.Where(policy => policy.IsStart).Select(policy => policy.Rule.Value).ToHashSet();
 
         // FIRST_k of what follows each call no longer changes. The strings it

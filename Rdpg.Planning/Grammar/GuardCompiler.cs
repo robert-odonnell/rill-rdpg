@@ -326,7 +326,7 @@ public sealed class GuardCompiler
             }
 
             pid = new(compiler.grammarModel.Patterns.Count);
-            var ruleId = compiler.resolver.ResolveRuleInOPScope(specId, internedTextId, ruleRef.Span);
+            var ruleId = compiler.resolver.ResolveRuleGlobal(internedTextId, ruleRef.Span);
             compiler.grammarModel.Patterns.Add(new(pid, internedTextId, specId, ruleId, ruleRef.Span));
             compiler.sym.PatternByName[(specId, internedTextId)] = pid;
             args.Add(new(GuardArgKind.Pattern, pid.Value));

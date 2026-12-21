@@ -158,9 +158,7 @@ public sealed class EbnfToBnfLowerer(
                 break;
 
             case AstRuleRef ruleRef:
-                var rid = opScope.HasValue
-                    ? resolver.ResolveRuleInOPScope(opScope.Value, ruleRef.Identifier.TextId, ruleRef.Span)
-                    : resolver.ResolveRuleGlobal(ruleRef.Identifier.TextId, ruleRef.Span);
+                var rid = resolver.ResolveRuleGlobal(ruleRef.Identifier.TextId, ruleRef.Span);
                 outSyms.Add(new(SymbolKind.NonTerminal, rid.Value, ruleRef.Span));
                 break;
 

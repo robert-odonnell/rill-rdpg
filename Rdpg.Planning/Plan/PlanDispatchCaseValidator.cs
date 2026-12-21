@@ -12,10 +12,6 @@ public static class PlanDispatchCaseValidator
         foreach (var expr in program.PrattExprs)
         {
             ValidateCases(expr.Rule.Value, expr.AtomProductions.ProductionCases, PlanCaseContext.DispatchCase);
-            foreach (var local in expr.LocalRules)
-            {
-                ValidateCases(local.Rule.Value, local.Productions.ProductionCases, PlanCaseContext.DispatchCase);
-            }
         }
     }
 

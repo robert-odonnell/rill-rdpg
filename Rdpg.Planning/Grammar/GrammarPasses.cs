@@ -10,30 +10,7 @@ public sealed class SymbolCollectionPass
     public void Run(GrammarPassContext ctx)
     {
         ctx.Symbols = new SymbolCollector(ctx.Ast, ctx.Interner, ctx.Diags, ctx.GrammarModel).Collect();
-        MaterializeOPLocalRuleGroups(ctx);
         ctx.Resolver = new SymbolResolver(ctx.Symbols, ctx.Interner, ctx.Diags);
-    }
-
-    private static void MaterializeOPLocalRuleGroups(GrammarPassContext ctx)
-    {
-        ctx.GrammarModel.OPLocalRuleGroups.Clear();
-
-        for (var specIndex = 0; specIndex < ctx.GrammarModel.OPSpecs.Count; specIndex++)
-        {
-            var specId = new OPSpecId(specIndex);
-            if (!ctx.Symbols.OPLocalRulesBySpec.TryGetValue(specId, out var members))
-            {
-                ctx.GrammarModel.OPLocalRuleGroups.Add(Array.Empty<RuleId>());
-                continue;
-            }
-
-            var orderedMembers = members
-                .OrderBy(ruleId => ctx.Interner.Get(ctx.GrammarModel.Rules[ruleId.Value].NameTextId), StringComparer.Ordinal)
-                .ThenBy(ruleId => ruleId.Value)
-                .ToArray();
-
-            ctx.GrammarModel.OPLocalRuleGroups.Add(orderedMembers);
-        }
     }
 }
 

@@ -29,8 +29,7 @@ public sealed record PrattPlan(
     IReadOnlyList<PrattOp> InfixOps,
     IReadOnlyList<PrattOp> PostfixOps,
     IReadOnlyList<PrattSuffix> SuffixOps,
-    RuleId AtomRule,
-    IReadOnlyList<PatternId> PatternRules);
+    RuleId AtomRule);
 public enum PrattFixity : byte { Prefix, InfixL, InfixR, Postfix }
 public readonly record struct PrattOp(PrattFixity Fixity, int Prec, TokenId Token, SourceSpan Span, int Over = 0);
 public enum SuffixKind : byte { Token, Virtual }
@@ -118,7 +117,6 @@ public class GrammarModel
 
     // Pratt
     public ModelList<PrattPlan> PrattPlans { get; }
-    public ModelList<IReadOnlyList<RuleId>> OPLocalRuleGroups { get; }
 
     // Guards
     public ModelList<GuardPlan> GuardPlans { get; }
@@ -172,9 +170,8 @@ public class GrammarModel
         PrattPlans = new(this, p => p with
         {
             PrefixOps = Copy(p.PrefixOps), InfixOps = Copy(p.InfixOps), PostfixOps = Copy(p.PostfixOps),
-            SuffixOps = Copy(p.SuffixOps), PatternRules = Copy(p.PatternRules)
+            SuffixOps = Copy(p.SuffixOps)
         });
-        OPLocalRuleGroups = new(this, Copy);
         GuardPlans = new(this, p => p with { Root = CopyGuard(p.Root) });
         GuardRequiredPlans = new(this);
         GuardRequiredPatterns = new(this);

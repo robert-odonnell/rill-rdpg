@@ -50,8 +50,7 @@ public sealed record GraphOPSpec(
     OPSpecId OPSpecId,
     int TargetRuleNameTextId,
     string TargetRuleName,
-    GraphRuleSymbol? TargetRule,
-    IReadOnlyList<GraphRuleSymbol> LocalRules)
+    GraphRuleSymbol? TargetRule)
     : GrammarGraphNode(GraphId, Span);
 
 public sealed record GraphPatternSymbol(

@@ -40,7 +40,6 @@ public sealed class PlanPrattEmitter(GrammarModel GrammarModel, IReadOnlyDiction
                 [..prefixOps],
                 [..tokenSuffixes],
                 [..virtualSuffixes],
-                [..BuildLocalRules(plan)],
                 GrammarModel.LeveledRules.Contains(plan.TargetRule.Value),
                 [.. plan.InfixOps.Where(op => op.Over > 0).Select(op => (op.Token.Value, op.Over))],
                 GrammarModel.LeveledEntries.TryGetValue(plan.TargetRule.Value, out var entry) ? entry : 0,
@@ -111,24 +110,6 @@ public sealed class PlanPrattEmitter(GrammarModel GrammarModel, IReadOnlyDiction
                 ResolveCallKind(backingRule, plan.Spec),
                 rule.OPScope));
         }
-    }
-
-    private List<PlanPrattLocalRule> BuildLocalRules(PrattPlan plan)
-    {
-        if (plan.Spec.Value < 0 || plan.Spec.Value >= GrammarModel.OPLocalRuleGroups.Count)
-        {
-            return [];
-        }
-
-        var localRuleIds = GrammarModel.OPLocalRuleGroups[plan.Spec.Value];
-        var localRules = new List<PlanPrattLocalRule>(localRuleIds.Count);
-        for (var i = 0; i < localRuleIds.Count; i++)
-        {
-            var ruleId = localRuleIds[i];
-            localRules.Add(new PlanPrattLocalRule(ruleId, BuildProductionPayload(ruleId, plan.Spec)));
-        }
-
-        return localRules;
     }
 
     private PlanPrattProductionPayload BuildProductionPayload(RuleId ruleId, OPSpecId currentSpec)

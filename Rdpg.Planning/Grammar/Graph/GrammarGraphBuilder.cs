@@ -118,27 +118,13 @@ public static class GrammarGraphBuilder
                     }
                 }
 
-                var locals = new List<GraphRuleSymbol>();
-                if (spec.Id.Value >= 0 && spec.Id.Value < grammarModel.OPLocalRuleGroups.Count)
-                {
-                    var localRules = grammarModel.OPLocalRuleGroups[spec.Id.Value];
-                    for (var li = 0; li < localRules.Count; li++)
-                    {
-                        if (ruleById.TryGetValue(localRules[li].Value, out var localNode))
-                        {
-                            locals.Add(localNode);
-                        }
-                    }
-                }
-
                 result[i] = new GraphOPSpec(
                     NextId(),
                     spec.Span,
                     spec.Id,
                     spec.TargetRuleNameTextId,
                     interner.Get(spec.TargetRuleNameTextId),
-                    targetRule,
-                    [.. locals]);
+                    targetRule);
             }
 
             return result;

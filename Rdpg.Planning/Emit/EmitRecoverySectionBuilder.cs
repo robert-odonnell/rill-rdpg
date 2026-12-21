@@ -48,14 +48,6 @@ internal sealed class EmitRecoverySectionBuilder(EmitBuildContext context)
             {
                 used.Add(expr.AtomRule);
             }
-
-            foreach (var localRule in expr.LocalRules)
-            {
-                if ((localRule.Productions?.ProductionCases?.Length ?? 0) > 1)
-                {
-                    used.Add(localRule.Rule);
-                }
-            }
         }
 
         return used;

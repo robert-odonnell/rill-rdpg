@@ -88,8 +88,7 @@ public sealed class PrattProcessor(
                 [.. infixOps],
                 [.. postfixOps],
                 [.. suffixOps],
-                atomRule,
-                []));
+                atomRule));
         }
     }
 
@@ -375,7 +374,7 @@ public sealed class PrattProcessor(
             if (!sym.PatternByName.TryGetValue((specId, patNameTextId), out var pid))
             {
                 pid = new(grammarModel.Patterns.Count);
-                var backingRule = TryResolvePatternRule(specId, patNameTextId);
+                var backingRule = TryResolvePatternRule(patNameTextId);
                 grammarModel.Patterns.Add(new(pid, patNameTextId, specId, backingRule, rf.Span));
                 sym.PatternByName[(specId, patNameTextId)] = pid;
             }
@@ -384,7 +383,7 @@ public sealed class PrattProcessor(
                 var existing = grammarModel.Patterns[pid.Value];
                 if (existing.BackingRule.Value < 0)
                 {
-                    var backingRule = TryResolvePatternRule(specId, patNameTextId);
+                    var backingRule = TryResolvePatternRule(patNameTextId);
                     if (backingRule.Value >= 0)
                     {
                         grammarModel.Patterns.Set(pid.Value, existing with { BackingRule = backingRule });
@@ -489,23 +488,10 @@ public sealed class PrattProcessor(
         }
     }
 
-    private RuleId TryResolvePatternRule(OPSpecId specId, int nameTextId)
+    private RuleId TryResolvePatternRule(int nameTextId)
     {
         // A virtual suffix is parsed by the rule of its name.
         return sym.GlobalRuleByName.TryGetValue(nameTextId, out var rule) ? rule : new(-1);
-    }
-
-    private static bool HasAttr(in AstRuleDecl rd, AstAttrName name)
-    {
-        foreach (var a in rd.Attrs)
-        {
-            if (a.Name == name)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
 

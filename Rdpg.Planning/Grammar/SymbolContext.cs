@@ -8,9 +8,7 @@ public sealed class SymbolContext
     public readonly Dictionary<int, TokenId> TokenByLiteral = [];
     public readonly Dictionary<int, RuleId> GlobalRuleByName = [];
     public readonly Dictionary<int, OPSpecId> OPSpecByTargetRuleName = [];
-    public readonly Dictionary<(OPSpecId, int), RuleId> OPLocalRuleByName = [];
     public readonly Dictionary<(OPSpecId, int), PatternId> PatternByName = [];
-    public readonly Dictionary<OPSpecId, List<RuleId>> OPLocalRulesBySpec = [];
     // Every production, by name, as the grammar declares it.
     public readonly Dictionary<int, AstRuleDecl> RuleDeclByName = [];
     // The `@operators` tables by name, and each level by its name: its table and
