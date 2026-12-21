@@ -499,7 +499,7 @@ public sealed class LexerBuilder(IInterner interner, DiagSink diags)
 
         void AddAll(IEnumerable<AstLexAnnotation> annotations)
         {
-            foreach (var annotation in annotations.Where(annotation => annotation.Kind == AstLexAnnotationKind.Error))
+            foreach (var annotation in annotations.Where(annotation => annotation.Kind is AstLexAnnotationKind.Error or AstLexAnnotationKind.Validate))
             {
                 Add(annotation.Names[0]);
             }
@@ -567,6 +567,7 @@ public sealed class LexerBuilder(IInterner interner, DiagSink diags)
     private sealed record Properties
     {
         public int Error { get; init; }
+        public int Validation { get; init; }
         public int KeywordSet { get; init; } = -1;
         public int Ahead { get; init; } = -1;
         public bool AheadNegated { get; init; }
@@ -659,7 +660,7 @@ public sealed class LexerBuilder(IInterner interner, DiagSink diags)
         {
             var isCondition = annotation.Kind is AstLexAnnotationKind.Ahead or AstLexAnnotationKind.After
                 or AstLexAnnotationKind.Depth or AstLexAnnotationKind.Bof;
-            if ((isCondition || annotation.Kind is AstLexAnnotationKind.Error or AstLexAnnotationKind.Keywords) &&
+            if ((isCondition || annotation.Kind is AstLexAnnotationKind.Error or AstLexAnnotationKind.Validate or AstLexAnnotationKind.Keywords) &&
                 !seen.Add(annotation.Kind))
             {
                 Error(annotation.Span, "LEX_ANNOTATION_BAD", "An alternative carries at most one annotation of each kind.");
@@ -674,6 +675,9 @@ public sealed class LexerBuilder(IInterner interner, DiagSink diags)
 
             switch (annotation.Kind)
             {
+                case AstLexAnnotationKind.Validate:
+                    properties = properties with { Validation = ErrorCode(annotation.Names[0]) };
+                    break;
                 case AstLexAnnotationKind.Error:
                     properties = properties with { Error = ErrorCode(annotation.Names[0]) };
                     break;
@@ -1036,8 +1040,8 @@ public sealed class LexerBuilder(IInterner interner, DiagSink diags)
         int RuntimeId(Alternative alternative)
         {
             var p = alternative.Properties;
-            var entry = new EmitLexAlternative(alternative.Token, p.Error, p.KeywordSet, p.Ahead, p.AheadNegated, p.After, p.AfterNegated, p.DepthZero, p.Bof, p.Actions);
-            var key = $"{entry.TokenId}|{entry.Error}|{entry.KeywordSet}|{entry.Ahead}|{entry.AheadNegated}|{entry.After}|{entry.AfterNegated}|{entry.DepthZero}|{entry.Bof}|" +
+            var entry = new EmitLexAlternative(alternative.Token, p.Error, p.KeywordSet, p.Ahead, p.AheadNegated, p.After, p.AfterNegated, p.DepthZero, p.Bof, p.Actions) { Validation = p.Validation };
+            var key = $"{entry.TokenId}|{entry.Error}|{entry.Validation}|{entry.KeywordSet}|{entry.Ahead}|{entry.AheadNegated}|{entry.After}|{entry.AfterNegated}|{entry.DepthZero}|{entry.Bof}|" +
                 string.Join(';', entry.Actions.Select(action => $"{action.Kind}:{action.Mode}"));
             if (!runtimeIds.TryGetValue(key, out var id))
             {

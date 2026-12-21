@@ -65,7 +65,7 @@ public sealed record AstSplitDecl(int NodeId, SourceSpan Span, AstIdentifier Mod
 
 public sealed record AstRuleDecl(int NodeId, SourceSpan Span, AstIdentifier Name, IReadOnlyList<AstAttr> Attrs, AstLLExpr? RhsExpr, AstGuard? Guard = null) : AstNode(NodeId, Span);
 
-public enum AstAttrName : byte { Start, OP, First, Recover, Pattern, Atom, LL, Split, Virtual, Sealed, Leveled }
+public enum AstAttrName : byte { Start, OP, First, Recover, Pattern, Atom, LL, Split, Virtual, Sealed, Leveled, Expected, Reject }
 
 public sealed record AstAttr(int NodeId, SourceSpan Span, AstAttrName Name, IReadOnlyList<AstAttrArg> Args) : AstNode(NodeId, Span);
 

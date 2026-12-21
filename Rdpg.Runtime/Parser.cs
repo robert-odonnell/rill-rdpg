@@ -29,6 +29,7 @@ public abstract class Parser<TToken, TNode>
     private int nextRun;
     private int guardDepth;
     private int lastConsumedEnd;
+    private int failures;
     private bool endConsumed;
 
     // Set when a `@sealed` rule finishes, and cleared by the next token the
@@ -164,6 +165,24 @@ public abstract class Parser<TToken, TNode>
         sink.StartNodeAt(mark.FirstChild, Raw(kind), mark.Start);
     }
 
+    // Called by the consuming parser only. Probing a guarded alternative does
+    // not open nodes and cannot publish a rejection from a speculative match.
+    protected void SetDiagnostic(int code, string message, bool reject)
+    {
+        var view = Peek(0);
+        open[^1] = open[^1] with { Diagnostic = new(code, message, reject, Event(view, view.Kind), failures) };
+    }
+
+    // Preserve the expected token or set even when a grammar supplies the
+    // wording of a direct expectation (RDPG-RECOVERY-016(1), (3)).
+    private void ReportFailure(ParseProblem problem)
+    {
+        failures++;
+        if (open.Count > 0 && open[^1].Diagnostic is { Reject: false } diagnostic)
+            problem = problem with { Code = diagnostic.Code, Message = diagnostic.Message };
+        sink.Problem(problem);
+    }
+
     protected void Exit(TNode kind)
     {
         if (open.Count == 0 || open[^1].Kind != Raw(kind))
@@ -171,6 +190,18 @@ public abstract class Parser<TToken, TNode>
 
         var node = open[^1];
         open.RemoveAt(open.Count - 1);
+        // A rule that needed recovery did not match the rejected form.
+        if (node.Diagnostic is { Reject: true } diagnostic && diagnostic.FailuresAtEntry == failures)
+        {
+            // An empty match diagnoses the lookahead (or the zero-width EOF).
+            var first = diagnostic.First;
+            sink.Problem(new ParseProblem(ProblemKind.Rejected, [], first)
+            {
+                Code = diagnostic.Code,
+                Message = diagnostic.Message,
+                Length = lastConsumedEnd > first.Start ? lastConsumedEnd - first.Start : first.Length
+            });
+        }
         sink.FinishNode(Math.Max(node.Start, lastConsumedEnd));
     }
 
@@ -186,7 +217,7 @@ public abstract class Parser<TToken, TNode>
             return;
         }
 
-        sink.Problem(new ParseProblem(ProblemKind.ExpectedToken, [expected], Event(view, view.Kind)));
+        ReportFailure(new ParseProblem(ProblemKind.ExpectedToken, [expected], Event(view, view.Kind)));
         if (expected == EndOfInput)
         {
             // What follows the start rule is skipped so every token is reported.
@@ -286,7 +317,7 @@ public abstract class Parser<TToken, TNode>
     {
         var kinds = Raw(expected);
         var view = Peek(0);
-        sink.Problem(new ParseProblem(ProblemKind.NoAlternative, kinds, Event(view, view.Kind)));
+        ReportFailure(new ParseProblem(ProblemKind.NoAlternative, kinds, Event(view, view.Kind)));
         sink.Missing(MissingKind.Production, kinds, view.Start);
         AddChild();
     }
@@ -639,5 +670,10 @@ public abstract class Parser<TToken, TNode>
         bool NewlineBefore,
         SplitMapping? Mapping);
 
-    private readonly record struct OpenNode(ushort Kind, int Start, int Children, int Id);
+    private sealed record RuleDiagnostic(int Code, string Message, bool Reject, TokenEvent First, int FailuresAtEntry);
+
+    private readonly record struct OpenNode(ushort Kind, int Start, int Children, int Id)
+    {
+        public RuleDiagnostic? Diagnostic { get; init; }
+    }
 }

@@ -8,7 +8,7 @@ namespace Rdpg.Core.Parsing;
 public sealed partial class Parser
 {
     private static readonly string[] LexAnnotationKeywords =
-        ["@keywords", "@error", "@push", "@pop", "@open", "@close", "@ahead", "@after", "@depth", "@bof"];
+        ["@keywords", "@error", "@validate", "@push", "@pop", "@open", "@close", "@ahead", "@after", "@depth", "@bof"];
 
     private AstLexerBlock ParseLexerBlock(int start)
     {
@@ -251,12 +251,18 @@ public sealed partial class Parser
                 return new AstLexAnnotation(NextNodeId(), SpanFrom(start), AstLexAnnotationKind.Keywords, [.. groups]);
             }
             case "@error":
+            case "@validate":
             case "@push":
             {
                 Expect("(");
                 var name = AddIdentifier(ExpectPlainIdentifier());
                 Expect(")");
-                var kind = keyword == "@error" ? AstLexAnnotationKind.Error : AstLexAnnotationKind.Push;
+                var kind = keyword switch
+                {
+                    "@error" => AstLexAnnotationKind.Error,
+                    "@validate" => AstLexAnnotationKind.Validate,
+                    _ => AstLexAnnotationKind.Push,
+                };
                 return new AstLexAnnotation(NextNodeId(), SpanFrom(start), kind, [name]);
             }
             case "@ahead":

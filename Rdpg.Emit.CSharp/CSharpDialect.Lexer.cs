@@ -152,6 +152,8 @@ internal sealed partial class CSharpDialect
         var kind = alternative.TokenId < 0 ? "0" : RawToken(alternative.TokenId);
         var line = $"new({kind}, {alternative.Error}, {alternative.KeywordSet}, {alternative.Ahead}, {alternative.After}, " +
             $"{(conditions.Count == 0 ? "LexConditions.None" : string.Join(" | ", conditions))}, {actions})";
+        if (alternative.Validation != 0)
+            line += $" {{ Validation = {alternative.Validation} }}";
         return alternative.TokenId < 0 ? line + " /* trivia */" : line;
     }
 

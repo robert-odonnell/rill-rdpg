@@ -9,6 +9,7 @@ public abstract record PlanOptionalRule(RuleId Rule) : PlanOperation;
 public record PlanMarkNode(RuleId Rule) : PlanOperation;
 public record PlanCommitNode(RuleId Rule) : PlanOperation;
 public record PlanSeal : PlanOperation;
+public record PlanRuleDiagnostic(int Code, string Message, bool Reject) : PlanOperation;
 public record PlanBeginSplit(int SplitModeId) : PlanOperation;
 public record PlanEndSplit : PlanOperation;
 public record PlanExpectTok(TokenId Token) : PlanOperation;

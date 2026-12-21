@@ -30,6 +30,13 @@ public sealed class PlanFunctionBuilder(PlanDecisionLowerer decisionLowerer, Pla
             var rule = ctx.GrammarModel.Rules[ruleId];
             var kind = rule.Scope == RuleScope.OPLocal ? PlanFunctionKind.OPLocalRule : PlanFunctionKind.LLRule;
             var ops = new List<PlanOperation> { new PlanMarkNode(rule.Id) };
+            if (ctx.GrammarModel.RuleDiagnostics.TryGetValue(ruleId, out var diagnostic))
+            {
+                // The grammar lexer decodes escapes and keeps the enclosing quotes.
+                var message = ctx.Interner.Get(diagnostic.MessageTextId)[1..^1];
+                ops.Add(new PlanRuleDiagnostic(diagnostic.Code, message, diagnostic.Reject));
+            }
+
             if (ctx.GrammarModel.RuleSplitScopes.TryGetValue(ruleId, out var splitMode) && splitMode.Value >= 0)
             {
                 ops.Add(new PlanBeginSplit(splitMode.Value));

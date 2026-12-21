@@ -139,6 +139,7 @@ public sealed record EmitBeginNode(int RuleId) : EmitInstruction;
 public sealed record EmitEndNode(int RuleId) : EmitInstruction;
 // The rule just parsed is `@sealed`: no operator continues it (RDPG-CONTRACT-013(4)).
 public sealed record EmitSeal : EmitInstruction;
+public sealed record EmitRuleDiagnostic(int Code, string Message, bool Reject) : EmitInstruction;
 public sealed record EmitBeginSplit(int SplitModeId) : EmitInstruction;
 public sealed record EmitEndSplit : EmitInstruction;
 public sealed record EmitExpectToken(int TokenId) : EmitInstruction;

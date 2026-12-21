@@ -213,6 +213,16 @@ public sealed class GrammarExtensionConformanceTests
         }
     }
 
+    [Theory]
+    [InlineData("@expected(0, \"Expected.\")", "RULE_DIAGNOSTIC_ARG")]
+    [InlineData("@reject(1)", "RULE_DIAGNOSTIC_ARG")]
+    [InlineData("@reject(1, \"Bad.\") @expected(2, \"Expected.\")", "RULE_DIAGNOSTIC_DUPLICATE")]
+    public void DiagnosticAttributesRequireOneCodeAndMessage(string attributes, string error)
+    {
+        var (_, diagnostics, _) = Analyze($"@ll {{ Start @start {attributes} = $A ; }}");
+        Assert.Contains(diagnostics.Items, diagnostic => diagnostic.Code == error);
+    }
+
     private static string TokenName(GrammarModel model, StringInterner interner, int token) =>
         interner.Get(model.Tokens[token].KindNameTextId);
 

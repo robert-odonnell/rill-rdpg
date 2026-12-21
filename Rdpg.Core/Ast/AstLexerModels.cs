@@ -72,9 +72,10 @@ public enum AstLexAnnotationKind : byte
     After,
     Depth,
     Bof,
+    Validate,
 }
 
-// Names holds @keywords' groups, @error's code, @push's mode, or @after's
+// Names holds @keywords' groups, @error's or @validate's code, @push's mode, or @after's
 // token set; Class holds @ahead's code units; Number holds @depth's argument.
 public sealed record AstLexAnnotation(
     int NodeId,

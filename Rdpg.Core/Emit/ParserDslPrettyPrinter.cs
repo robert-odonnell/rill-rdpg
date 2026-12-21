@@ -216,6 +216,10 @@ public static class ParserDslPrettyPrinter
             case EmitBeginNode begin:
                 sb.Append($"begin-node rule={begin.RuleId}");
                 break;
+            case EmitRuleDiagnostic diagnostic:
+                sb.Append(diagnostic.Reject ? "reject" : "expected");
+                sb.Append($" code={diagnostic.Code} message={diagnostic.Message}");
+                break;
             case EmitEndNode end:
                 sb.Append($"end-node rule={end.RuleId}");
                 break;
