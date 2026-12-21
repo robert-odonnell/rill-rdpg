@@ -9,6 +9,17 @@
   Literal
   {
     Identifier: Identifier;
+    Number: Num;
+  }
+
+  Punctuation
+  {
+    "+": Plus;
+    "*": Star;
+    "(": OpenParen;
+    ")": CloseParen;
+    "[": OpenBracket;
+    "]": CloseBracket;
   }
 }
 
@@ -22,13 +33,20 @@
 Module @start = { Decl }@loop, $EndOfInput ;
 
 Decl = "class", $Identifier | "fn", $Identifier ;
-
+// The expression entry, over every level.
 Expr @op(Expressions) = Operand ;
-Operand = $Identifier ;
+// An entry with no postfix operators and no multiplication.
+Short @op(Expressions) @below(postfix) @except("*") = Operand ;
+// An entry entered at multiplication, without indexing.
+Tail @op(Expressions) @attach(multiplicative) @except(IndexSuffix) = Operand ;
+Operand = $Identifier | $Number ;
+Lambda @attach(additive) = "fn", Expr ;
 
 @operators Expressions
 {
   @level additive { @left: "+"; }
+  // Multiplication holds its left operand to the additive level.
+  @level multiplicative { @left @over(additive): "*"; }
   @level postfix
   {
     @suffix: CallSuffix;

@@ -61,7 +61,37 @@ public sealed class TokenAndOperatorSymbolTests
             .OrderBy(q => q, StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(["sample.@operators.Expressions.additive", "sample.@operators.Expressions.postfix"], levels);
+        Assert.Equal(
+            [
+                "sample.@operators.Expressions.additive",
+                "sample.@operators.Expressions.multiplicative",
+                "sample.@operators.Expressions.postfix",
+            ],
+            levels);
+    }
+
+    [Fact]
+    public void Operator_tables_become_symbols_that_count_their_levels()
+    {
+        var table = Assert.Single(Symbols(), s => s.Kind == "operator-table");
+
+        Assert.Equal("Expressions", table.Name);
+        Assert.Equal("sample.@operators.Expressions", table.QualifiedName);
+        Assert.Equal("@operators Expressions { 3 levels }", table.Signature);
+    }
+
+    [Fact]
+    public void A_declaration_ends_at_its_own_last_token_not_at_the_next_ones_comment()
+    {
+        // rdpg spans run to the next token's start, which takes in the comment that leads the
+        // next declaration.
+        var additive = Assert.Single(Symbols(), s => s.Name == "Expressions@additive");
+        Assert.Equal(additive.StartLine, additive.EndLine);
+        Assert.Equal("@level additive { @left: \"+\"; }", additive.Signature);
+
+        var decl = Assert.Single(Symbols(), s => s.Name == "Decl");
+        Assert.Equal(decl.StartLine, decl.EndLine);
+        Assert.Equal("Decl = \"class\", $Identifier | \"fn\", $Identifier ;", decl.Signature);
     }
 
     [Fact]

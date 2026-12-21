@@ -37,6 +37,13 @@ internal static class GrammarNames
         $"{grammarStem}.@split.{mode}.{RefDiscriminator(composite, interner)}";
 
     /// <summary>
+    /// An operator table is identified by its name, which the grammar declares once
+    /// (`@operators Expressions { ... }`); its levels' names nest under it.
+    /// </summary>
+    public static string Table(string grammarStem, string table) =>
+        $"{grammarStem}.@operators.{table}";
+
+    /// <summary>
     /// A precedence level is identified by its table and its name, which the grammar declares
     /// once (`@operators Expressions { @level additive { ... } }`).
     /// </summary>

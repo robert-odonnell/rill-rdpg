@@ -51,7 +51,7 @@ public sealed class SourceTextTests
     }
 
     [Fact]
-    public void Trim_trailing_whitespace_shrinks_a_span_to_its_real_extent()
+    public void Trim_trailing_trivia_shrinks_a_span_to_its_real_extent()
     {
         // Rdpg spans run to the next token's start, so a declaration's span swallows the newline
         // and indentation after it. Hashing that trivia would make a declaration's SourceHash
@@ -59,17 +59,41 @@ public sealed class SourceTextTests
         const string src = "A = X ;\n\n  B = Y ;";
         var text = new SourceText(src);
 
-        var trimmed = text.TrimTrailingWhitespace(new SourceSpan(0, src.IndexOf('B')));
+        var trimmed = text.TrimTrailingTrivia(new SourceSpan(0, src.IndexOf('B')));
 
         Assert.Equal("A = X ;", text.Slice(trimmed));
         Assert.Equal(1, text.LineOf(trimmed.End));
     }
 
     [Fact]
-    public void Trim_trailing_whitespace_tolerates_an_all_whitespace_span()
+    public void Trim_trailing_trivia_drops_the_comments_after_the_last_token()
     {
-        var text = new SourceText("   \n  ");
-        var trimmed = text.TrimTrailingWhitespace(new SourceSpan(0, 6));
+        // The next declaration's leading comment lies between this one's last token and the
+        // next token, so the untrimmed span takes it in.
+        const string src = "A = X ; /* tail */\n// about B\n// more\nB = Y ;";
+        var text = new SourceText(src);
+
+        var trimmed = text.TrimTrailingTrivia(new SourceSpan(0, src.IndexOf('B')));
+
+        Assert.Equal("A = X ;", text.Slice(trimmed));
+    }
+
+    [Fact]
+    public void Trim_trailing_trivia_keeps_comment_markers_inside_a_string()
+    {
+        const string src = "A = \"//\", \"/*\" ;\n// next\n";
+        var text = new SourceText(src);
+
+        var trimmed = text.TrimTrailingTrivia(new SourceSpan(0, src.Length));
+
+        Assert.Equal("A = \"//\", \"/*\" ;", text.Slice(trimmed));
+    }
+
+    [Fact]
+    public void Trim_trailing_trivia_tolerates_an_all_trivia_span()
+    {
+        var text = new SourceText("   \n  // only a comment\n");
+        var trimmed = text.TrimTrailingTrivia(new SourceSpan(0, text.Slice(new SourceSpan(0, 100)).Length));
 
         Assert.Equal(0, trimmed.Length);
         Assert.Equal("", text.Slice(trimmed));

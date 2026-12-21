@@ -23,4 +23,5 @@ public static class SymbolKinds
     public const string Token = "token";
     public const string SplitDecl = "split-decl";
     public const string PrecLevel = "prec-level";
+    public const string OperatorTable = "operator-table";
 }

@@ -55,6 +55,66 @@ public sealed class EdgeExtractionTests
             && e.TargetKey == Key("grammar-rule", "sample.CallSuffix"));
     }
 
+    private static bool Has(string kind, string sourceKind, string source, string targetKind, string target) =>
+        File_().Edges.Any(e =>
+            e.Kind == kind
+            && e.SourceKey == Key(sourceKind, source)
+            && e.TargetKey == Key(targetKind, target));
+
+    [Fact]
+    public void A_token_reference_names_the_token_whose_key_it_spells()
+    {
+        // `Number: Num;` is referred to as `$Number`; the symbol is named by its kind.
+        Assert.True(Has("references-token", "grammar-rule", "sample.Operand", "token", "sample.@tokens.Literal.Num"));
+    }
+
+    [Fact]
+    public void An_operator_entry_calls_its_table()
+    {
+        Assert.True(Has("calls", "grammar-rule", "sample.Expr", "operator-table", "sample.@operators.Expressions"));
+        Assert.True(Has("calls", "grammar-rule", "sample.Short", "operator-table", "sample.@operators.Expressions"));
+    }
+
+    [Fact]
+    public void A_table_declares_each_of_its_levels()
+    {
+        foreach (var level in new[] { "additive", "multiplicative", "postfix" })
+        {
+            Assert.True(Has(
+                "declares", "operator-table", "sample.@operators.Expressions",
+                "prec-level", $"sample.@operators.Expressions.{level}"));
+        }
+    }
+
+    [Fact]
+    public void An_entrys_attach_and_below_reference_the_levels_they_name()
+    {
+        Assert.True(Has("references-level", "grammar-rule", "sample.Tail", "prec-level", "sample.@operators.Expressions.multiplicative"));
+        Assert.True(Has("references-level", "grammar-rule", "sample.Short", "prec-level", "sample.@operators.Expressions.postfix"));
+    }
+
+    [Fact]
+    public void A_rules_attach_references_its_level()
+    {
+        Assert.True(Has("references-level", "grammar-rule", "sample.Lambda", "prec-level", "sample.@operators.Expressions.additive"));
+    }
+
+    [Fact]
+    public void An_over_references_the_level_it_holds_the_left_operand_to()
+    {
+        Assert.True(Has(
+            "references-level", "prec-level", "sample.@operators.Expressions.multiplicative",
+            "prec-level", "sample.@operators.Expressions.additive"));
+    }
+
+    [Fact]
+    public void An_entrys_except_names_the_tokens_and_suffix_rules_it_drops()
+    {
+        Assert.True(Has("excepts", "grammar-rule", "sample.Short", "token", "sample.@tokens.Punctuation.Star"));
+        Assert.True(Has("excepts", "grammar-rule", "sample.Tail", "grammar-rule", "sample.IndexSuffix"));
+        Assert.False(Has("calls", "grammar-rule", "sample.Tail", "grammar-rule", "sample.IndexSuffix"));
+    }
+
     [Fact]
     public void Edges_are_deduplicated_within_a_file()
     {
@@ -81,7 +141,16 @@ public sealed class EdgeExtractionTests
         var file = GrammarIndexer.IndexFile(
             "rill-compiler", Fixtures.Root, Fixtures.Path("dangling-ref.ebnf"));
 
-        Assert.Empty(file.Edges);
+        Assert.DoesNotContain(file.Edges, e => e.Kind == "calls");
         Assert.Contains(file.Warnings, w => w.Contains("Missing", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void An_unresolved_name_warns_once_however_often_it_is_used()
+    {
+        var file = GrammarIndexer.IndexFile(
+            "rill-compiler", Fixtures.Root, Fixtures.Path("dangling-ref.ebnf"));
+
+        Assert.Single(file.Warnings, w => w.Contains("'Missing'", StringComparison.Ordinal));
     }
 }

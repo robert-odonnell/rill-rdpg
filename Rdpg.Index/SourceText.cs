@@ -1,4 +1,5 @@
 using System.Text;
+using Rdpg.Core.Parsing;
 using Rdpg.Core.Text;
 
 namespace Rdpg.Index;
@@ -41,22 +42,27 @@ public sealed class SourceText
     }
 
     /// <summary>
-    /// <paramref name="span"/> with trailing whitespace removed.
+    /// <paramref name="span"/> cut back to the end of its own last token.
     ///
     /// Rdpg's AST spans run to the start of the NEXT token, so a declaration's span swallows the
-    /// newline and indentation that follow it. Left alone that inflates EndLine (a one-line token
-    /// definition reports two) and, more importantly, folds inter-declaration whitespace into the
-    /// hashed slice - so reindenting the blank line between two productions would change the
-    /// earlier one's SourceHash and spuriously stale every rule link pinned to it.
+    /// whitespace and the comments between it and the next declaration - often the next one's
+    /// leading comment. Left alone that inflates EndLine (a one-line token definition reports
+    /// two), puts the comment in the signature, and folds the text between declarations into the
+    /// hashed slice, so editing the comment above one production would change the previous one's
+    /// SourceHash and spuriously stale every rule link pinned to it. The span is lexed with
+    /// rdpg's own lexer, which skips exactly the trivia the grammar language defines
+    /// (RDPG-GRAMMAR-002(1)).
     /// </summary>
-    public SourceSpan TrimTrailingWhitespace(SourceSpan span)
+    public SourceSpan TrimTrailingTrivia(SourceSpan span)
     {
         var start = Math.Clamp(span.Start, 0, _text.Length);
         var end = Math.Clamp(span.End, start, _text.Length);
-        while (end > start && char.IsWhiteSpace(_text[end - 1]))
-            end--;
+        var lexer = new Lexer(_text.AsMemory(start, end - start), new StringInterner());
+        var last = 0;
+        for (var token = lexer.Next(); token is not EndOfFileToken; token = lexer.Next())
+            last = token.Span.End;
 
-        return new SourceSpan(start, end - start);
+        return new SourceSpan(start, last);
     }
 
     /// <summary>
