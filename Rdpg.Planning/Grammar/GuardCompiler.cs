@@ -286,8 +286,10 @@ public sealed class GuardCompiler
             }
 
             var internedTextId = compiler.interner.Intern(text);
-            // A `@pattern` rule becomes a pattern of the entry whose guard names it.
-            if (!compiler.sym.PatternByName.ContainsKey((specId, internedTextId))
+            // RDPG-GRAMMAR-016(5): a `@pattern` rule becomes a pattern of the entry
+            // whose guard names it. A guard outside any entry has no patterns.
+            if (specId.Value >= 0
+                && !compiler.sym.PatternByName.ContainsKey((specId, internedTextId))
                 && compiler.sym.RuleDeclByName.TryGetValue(internedTextId, out var decl)
                 && decl.Attrs.Any(attr => attr.Name == AstAttrName.Pattern)
                 && compiler.sym.GlobalRuleByName.TryGetValue(internedTextId, out var ruleId))

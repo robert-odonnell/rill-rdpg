@@ -157,6 +157,23 @@ public sealed class OperatorEntryGrammarTests
         Assert.Single(diags.Items, d => d.Code == "REF_UNK_TOKEN");
     }
 
+    // spec: RDPG-GRAMMAR-016(5)
+    [Theory]
+    // A virtual suffix's guard is compiled for each entry that selects it: the
+    // `@pattern` rule becomes a pattern of that entry.
+    [InlineData("Probe @op(Expressions) = Atom ;", "@try(%Pat)", false)]
+    // A guard outside any entry has no patterns.
+    [InlineData("Probe @guard { @try(%Pat) } = Atom ;", "@any(\"as\")", true)]
+    public void OnlyAnEntrysGuardNamesAPattern(string entry, string castGuard, bool refused)
+    {
+        var source = Grammar(entry).Replace("@any(\"as\")", castGuard, StringComparison.Ordinal) + "\nPat @pattern = \"as\" ;";
+        var (_, _, _, _, diags) = TestPipelineHelpers.RunFrontEnd(source);
+        if (refused)
+            Assert.Contains(diags.Items, d => d.Code == "REF_UNK_PAT" && d.Severity == DiagSeverity.Error);
+        else
+            Assert.DoesNotContain(diags.Items, d => d.Severity == DiagSeverity.Error);
+    }
+
     // spec: RDPG-GRAMMAR-016(6)
     [Theory]
     [InlineData("@below(unary)")]

@@ -62,7 +62,9 @@ public sealed class SymbolResolver(SymbolContext sym, IInterner interner, DiagSi
             return pid;
         }
 
-        diags.Error(span, "REF_UNK_PAT", $"Unknown pattern '%{strippedText}': no @pattern rule or virtual suffix of this entry's table has that name.");
+        diags.Error(span, "REF_UNK_PAT", spec.Value < 0
+            ? $"Unknown pattern '%{strippedText}': a guard outside an operator entry has no patterns."
+            : $"Unknown pattern '%{strippedText}': no @pattern rule or virtual suffix of this entry's table has that name.");
         return default;
     }
 

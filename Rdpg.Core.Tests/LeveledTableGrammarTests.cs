@@ -301,13 +301,47 @@ public sealed class LeveledTableGrammarTests
     [InlineData("""
         Start @start = Outer, $EndOfInput ; Outer @op(Outer) = Inner ; Inner @op(Inner) = Atom ; Lead = Form ;
         @operators Outer @leveled { @level assignment { @left: "+"; } }
-        @operators Inner @leveled { @level postfix { @postfix: "!"; } } Atom = Lead | $A ; Form @attach(assignment) = "(", ")" ;
+        @operators Inner @leveled { @level postfix { @postfix: "!"; } } Atom = Lead | $A ; Form @attach(postfix) = "(", ")" ;
         """, false)]
     public void AnAttachedRuleMustBeAbleToBeginTheOperandOfALeveledTable(string body, bool refused)
     {
         var (_, _, _, _, diags) = TestPipelineHelpers.RunFrontEnd(Tokens + body);
         if (refused)
             Assert.Contains(diags.Items, d => d.Code == "LEVEL_NOT_OPERAND" && d.Severity == DiagSeverity.Error);
+        else
+            Assert.DoesNotContain(diags.Items, d => d.Severity == DiagSeverity.Error);
+    }
+
+    // spec: RDPG-GRAMMAR-015(4)
+    [Theory]
+    // A rule read by an entry of another table: the innermost @leveled entry reads it.
+    [InlineData("""
+        Start @start = Outer, $EndOfInput ; Outer @op(Outer) = Inner ; Inner @op(Inner) = Atom ; Lead = Form ;
+        @operators Outer @leveled { @level assignment { @left: "+"; } }
+        @operators Inner @leveled { @level postfix { @postfix: "!"; } } Atom = Lead | $A ; Form @attach(assignment) = "(", ")" ;
+        """, true)]
+    // An entry attached to a level of its own table, read as the operand of another table's entry.
+    [InlineData("""
+        Start @start = Outer, $EndOfInput ; Outer @op(Outer) = Inner ; Inner @op(Inner) @attach(postfix) = Atom ;
+        @operators Outer @leveled { @level assignment { @left: "+"; } }
+        @operators Inner @leveled { @level prefix { @prefix: "!"; } @level postfix { @postfix: "!"; } } Atom = $A ;
+        """, true)]
+    // An entry of a table that is not @leveled reads no level, so the @leveled entry around it reads the rule.
+    [InlineData("""
+        Start @start = Outer, $EndOfInput ; Outer @op(Outer) = Inner ; Inner @op(Inner) = Atom ;
+        @operators Outer @leveled { @level assignment { @left: "+"; } }
+        @operators Inner { @level postfix { @postfix: "!"; } } Atom = Form | $A ; Form @attach(assignment) = "(", ")" ;
+        """, false)]
+    // An entry read as the operand of another entry of its own table.
+    [InlineData("""
+        Start @start = Expr, $EndOfInput ; Expr @op(Expr) = Unary ; Unary @op(Expr) @attach(prefix) = Atom ;
+        @operators Expr @leveled { @level assignment { @left: "+"; } @level prefix { @prefix: "!"; } } Atom = $A ;
+        """, false)]
+    public void AnAttachedLevelIsALevelOfTheTableWhoseEntryReadsIt(string body, bool refused)
+    {
+        var (_, _, _, _, diags) = TestPipelineHelpers.RunFrontEnd(Tokens + body);
+        if (refused)
+            Assert.Contains(diags.Items, d => d.Code == "LEVEL_NOT_IN_TABLE" && d.Severity == DiagSeverity.Error);
         else
             Assert.DoesNotContain(diags.Items, d => d.Severity == DiagSeverity.Error);
     }

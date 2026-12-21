@@ -304,7 +304,9 @@ A form that TypeScript reads only as a whole assignment expression, such as an a
 <li id="RDPG-GRAMMAR-015(3)" data-kind="clause"><code>@attach(name)</code> on an entry of a <code>@leveled</code> operator table (RDPG-GRAMMAR-014, RDPG-GRAMMAR-016) makes a reference to the entry enter it at the named binding power: the entry selects no level looser than the named one, and its operand is read at that level.
 On an entry of a table that is not <code>@leveled</code> it is an <code>ATTACH_NOT_LEVELED</code> error.</li>
 <li id="RDPG-GRAMMAR-015(4)" data-kind="clause">A rule that declares <code>@attach</code> must be able to begin the operand of an entry of a <code>@leveled</code> table: be that entry's operand, or lead one of the operand's productions, or lead a rule that does, and so on.
-A rule nothing reads there would carry a level that never applies, and is a <code>LEVEL_NOT_OPERAND</code> error.</li>
+A rule nothing reads there would carry a level that never applies, and is a <code>LEVEL_NOT_OPERAND</code> error.
+The level an <code>@attach</code> names, on a rule or on an entry, must be a level of the table of every entry that reads the rule as an operand, since it is compared with that table's binding powers; a level of another table is a <code>LEVEL_NOT_IN_TABLE</code> error.
+The entry that reads an operand is the innermost <code>@leveled</code> entry whose operand the rule begins: a <code>@leveled</code> entry reads its own operand, and an entry of a table that is not <code>@leveled</code> reads no level, so the entry around it reads the operand.</li>
 </ol>
 </section>
 <section id="RDPG-GRAMMAR-016" data-kind="rule">
@@ -327,7 +329,7 @@ The token must be a token suffix the entry selects (<code>OP_SUFFIX_UNKNOWN</cod
 An <code>@suffix</code> with no mapping, or a mapping whose token is not a token (<code>$Name</code> or a string) or whose rule is not a rule name, is a <code>SUFFIX_ARG</code> error.</li>
 <li id="RDPG-GRAMMAR-016(5)" data-kind="clause">A suffix rule a table maps, and a virtual suffix's rule, is an ordinary production (RDPG-GRAMMAR-005(4)), shared by every entry that selects the suffix, so it is one node kind in all of them.
 An entry has no productions of its own: it begins with what its operand begins with and with each prefix operator it selects (RDPG-ANALYSIS-003(1)), unless it declares <code>@first</code>.
-A <code>@pattern</code> rule becomes a pattern of each entry whose guard names it.
+A <code>@pattern</code> rule becomes a pattern of each entry whose guard names it; a guard outside any entry, such as a rule's own <code>@guard</code>, has no patterns, and a pattern reference there is a <code>REF_UNK_PAT</code> error.
 Where two virtual suffixes of one level both apply, the one the table declares first is taken (RDPG-ANALYSIS-017).</li>
 <li id="RDPG-GRAMMAR-016(6)" data-kind="clause">Only an entry selects from a table: <code>@below</code>, <code>@except</code> or <code>@suffix</code> on any other rule is an <code>OP_ENTRY_ATTR</code> error.
 An entry selects at least one operator; a selection that <code>@except</code> empties is an <code>OP_EMPTY_SELECTION</code> error.</li>
@@ -388,12 +390,12 @@ An entry selects at least one operator; a selection that <code>@except</code> em
 <tr id="99F85X1SQN" data-kind="table-row"><td>RDPG-GRAMMAR-015(1)</td><td><code>LevelTests.ALevelRuleIsPassedOverWhereItsOperandIsReadTighter</code>, <code>LevelTests.ALevelRuleStandsWhereItsOperandIsReadNoTighterThanItsLevel</code></td><td>structural</td></tr>
 <tr id="H0GSD5MSCS" data-kind="table-row"><td>RDPG-GRAMMAR-015(2)</td><td><code>LeveledTableGrammarTests.AttachIsARuleAttributeNamingTheLevelItStandsAt</code>, <code>LeveledTableGrammarTests.AttachNamesOneLevelATableGives</code>, <code>LevelTests.WhereALevelRuleIsPassedOverTheRuleAfterItReportsItsCodeAtTheWord</code></td><td>structural</td></tr>
 <tr id="YH6BR8ZT83" data-kind="table-row"><td>RDPG-GRAMMAR-015(3)</td><td><code>LeveledTableGrammarTests.AnEntryAttachedToALevelIsEnteredThere</code>, <code>LeveledTableGrammarTests.AttachNamesOneLevelATableGives</code>, <code>LeveledTableGrammarTests.OnlyAnEntryOfALeveledTableIsEnteredAtALevel</code></td><td>structural</td></tr>
-<tr id="R45NY04VZ4" data-kind="table-row"><td>RDPG-GRAMMAR-015(4)</td><td><code>LeveledTableGrammarTests.AnAttachedRuleMustBeAbleToBeginTheOperandOfALeveledTable</code></td><td>structural</td></tr>
+<tr id="R45NY04VZ4" data-kind="table-row"><td>RDPG-GRAMMAR-015(4)</td><td><code>LeveledTableGrammarTests.AnAttachedRuleMustBeAbleToBeginTheOperandOfALeveledTable</code>, <code>LeveledTableGrammarTests.AnAttachedLevelIsALevelOfTheTableWhoseEntryReadsIt</code></td><td>structural</td></tr>
 <tr id="1ZYBQ068WD" data-kind="table-row"><td>RDPG-GRAMMAR-016(1)</td><td><code>OperatorEntryGrammarTests.AnEntryArgumentIsParsed</code>, <code>OperatorEntryGrammarTests.AnEntryNamesOneTableAndOneOperand</code>, <code>OperatorEntryGrammarTests.AnEntryWithoutSelectionTakesTheWholeTable</code></td><td>structural</td></tr>
 <tr id="8HBQ2YMNNS" data-kind="table-row"><td>RDPG-GRAMMAR-016(2)</td><td><code>LeveledTableGrammarTests.AnEntryAttachedToALevelIsEnteredThere</code>, <code>OperatorEntryGrammarTests.AnEntryWithoutSelectionTakesTheWholeTable</code>, <code>OperatorEntryGrammarTests.AttachAndBelowNameLevelsOfTheEntrysTable</code>, <code>OperatorEntryGrammarTests.AttachAndBelowSelectARunOfLevels</code></td><td>structural</td></tr>
 <tr id="Z8VPXJPPVC" data-kind="table-row"><td>RDPG-GRAMMAR-016(3)</td><td><code>OperatorEntryGrammarTests.ExceptAndSuffixNameWhatTheEntrySelects</code>, <code>OperatorEntryGrammarTests.ExceptDropsOperatorsFromTheSelection</code></td><td>structural</td></tr>
 <tr id="3J6JVFA4TA" data-kind="table-row"><td>RDPG-GRAMMAR-016(4)</td><td><code>OperatorEntryGrammarTests.ExceptAndSuffixNameWhatTheEntrySelects</code>, <code>OperatorEntryGrammarTests.SuffixReplacesATokenSuffixRuleForOneEntry</code></td><td>structural</td></tr>
-<tr id="P26X2RNQ8B" data-kind="table-row"><td>RDPG-GRAMMAR-016(5)</td><td><code>OperatorEntryGrammarTests.AnEntryBeginsWithItsOperandOrASelectedPrefixOperator</code>, <code>OperatorEntryGrammarTests.SuffixReplacesATokenSuffixRuleForOneEntry</code></td><td>structural</td></tr>
+<tr id="P26X2RNQ8B" data-kind="table-row"><td>RDPG-GRAMMAR-016(5)</td><td><code>OperatorEntryGrammarTests.AnEntryBeginsWithItsOperandOrASelectedPrefixOperator</code>, <code>OperatorEntryGrammarTests.SuffixReplacesATokenSuffixRuleForOneEntry</code>, <code>OperatorEntryGrammarTests.OnlyAnEntrysGuardNamesAPattern</code></td><td>structural</td></tr>
 <tr id="19CHVX6EPT" data-kind="table-row"><td>RDPG-GRAMMAR-016(6)</td><td><code>OperatorEntryGrammarTests.ExceptAndSuffixNameWhatTheEntrySelects</code>, <code>OperatorEntryGrammarTests.OnlyAnEntrySelectsFromATable</code></td><td>structural</td></tr>
 </tbody>
 </table>
