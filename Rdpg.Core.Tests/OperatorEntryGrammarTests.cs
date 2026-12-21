@@ -111,6 +111,8 @@ public sealed class OperatorEntryGrammarTests
     [InlineData("@attach(unary) @below(unary)", "BELOW_NOT_TIGHTER")]
     [InlineData("@attach(unary) @below(additive)", "BELOW_NOT_TIGHTER")]
     [InlineData("@attach(elsewhere)", "LEVEL_NOT_IN_TABLE")]
+    // Without @attach the first level selected is the table's loosest.
+    [InlineData("@below(assignment)", "BELOW_NOT_TIGHTER")]
     public void AttachAndBelowNameLevelsOfTheEntrysTable(string attributes, string code) =>
         AssertError(Grammar("Probe @op(Expressions) " + attributes + " = Atom ;") + "\nOutside @op(Others) = Atom ; @operators Others @leveled { @level elsewhere { @left: \"+\"; } }", code);
 
@@ -128,10 +130,32 @@ public sealed class OperatorEntryGrammarTests
     [InlineData("@suffix(\"(\" -> Other, \"(\" -> CallSuffix)", "SUFFIX_DUPLICATE")]
     [InlineData("@suffix(\"(\" -> Missing)", "REF_UNK_RULE")]
     [InlineData("@suffix(Other)", "PARSE")]
+    [InlineData("@suffix", "SUFFIX_ARG")]
+    [InlineData("@suffix(Other -> Other)", "SUFFIX_ARG")]
+    [InlineData("@suffix(\"(\" -> $A)", "SUFFIX_ARG")]
     // An entry selects at least one operator.
     [InlineData("@attach(postfix) @except(\"!\", CallSuffix, CastSuffix)", "OP_EMPTY_SELECTION")]
     public void ExceptAndSuffixNameWhatTheEntrySelects(string attributes, string code) =>
         AssertError(Grammar("Probe @op(Expressions) " + attributes + " = Atom ;"), code);
+
+    // spec: RDPG-GRAMMAR-007(1), RDPG-GRAMMAR-007(4)
+    [Theory]
+    // A table no entry reads, and a level no entry selects, are checked all the same.
+    [InlineData("@operators Unread { @level unreadAdditive { @left: \"+\", $Missing; } }", "REF_UNK_TOKEN")]
+    [InlineData("@operators Unread { @level unreadAdditive { @left @over(unary): \"+\"; } }", "LEVEL_NOT_IN_TABLE")]
+    [InlineData("@operators Unread { @level unreadSuffix { @suffix: \"(\" -> Missing; } }", "REF_UNK_RULE")]
+    [InlineData("@operators Unread { @level unreadSuffix { @suffix: \"(\" @guard { @any(\"(\") }; } }", "OP_SUFFIX_RULE")]
+    public void ATableIsCheckedWhetherOrNotAnEntryReadsIt(string table, string code) =>
+        AssertError(Grammar("Probe @op(Expressions) = Atom ;") + "\n" + table, code);
+
+    // spec: RDPG-GRAMMAR-007(1)
+    [Fact]
+    public void AnErrorInATableIsReportedOnceForEveryEntryThatReadsIt()
+    {
+        var source = Grammar("Probe @op(Expressions) = Atom ;").Replace("@left: \"+\", \"-\";", "@left: \"+\", \"-\", $Missing;", StringComparison.Ordinal);
+        var (_, _, _, _, diags) = TestPipelineHelpers.RunFrontEnd(source);
+        Assert.Single(diags.Items, d => d.Code == "REF_UNK_TOKEN");
+    }
 
     // spec: RDPG-GRAMMAR-016(6)
     [Theory]

@@ -14,11 +14,26 @@ public sealed class PrattProcessor(
 {
     private readonly GuardCompiler guardCompiler = new(ast, sym, resolver, interner, diags, grammarModel);
 
+    // A table's operators and `@over`s, resolved once for every entry that selects
+    // them (RDPG-GRAMMAR-007(1)).
+    private readonly Dictionary<AstOPOperator, ResolvedOperator> resolvedOperators = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<AstOPPrecDecl, int> resolvedOvers = new(ReferenceEqualityComparer.Instance);
+
+    // Valid is false for an operator that reported why it cannot be lowered. A
+    // token suffix whose own rule did not resolve is still valid: an entry may
+    // give it a production of its own.
+    private readonly record struct ResolvedOperator(bool Valid, TokenId Token, RuleId SuffixRule, int PatternNameTextId);
+
     // RDPG-GRAMMAR-016: each `@op(Table)` entry is planned as a Pratt table of its
     // own: the levels it selects, at the binding powers the table gives them,
     // less what it excepts, with its own productions for the suffixes it names.
     public void LowerOperatorEntries()
     {
+        foreach (var table in ast.Blocks.OfType<AstOperatorsBlock>())
+        {
+            ResolveTable(table);
+        }
+
         foreach (var (specId, (entry, table)) in sym.EntryBySpec.OrderBy(pair => pair.Key.Value))
         {
             if (!sym.GlobalRuleByName.TryGetValue(entry.Name.TextId, out var targetRule) || table is null)
@@ -45,7 +60,7 @@ public sealed class PrattProcessor(
                 var prec = OperatorTablesCollector.BindingPower(levelIndex);
                 foreach (var pd in table.Levels[levelIndex].Decls)
                 {
-                    var over = ResolveOver(pd, table);
+                    var over = resolvedOvers[pd];
                     foreach (var op in pd.Operators)
                     {
                         if (IsExcepted(op, pd.Fixity, excepted))
@@ -131,7 +146,7 @@ public sealed class PrattProcessor(
 
         if (low > high)
         {
-            diags.Error(entry.Name.Span, "BELOW_NOT_TIGHTER", "@below names a level no tighter than the one @attach names, so the entry selects no level.");
+            diags.Error(entry.Name.Span, "BELOW_NOT_TIGHTER", "@below names a level no tighter than the first level the entry selects (its @attach level, or the table's loosest), so the entry selects no level.");
             return false;
         }
 
@@ -320,6 +335,110 @@ public sealed class PrattProcessor(
         _ => false,
     };
 
+    // RDPG-GRAMMAR-007(1): every operator of every table is checked once, whether
+    // or not an entry selects it.
+    private void ResolveTable(AstOperatorsBlock table)
+    {
+        foreach (var level in table.Levels)
+        {
+            foreach (var pd in level.Decls)
+            {
+                resolvedOvers[pd] = ResolveOver(pd, table);
+                foreach (var op in pd.Operators)
+                {
+                    resolvedOperators[op] = ResolveOperator(op, pd.Fixity);
+                }
+            }
+        }
+    }
+
+    private ResolvedOperator ResolveOperator(AstOPOperator op, AstOPFixity fixity)
+    {
+        var rf = op.Ref;
+        var invalid = new ResolvedOperator(false, default, new(-1), -1);
+
+        if (fixity == AstOPFixity.Suffix && op.IsVirtual)
+        {
+            if (op.SuffixRuleRef is not null)
+            {
+                diags.Error(op.Span, "OP_SUFFIX_RULE", "Virtual suffixes do not use token->rule mappings.");
+                return invalid;
+            }
+
+            int nameTextId;
+            switch (rf)
+            {
+                case AstPatternRef patternRef:
+                    nameTextId = patternRef.Identifier.TextId;
+                    break;
+                case AstRuleRef ruleRef:
+                    nameTextId = ruleRef.Identifier.TextId;
+                    break;
+                default:
+                    diags.Error(rf.Span, "OP_BAD_VIRTUAL", "Virtual suffix operator name must be an identifier or %pattern.");
+                    return invalid;
+            }
+
+            var text = interner.Get(nameTextId);
+            if (text.StartsWith('%'))
+            {
+                text = text[1..];
+            }
+
+            return new(true, default, new(-1), interner.Intern(text));
+        }
+
+        // Only a virtual suffix consults its guard; any other operator is
+        // decided by its token alone.
+        if (op.Guard is not null)
+        {
+            diags.Error(op.Guard.Span, "OP_GUARD_NOT_VIRTUAL", "Only an @virtual suffix takes a @guard; other operators are chosen by their token.");
+        }
+
+        if (fixity == AstOPFixity.Suffix && op.SuffixRuleRef is null)
+        {
+            diags.Error(op.Span, "OP_SUFFIX_RULE", "A token suffix maps its token to a rule: 'tok -> Rule'.");
+            return invalid;
+        }
+
+        TokenId token;
+        switch (rf)
+        {
+            case AstTokenRef tokenRef:
+                token = resolver.ResolveTokenByName(tokenRef.Identifier.TextId, tokenRef.Span);
+                break;
+            case AstStringRef stringRef:
+                token = resolver.ResolveTokenByLiteral(stringRef.Literal.TextId, stringRef.Span);
+                break;
+            default:
+                diags.Error(rf.Span, "OP_BAD_REF", fixity == AstOPFixity.Suffix
+                    ? "Token suffix entries must start with token refs ($name or \"literal\")."
+                    : "Operator entries must be token refs ($name or \"literal\"), except virtual suffixes which are %patterns.");
+                return invalid;
+        }
+
+        if (fixity != AstOPFixity.Suffix)
+        {
+            return new(true, token, new(-1), -1);
+        }
+
+        var suffixRule = new RuleId(-1);
+        if (op.SuffixRuleRef is AstRuleRef suffixRuleRef)
+        {
+            suffixRule = resolver.ResolveRuleGlobal(suffixRuleRef.Identifier.TextId, suffixRuleRef.Span);
+            if (!sym.GlobalRuleByName.ContainsKey(StripHash(suffixRuleRef.Identifier.TextId)))
+            {
+                suffixRule = new(-1);
+            }
+        }
+        else
+        {
+            diags.Error(op.SuffixRuleRef!.Span, "OP_SUFFIX_RULE", "Suffix rule references must be identifiers (rule names).");
+        }
+
+        return new(true, token, suffixRule, -1);
+    }
+
     private void LowerOneOperator(
         AstOPOperator op,
         AstOPFixity fixity,
@@ -331,51 +450,20 @@ public sealed class PrattProcessor(
         List<PrattOp> postfixOps,
         List<PrattSuffix> suffixOps)
     {
-        var rf = op.Ref;
+        var resolved = resolvedOperators[op];
+        if (!resolved.Valid)
+        {
+            return;
+        }
 
         if (fixity == AstOPFixity.Suffix && op.IsVirtual)
         {
-            if (op.SuffixRuleRef is not null)
-            {
-                diags.Error(op.Span, "OP_SUFFIX_RULE", "Virtual suffixes do not use token->rule mappings.");
-                return;
-            }
-
-            int patNameTextId;
-            switch (rf)
-            {
-                case AstPatternRef patternRef:
-                {
-                    var text = interner.Get(patternRef.Identifier.TextId);
-                    if (text.StartsWith('%'))
-                    {
-                        text = text[1..];
-                    }
-
-                    patNameTextId = interner.Intern(text);
-                    break;
-                }
-                case AstRuleRef ruleRef:
-                {
-                    var text = interner.Get(ruleRef.Identifier.TextId);
-                    if (text.StartsWith('%'))
-                    {
-                        text = text[1..];
-                    }
-
-                    patNameTextId = interner.Intern(text);
-                    break;
-                }
-                default:
-                    diags.Error(rf.Span, "OP_BAD_VIRTUAL", "Virtual suffix operator name must be an identifier or %pattern.");
-                    return;
-            }
-
+            var patNameTextId = resolved.PatternNameTextId;
             if (!sym.PatternByName.TryGetValue((specId, patNameTextId), out var pid))
             {
                 pid = new(grammarModel.Patterns.Count);
                 var backingRule = TryResolvePatternRule(patNameTextId);
-                grammarModel.Patterns.Add(new(pid, patNameTextId, specId, backingRule, rf.Span));
+                grammarModel.Patterns.Add(new(pid, patNameTextId, specId, backingRule, op.Ref.Span));
                 sym.PatternByName[(specId, patNameTextId)] = pid;
             }
             else if (pid.Value >= 0 && pid.Value < grammarModel.Patterns.Count)
@@ -404,75 +492,32 @@ public sealed class PrattProcessor(
             return;
         }
 
-        // Only a virtual suffix consults its guard; any other operator is
-        // decided by its token alone.
-        if (op.Guard is not null)
-        {
-            diags.Error(op.Guard.Span, "OP_GUARD_NOT_VIRTUAL", "Only an @virtual suffix takes a @guard; other operators are chosen by their token.");
-        }
-
-        if (fixity == AstOPFixity.Suffix)
-        {
-            if (op.SuffixRuleRef is null)
-            {
-                diags.Error(op.Span, "OP_SUFFIX_RULE", "A token suffix maps its token to a rule: 'tok -> Rule'.");
-                return;
-            }
-
-            TokenId suffixTok;
-            switch (rf)
-            {
-                case AstTokenRef tokenRef:
-                    suffixTok = resolver.ResolveTokenByName(tokenRef.Identifier.TextId, tokenRef.Span);
-                    break;
-                case AstStringRef stringRef:
-                    suffixTok = resolver.ResolveTokenByLiteral(stringRef.Literal.TextId, stringRef.Span);
-                    break;
-                default:
-                    diags.Error(rf.Span, "OP_BAD_REF", "Token suffix entries must start with token refs ($name or \"literal\").");
-                    return;
-            }
-
-            // The entry may give the suffix its own production (`@suffix(tok -> Rule)`).
-            var suffixRef = op.SuffixRuleRef;
-            if (suffixTok.Value >= 0 && replaced.TryGetValue(suffixTok, out var replacement))
-            {
-                replacement.Used = true;
-                suffixRef = replacement.Arg.Rule;
-            }
-
-            if (suffixRef is not AstRuleRef suffixRuleRef)
-            {
-                diags.Error(suffixRef.Span, "OP_SUFFIX_RULE", "Suffix rule references must be identifiers (rule names).");
-                return;
-            }
-
-            var suffixRule = resolver.ResolveRuleGlobal(suffixRuleRef.Identifier.TextId, suffixRuleRef.Span);
-            if (suffixRule.Value < 0)
-            {
-                return;
-            }
-
-            suffixOps.Add(new(SuffixKind.Token, prec, suffixTok.Value, -1, suffixRule, op.Span));
-            return;
-        }
-
-        TokenId tok;
-        switch (rf)
-        {
-            case AstTokenRef tokenRef:
-                tok = resolver.ResolveTokenByName(tokenRef.Identifier.TextId, tokenRef.Span);
-                break;
-            case AstStringRef stringRef:
-                tok = resolver.ResolveTokenByLiteral(stringRef.Literal.TextId, stringRef.Span);
-                break;
-            default:
-                diags.Error(rf.Span, "OP_BAD_REF", "Operator entries must be token refs ($name or \"literal\"), except virtual suffixes which are %patterns.");
-                return;
-        }
-
+        var tok = resolved.Token;
         switch (fixity)
         {
+            case AstOPFixity.Suffix:
+            {
+                // The entry may give the suffix its own production (`@suffix(tok -> Rule)`).
+                var suffixRule = resolved.SuffixRule;
+                if (tok.Value >= 0 && replaced.TryGetValue(tok, out var replacement))
+                {
+                    replacement.Used = true;
+                    var replacementRef = (AstRuleRef)replacement.Arg.Rule;
+                    suffixRule = resolver.ResolveRuleGlobal(replacementRef.Identifier.TextId, replacementRef.Span);
+                    if (!sym.GlobalRuleByName.ContainsKey(StripHash(replacementRef.Identifier.TextId)))
+                    {
+                        return;
+                    }
+                }
+
+                if (suffixRule.Value < 0)
+                {
+                    return;
+                }
+
+                suffixOps.Add(new(SuffixKind.Token, prec, tok.Value, -1, suffixRule, op.Span));
+                break;
+            }
             case AstOPFixity.Prefix:
                 prefixOps.Add(new(PrattFixity.Prefix, prec, tok, op.Span));
                 break;
