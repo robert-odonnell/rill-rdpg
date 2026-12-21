@@ -410,6 +410,21 @@ What an operand's own loop was offered and did not take is not taken by the loop
 </li>
 </ol>
 </section>
+<section id="RDPG-ANALYSIS-021" data-kind="rule">
+<h3>RDPG-ANALYSIS-021 — An <code>@attach</code> rule stands only at its level or looser</h3>
+<ol>
+<li id="RDPG-ANALYSIS-021(1)" data-kind="clause">An <code>@attach(name)</code> rule (RDPG-GRAMMAR-015(2)) applies only where the operand it begins is read at a binding power no greater than its level.
+A decision that has another production to choose asks the level with the rule's guard, and passes the rule over where its operand is read tighter.
+The rule also checks its level where it begins, on every path, because a rule reached through a rule with one production, or as the only claim on its token, makes no decision: where its operand is read tighter than its level, no production applies there; this is reported, and the form is read as written.
+A trial parse of the rule fails at the same point.</li>
+<li id="RDPG-ANALYSIS-021(2)" data-kind="clause">A loop of a <code>@leveled</code> table records where the operand it reads begins and the binding power it reads it at: the table's entry level for the first operand, a prefix operator's for its operand, and an infix operator's right side for that side.
+An <code>@attach</code> rule reads the operand that begins where the rule begins; where no operand begins there, its level does not restrict it.</li>
+<li id="RDPG-ANALYSIS-021(3)" data-kind="clause">A trial parse of a leveled table records its operands as the parse does, and keeps them apart from the parser's.</li>
+<li id="RDPG-ANALYSIS-021(4)" data-kind="clause">A guard the parser asks starts its trials with the parser's open operand, so a table a trial enters where that operand begins reads it at the binding power the parse reads it at.
+The guard memo (RDPG-RECOVERY-021) keeps an answer under that operand's binding power as well, so an answer is given again only at the same one.</li>
+<li id="RDPG-ANALYSIS-021(5)" data-kind="clause">A grammar with no <code>@attach</code> rule is planned as before: its loops record no operand and its parser is generated unchanged.</li>
+</ol>
+</section>
 </section>
 <section id="KZ0W0BZ4RV" data-kind="section">
 <h2>Conformance</h2>
@@ -479,6 +494,11 @@ What an operand's own loop was offered and did not take is not taken by the loop
 <tr id="1RF10NAZ8V" data-kind="table-row"><td>RDPG-ANALYSIS-020(4)</td><td><code>OperandPlanningTests.OnlyALeveledTableTracksHowTightlyItsOperandIsBound</code></td><td>structural</td></tr>
 <tr id="K0NJN7Z1Z8" data-kind="table-row"><td>RDPG-ANALYSIS-020(5)</td><td><code>OperandTests.AnOperatorWithALeftLevelRefusesAnOperandBetween</code>, <code>OperandTests.AnOperatorWithALeftLevelTakesTightAndLooseOperands</code></td><td>structural</td></tr>
 <tr id="5QJGQ7S48D" data-kind="table-row"><td>RDPG-ANALYSIS-020(6)</td><td><code>OperandTests.AnOperatorWithALeftLevelRefusesAnOperandBetween</code>, <code>OperandTests.AnOperatorWithALeftLevelTakesTightAndLooseOperands</code></td><td>structural</td></tr>
+<tr id="1EA2GSEK7N" data-kind="table-row"><td>RDPG-ANALYSIS-021(1)</td><td><code>LevelTests.ALevelRuleStandsWhereItsOperandIsReadNoTighterThanItsLevel</code>, <code>LevelTests.ALevelRuleNoDecisionAsksAboutChecksItsLevelWhereItBegins</code>, <code>LevelTests.ALevelRuleNoDecisionAsksAboutStandsWhereItsLevelAllows</code>, <code>LeveledTableGrammarTests.AnAttachedRuleChecksItsLevelWhereItBegins</code></td><td>structural</td></tr>
+<tr id="BE408S5FFR" data-kind="table-row"><td>RDPG-ANALYSIS-021(2)</td><td><code>LevelTests.ALevelRuleIsPassedOverWhereItsOperandIsReadTighter</code>, <code>LevelTests.ALevelRuleStandsWhereItsOperandIsReadNoTighterThanItsLevel</code></td><td>structural</td></tr>
+<tr id="RGYX8XK6V5" data-kind="table-row"><td>RDPG-ANALYSIS-021(3)</td><td><code>LevelTests.ALevelRuleIsPassedOverWhereItsOperandIsReadTighter</code></td><td>structural</td></tr>
+<tr id="HXFBVSH3R0" data-kind="table-row"><td>RDPG-ANALYSIS-021(4)</td><td><code>LevelTests.ATrialParseReadsLevelsAsTheParseDoes</code>, <code>LevelTests.AGuardAskedWhereAnOperandBeginsReadsItAtTheOperandsFloor</code>, <code>LevelTests.AGuardAnsweredAtOneFloorIsNotTheAnswerAtAnother</code></td><td>structural</td></tr>
+<tr id="RSGGFR0WCY" data-kind="table-row"><td>RDPG-ANALYSIS-021(5)</td><td>no test cites this clause yet</td><td>unattributed</td></tr>
 </tbody>
 </table>
 </section>

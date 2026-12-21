@@ -412,7 +412,7 @@ A guard asked during a trial parse and again when the parser arrives is evaluate
 Only a guard that trial-parses, one with a <code>@try</code>, is kept: a guard that only reads the tokens where it stands costs less to evaluate than to keep.</p>
 </li>
 <li id="RDPG-RECOVERY-021(2)" data-kind="clause">
-<p>An answer is kept under: the guard plan; the physical token and the part within it; the mode that part was reached in, when the position is inside a composite; the split mode in force; and the limit, as a position in the buffer.
+<p>An answer is kept under: the guard plan; the physical token and the part within it; the mode that part was reached in, when the position is inside a composite; the split mode in force; the limit, as a position in the buffer; and, in a grammar with <code>@attach</code> rules, the binding power of an operand that begins where the guard is asked (RDPG-ANALYSIS-021(4)).
 Positions are the buffer's, not offsets from the parser, so an answer serves from wherever it is asked again.</p>
 </li>
 <li id="RDPG-RECOVERY-021(3)" data-kind="clause">
@@ -434,6 +434,17 @@ No grammar of this repository meets any of the three.</p>
 <li id="RDPG-RECOVERY-021(6)" data-kind="clause">
 <p>Reference: What is kept is a yes or a no. No trial parse's cursor, tree or events are kept, and a trial that is evaluated still walks its tokens, so the work of nested guards grows with the depth of nesting times the length of what is nested, not with a power of the depth.</p>
 </li>
+</ol>
+</section>
+<section id="RDPG-RECOVERY-022" data-kind="rule">
+<h3>RDPG-RECOVERY-022 — an <code>@attach</code> rule ends its operand at its level</h3>
+<ol>
+<li id="RDPG-RECOVERY-022(1)" data-kind="clause">When the parse of an <code>@attach</code> rule finishes, the parser is sealed at the rule's level, as a <code>@sealed</code> rule seals it fully (RDPG-RECOVERY-019).
+It stays sealed until it next consumes or skips a token.</li>
+<li id="RDPG-RECOVERY-022(2)" data-kind="clause">While the parser is sealed at a level, an operator loop takes no postfix, suffix or infix operator that binds tighter than the level; a looser one applies to the whole operand.
+So after an arrow function with a block body, a <code>(</code> or a <code>+</code> is no operator of the arrow function: <code>x =&gt; {}</code> is never called or added to.</li>
+<li id="RDPG-RECOVERY-022(3)" data-kind="clause">A trial parse keeps the same state of its own: a trial of an <code>@attach</code> rule that succeeds seals the trial at the rule's level, and a token the trial takes unseals it.
+A rule that is both <code>@sealed</code> and <code>@attach</code> seals fully, which is tighter than any level, and its level is still checked where it begins (RDPG-ANALYSIS-021(1)).</li>
 </ol>
 </section>
 </section>
@@ -511,6 +522,9 @@ No grammar of this repository meets any of the three.</p>
 <tr id="JN6JVGJS3Y" data-kind="table-row"><td>RDPG-RECOVERY-021(4)</td><td><code>OperandTests.TheMemoKeepsNoMoreAnswersThanItsLimit</code></td><td>structural</td></tr>
 <tr id="4KYDHRMYXJ" data-kind="table-row"><td>RDPG-RECOVERY-021(5)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
 <tr id="DWN37FM41P" data-kind="table-row"><td>RDPG-RECOVERY-021(6)</td><td>no evidence required — the obligation is stated elsewhere</td><td>reference</td></tr>
+<tr id="RZK58DZ9NA" data-kind="table-row"><td>RDPG-RECOVERY-022(1)</td><td><code>LevelTests.NoOperatorTighterThanTheLevelContinuesTheOperand</code>, <code>LevelTests.AnOperatorNoTighterThanTheLevelContinuesTheOperand</code></td><td>structural</td></tr>
+<tr id="AF9QR27G14" data-kind="table-row"><td>RDPG-RECOVERY-022(2)</td><td><code>LevelTests.NoOperatorTighterThanTheLevelContinuesTheOperand</code>, <code>LevelTests.AnOperatorNoTighterThanTheLevelContinuesTheOperand</code></td><td>structural</td></tr>
+<tr id="Z7RFR785NY" data-kind="table-row"><td>RDPG-RECOVERY-022(3)</td><td><code>LevelTests.ATrialParseReadsLevelsAsTheParseDoes</code>, <code>LeveledTableGrammarTests.ARuleBothSealedAndAttachedStandsAtItsLevelAndIsSealed</code></td><td>structural</td></tr>
 </tbody>
 </table>
 </section>

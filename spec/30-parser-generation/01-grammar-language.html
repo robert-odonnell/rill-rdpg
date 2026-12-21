@@ -150,7 +150,7 @@ A reference inside an <code>@op</code> block still resolves to that block's own 
 <h3>RDPG-GRAMMAR-006 — Rule declaration and LL expression grammar</h3>
 <ol>
 <li id="RDPG-GRAMMAR-006(1)" data-kind="clause">
-<p>A rule declaration — in <code>@ll</code>, and identically nested inside <code>@op</code> — is a bare identifier, zero or more attributes drawn from a fixed set of eleven (<code>@start</code>, <code>@op</code>, <code>@first</code>, <code>@recover</code>, <code>@pattern</code>, <code>@atom</code>, <code>@ll</code>, <code>@split</code>, <code>@virtual</code>, <code>@sealed</code>, <code>@leveled</code>) in any combination or count, an <code>=</code>, an optional right-hand-side LL expression, and a <code>;</code>; omitting the right-hand side entirely (an immediate <code>;</code>) yields an empty rule body rather than an error.</p>
+<p>A rule declaration — in <code>@ll</code>, and identically nested inside <code>@op</code> — is a bare identifier, zero or more attributes drawn from a fixed set of twelve (<code>@start</code>, <code>@op</code>, <code>@first</code>, <code>@recover</code>, <code>@pattern</code>, <code>@atom</code>, <code>@ll</code>, <code>@split</code>, <code>@virtual</code>, <code>@sealed</code>, <code>@leveled</code>, <code>@attach</code>) in any combination or count, an <code>=</code>, an optional right-hand-side LL expression, and a <code>;</code>; omitting the right-hand side entirely (an immediate <code>;</code>) yields an empty rule body rather than an error.</p>
 </li>
 <li id="RDPG-GRAMMAR-006(2)" data-kind="clause">
 <p>An LL expression is an alternation of <code>,</code>-joined sequences of primaries — a reference, a parenthesized group, an optional <code>[...]</code> (with an optional trailing <code>@guarded</code> marker), a repetition <code>{...}</code> (with an optional trailing <code>@loop</code> marker), an inline <code>@split</code> wrapper, or an inline <code>@when</code> wrapper (RDPG-GRAMMAR-013) — and a sequence with zero primaries is itself syntactically legal, which is how a rule or alternative can be empty.</p>
@@ -176,7 +176,8 @@ An <code>@op</code> block names a target rule and holds an ordered list of items
 </li>
 <li id="RDPG-GRAMMAR-007(4)" data-kind="clause">
 <p>In a <code>@left</code> or <code>@right</code> declaration, <code>@over(N)</code> may follow the precedence; RDPG-ANALYSIS-020(5) says what it means.
-On any other fixity it is a <code>PARSE</code> error.</p>
+On any other fixity it is a <code>PARSE</code> error.
+Any declaration may also say <code>@level(name)</code> there, which RDPG-GRAMMAR-015(1) says.</p>
 </li>
 </ol>
 </section>
@@ -279,6 +280,21 @@ Where a named rule with a <code>@guard</code> would put a node of its own name a
 On an operator-table target, it makes the table bind by level, as RDPG-ANALYSIS-020 says.</li>
 </ol>
 </section>
+<section id="RDPG-GRAMMAR-015" data-kind="rule">
+<h3>RDPG-GRAMMAR-015 — Named binding levels: <code>@level</code> and <code>@attach</code></h3>
+<ol>
+<li id="RDPG-GRAMMAR-015(1)" data-kind="clause">In an operator table, a <code>@left</code>, <code>@right</code>, <code>@prefix</code> or <code>@suffix</code> declaration may say <code>@level(name)</code> after its precedence (<code>@right 10 @over(130) @level(assignment): "="</code>), before or after <code>@over</code>, each at most once (<code>@level is given once</code>).
+The name stands for that declaration's binding power.
+A name stands for one binding power in the whole grammar: the tables may give it more than once, but a second binding power for it is a <code>LEVEL_NAME_CONFLICT</code> error.</li>
+<li id="RDPG-GRAMMAR-015(2)" data-kind="clause"><code>@attach(name)</code> on a rule that is not an operator table restricts where the rule stands as an operand: only where the operand it begins is read at the named level or looser, as RDPG-ANALYSIS-021 says.
+It takes one argument, the name of a level a table gives (<code>ATTACH_ARG</code>, <code>ATTACH_UNKNOWN_LEVEL</code>), and a rule takes at most one (<code>ATTACH_DUPLICATE</code>).
+A form that TypeScript reads only as a whole assignment expression, such as an arrow function or a <code>yield</code>, is written <code>@attach(assignment)</code> and is then no operand of a tighter operator.</li>
+<li id="RDPG-GRAMMAR-015(3)" data-kind="clause"><code>@attach(name)</code> on the rule of a <code>@leveled</code> operator table (RDPG-GRAMMAR-014) makes a reference to that table enter it at the named binding power: the loop takes no operator looser than the level, and its operand is read at that level.
+On a table that is not <code>@leveled</code> it is an <code>ATTACH_NOT_LEVELED</code> error.</li>
+<li id="RDPG-GRAMMAR-015(4)" data-kind="clause">A rule that declares <code>@attach</code> must be able to begin the operand of a <code>@leveled</code> table: be that table's atom, or lead one of the atom's productions, or lead a rule that does, and so on.
+A rule nothing reads there would carry a level that never applies, and is a <code>LEVEL_NOT_OPERAND</code> error.</li>
+</ol>
+</section>
 </section>
 <section id="J6APTBZE5S" data-kind="section">
 <h2>Conformance</h2>
@@ -330,6 +346,10 @@ On an operator-table target, it makes the table bind by level, as RDPG-ANALYSIS-
 <tr id="M23RJ9SNK3" data-kind="table-row"><td>RDPG-GRAMMAR-013(2)</td><td><code>OperandTests.AGuardedPartIsTakenWhereItsGuardHoldsAndMakesNoNode</code></td><td>structural</td></tr>
 <tr id="XCQ78MXVYJ" data-kind="table-row"><td>RDPG-GRAMMAR-013(3)</td><td><code>OperandPlanningTests.AGuardedPartIsARuleOfRdpgsOwnWithItsGuard</code></td><td>structural</td></tr>
 <tr id="C4A4W2K92A" data-kind="table-row"><td>RDPG-GRAMMAR-014</td><td><code>LeveledTableGrammarTests.LeveledIsAnOperatorRuleAttributeWithNoArgument</code>, <code>GuardedDecisionConformanceTests.AnArgumentToAnAttributeThatTakesNoneIsAnError</code></td><td>structural</td></tr>
+<tr id="99F85X1SQN" data-kind="table-row"><td>RDPG-GRAMMAR-015(1)</td><td><code>LeveledTableGrammarTests.APrecedenceIsNamedWithLevel</code>, <code>LeveledTableGrammarTests.ALevelNameIsOneName</code>, <code>LeveledTableGrammarTests.ANameStandsForOneBindingPower</code></td><td>structural</td></tr>
+<tr id="H0GSD5MSCS" data-kind="table-row"><td>RDPG-GRAMMAR-015(2)</td><td><code>LeveledTableGrammarTests.AttachIsARuleAttributeNamingTheLevelItStandsAt</code>, <code>LeveledTableGrammarTests.AttachNamesOneLevelATableGives</code>, <code>LevelTests.WhereALevelRuleIsPassedOverTheRuleAfterItReportsItsCodeAtTheWord</code></td><td>structural</td></tr>
+<tr id="YH6BR8ZT83" data-kind="table-row"><td>RDPG-GRAMMAR-015(3)</td><td><code>LeveledTableGrammarTests.ALeveledTableAttachedToALevelIsEnteredThere</code>, <code>LeveledTableGrammarTests.OnlyALeveledTableIsEnteredAtALevel</code></td><td>structural</td></tr>
+<tr id="R45NY04VZ4" data-kind="table-row"><td>RDPG-GRAMMAR-015(4)</td><td><code>LeveledTableGrammarTests.AnAttachedRuleMustBeAbleToBeginTheOperandOfALeveledTable</code></td><td>structural</td></tr>
 </tbody>
 </table>
 </section>
