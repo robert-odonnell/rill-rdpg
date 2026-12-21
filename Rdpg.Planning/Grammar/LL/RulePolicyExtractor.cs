@@ -21,6 +21,23 @@ public sealed class RulePolicyExtractor(
         {
             switch (attr.Name)
             {
+                case AstAttrName.Expected:
+                case AstAttrName.Reject:
+                    if (attr.Args is not [AstIntAttrArg { Value: > 0 } code, AstStringAttrArg message])
+                    {
+                        diags.Error(attr.Span, "RULE_DIAGNOSTIC_ARG", "@expected and @reject take a positive integer code and a message string.");
+                        break;
+                    }
+
+                    if (grammarModel.RuleDiagnostics.ContainsKey(ruleId.Value))
+                    {
+                        diags.Error(attr.Span, "RULE_DIAGNOSTIC_DUPLICATE", "A rule takes at most one of @expected and @reject.");
+                        break;
+                    }
+
+                    grammarModel.RuleDiagnostics.Set(ruleId.Value, new(code.Value, message.Value.TextId, attr.Name == AstAttrName.Reject));
+                    break;
+
                 case AstAttrName.Start:
                     isStart = true;
                     break;

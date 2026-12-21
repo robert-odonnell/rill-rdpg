@@ -552,7 +552,7 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
 
         var attrs = new List<AstAttr>();
         AstGuard? guard = null;
-        while (Check("@start", "@op", "@first", "@recover", "@pattern", "@atom", "@ll", "@split", "@virtual", "@sealed", "@leveled", "@guard"))
+        while (Check("@start", "@op", "@first", "@recover", "@pattern", "@atom", "@ll", "@split", "@virtual", "@sealed", "@leveled", "@expected", "@reject", "@guard"))
         {
             if (Check("@guard"))
             {
@@ -596,6 +596,8 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
             "@virtual" => AstAttrName.Virtual,
             "@sealed" => AstAttrName.Sealed,
             "@leveled" => AstAttrName.Leveled,
+            "@expected" => AstAttrName.Expected,
+            "@reject" => AstAttrName.Reject,
             _ => throw new DiagRecoveryException("PARSE", "Expected attribute keyword")
         };
 

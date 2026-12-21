@@ -439,6 +439,12 @@ public sealed class LexerGenerationConformanceTests
         Assert.Equal(TestPipelineHelpers.GenerateParserDsl(Tokens), TestPipelineHelpers.GenerateParserDsl(Valid));
     }
 
+    [Theory]
+    [InlineData("$Word = 'x' @validate(A) @validate(B) ;")]
+    [InlineData("@trivia { Space = ' ' @validate(Trivia) ; } $Word = 'x' ;")]
+    public void OnlyTokensTakeOneValidator(string rule) =>
+        Assert.Contains("LEX_ANNOTATION_BAD", Codes(Lexer("", rule, replaceDefault: true)));
+
     private static string Lexer(string declarations, string items = "", bool replaceDefault = false)
     {
         if (!replaceDefault)

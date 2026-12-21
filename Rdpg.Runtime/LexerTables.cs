@@ -22,7 +22,10 @@ public readonly record struct LexAlternative(
     short Ahead,
     short After,
     LexConditions Conditions,
-    ushort[]? Actions);
+    ushort[]? Actions)
+{
+    public ushort Validation { get; init; }
+}
 
 // A mode's trivia and token start states, 0 when it has none, and the error
 // end of input reports while a frame of the mode is open, 0 for none.
@@ -36,9 +39,12 @@ public static class LexActions
     public const ushort Close = 0xFFFD;
 }
 
-// A lexical error: its code in the generated error enum, and the text it
-// covers (RDPG-LEX-014(4)).
-public readonly record struct LexError(ushort Code, int Start, int Length);
+// Generated error codes or host validator codes and the text each covers
+// (RDPG-LEX-014(4)). A host without a validator cannot certify the token.
+public readonly record struct LexError(ushort Code, int Start, int Length)
+{
+    public bool RequiresValidator { get; init; }
+}
 
 // The tables a generated lexer hands the runtime (RDPG-LEX-016(3)). Built only
 // through a contract version such as ContractV1.

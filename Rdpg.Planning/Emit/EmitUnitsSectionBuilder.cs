@@ -65,6 +65,9 @@ internal sealed class EmitUnitsSectionBuilder(
                 case PlanCommitNode end:
                     ops.Add(new EmitEndNode(end.Rule.Value));
                     break;
+                case PlanRuleDiagnostic diagnostic:
+                    ops.Add(new EmitRuleDiagnostic(diagnostic.Code, diagnostic.Message, diagnostic.Reject));
+                    break;
                 case PlanSeal:
                     ops.Add(new EmitSeal());
                     break;

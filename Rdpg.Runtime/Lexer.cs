@@ -13,6 +13,7 @@ public abstract class Lexer
     private Frame[] frames = new Frame[8];
     private int frameCount = 1;
     private int position;
+    private int validationEnd = -1;
     private int previous = -1;
     private bool ended;
 
@@ -27,6 +28,30 @@ public abstract class Lexer
     public IReadOnlyList<LexError> Errors => errors;
 
     public int Position => position;
+
+    protected int SourceLength => text.Length;
+
+    // @validate runs only for the winning token, before advancing or changing
+    // modes. Without a host override the token is diagnosed as for @error,
+    // preserving the total scanner contract (RDPG-LEX-017(2)).
+    protected virtual void Validate(ushort code, ReadOnlySpan<char> token, int start) =>
+        errors.Add(new LexError(code, start, token.Length) { RequiresValidator = true });
+
+    // A validator may report absolute subspans, including insertion points.
+
+    protected void ReportError(ushort code, int start, int length)
+    {
+        if (validationEnd < 0)
+            throw new InvalidOperationException("Only a token validator can report an error.");
+        if (code == 0)
+            throw new ArgumentOutOfRangeException(nameof(code));
+        if (start < position || start > validationEnd)
+            throw new ArgumentOutOfRangeException(nameof(start));
+        if (length < 0 || length > validationEnd - start)
+            throw new ArgumentOutOfRangeException(nameof(length));
+
+        errors.Add(new LexError(code, start, length));
+    }
 
     // Start a fresh scanner at a language-selected lexical goal. Mode ids
     // are the zero-based indices of the grammar's @mode declarations.
@@ -87,6 +112,19 @@ public abstract class Lexer
                 kind = (ushort)keyword;
         }
 
+        var before = errors.Count;
+        if (alternative.Validation != 0)
+        {
+            validationEnd = start + length;
+            try
+            {
+                Validate(alternative.Validation, span.Slice(start, length), start);
+            }
+            finally
+            {
+                validationEnd = -1;
+            }
+        }
         if (alternative.Error != 0)
             errors.Add(new LexError(alternative.Error, start, length));
 
@@ -95,7 +133,7 @@ public abstract class Lexer
             Run(actions);
 
         previous = kind;
-        return new LexToken(kind, start, length, newline, alternative.Error);
+        return new LexToken(kind, start, length, newline, errors.Count > before ? errors[before].Code : (ushort)0);
     }
 
     // Lexes the rest of the text, through EndOfInput.

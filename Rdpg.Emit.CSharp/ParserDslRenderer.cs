@@ -136,6 +136,9 @@ internal sealed class ParserDslRenderer
             case EmitEndNode end:
                 dialect.EmitEndNode(end.RuleId);
                 break;
+            case EmitRuleDiagnostic diagnostic:
+                dialect.WriteLine($"SetDiagnostic({diagnostic.Code}, {CSharpNaming.StringLiteral(diagnostic.Message)}, {(diagnostic.Reject ? "true" : "false")});");
+                break;
             case EmitSeal:
                 dialect.WriteLine("Seal();");
                 break;

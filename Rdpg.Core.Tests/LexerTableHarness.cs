@@ -77,7 +77,7 @@ internal static class LexerTableHarness
             (short)alternative.Ahead,
             (short)alternative.After,
             conditions,
-            actions);
+            actions) { Validation = (ushort)alternative.Validation };
     }
 
     private sealed class TableLexer(ReadOnlyMemory<char> text, LexerTables tables, IReadOnlyList<IReadOnlyList<EmitLexKeyword>> keywords)

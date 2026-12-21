@@ -30,11 +30,21 @@ public enum ProblemKind : byte
     NestingLimit,
 
     // The parse spent its work budget and stopped (RDPG-RECOVERY-020).
-    WorkLimit
+    WorkLimit,
+
+    // The grammar explicitly rejects this matched form.
+    Rejected
 }
 
-// A parse failure as data. The host words it (RDPG-RECOVERY-016).
-public readonly record struct ParseProblem(ProblemKind Kind, ushort[] Expected, TokenEvent Found);
+// A parse failure as data. The host words it unless a rule supplies a diagnostic.
+// Found is the first token of a rejected form, otherwise the unexpected token.
+public readonly record struct ParseProblem(ProblemKind Kind, ushort[] Expected, TokenEvent Found)
+{
+    public int Code { get; init; }
+    public string? Message { get; init; }
+    public int Start => Found.Start;
+    public int Length { get; init; } = Found.Length;
+}
 
 public enum MissingKind : byte
 {

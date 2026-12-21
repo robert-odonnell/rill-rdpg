@@ -11,6 +11,7 @@ public sealed record BnfRule(RuleId Rule, IReadOnlyList<BnfProduction> Productio
 public sealed record BnfProduction(IReadOnlyList<BnfProductionSymbol> Symbols, SourceSpan Span);
 public enum SymbolKind : byte { Terminal, NonTerminal, Epsilon }
 public readonly record struct BnfProductionSymbol(SymbolKind Kind, int Id, SourceSpan Span);
+public sealed record RuleDiagnostic(int Code, int MessageTextId, bool Reject);
 public sealed record RulePolicy(
     RuleId Rule,
     bool IsStart,
@@ -87,6 +88,8 @@ public class GrammarModel
     // (RDPG-ANALYSIS-019).
     public ModelSet<int> SealedRules { get; }
 
+    public ModelMap<int, RuleDiagnostic> RuleDiagnostics { get; }
+
     // Operator rules declared `@leveled`: a postfix or suffix operator binds
     // only to an operand at least as tight as itself (RDPG-ANALYSIS-020).
     public ModelSet<int> LeveledRules { get; }
@@ -143,6 +146,7 @@ public class GrammarModel
         RuleGuardPlans = new(this);
         VirtualRules = new(this);
         SealedRules = new(this);
+        RuleDiagnostics = new(this);
         LeveledRules = new(this);
         SoftTokens = new(this);
         HostNodes = new(this);

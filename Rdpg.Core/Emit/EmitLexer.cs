@@ -35,7 +35,10 @@ public sealed record EmitLexAlternative(
     bool AfterNegated,
     bool DepthZero,
     bool Bof,
-    IReadOnlyList<EmitLexAction> Actions);
+    IReadOnlyList<EmitLexAction> Actions)
+{
+    public int Validation { get; init; }
+}
 
 public enum EmitLexActionKind : byte { Push, Pop, Open, Close }
 
