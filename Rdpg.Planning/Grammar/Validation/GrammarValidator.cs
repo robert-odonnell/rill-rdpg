@@ -10,7 +10,8 @@ public class GrammarValidator
         new RepeatBodyValidator(),
         new StartRuleValidator(),
         new OPBlockValidator(),
-        new VirtualSuffixValidator()
+        new VirtualSuffixValidator(),
+        new LevelRuleValidator()
     ];
 
     public void Validate(SymbolContext sym, DiagSink diags, GrammarModel grammarModel, IInterner interner)

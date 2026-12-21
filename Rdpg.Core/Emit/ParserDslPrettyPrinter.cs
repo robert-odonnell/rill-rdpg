@@ -90,7 +90,12 @@ public static class ParserDslPrettyPrinter
                 {
                     var atom = program.GuardAtoms[i];
                     sb.Append("  atom ").Append(i).Append(' ')
-                        .Append(atom.Kind).Append(" args=[");
+                        .Append(atom.Kind);
+                    if (atom.Kind == EmitGuardAtomKind.Level)
+                    {
+                        sb.Append(" level=").Append(atom.Level);
+                    }
+                    sb.Append(" args=[");
                     for (var j = 0; j < atom.Args.Count; j++)
                     {
                         if (j > 0)
@@ -161,7 +166,8 @@ public static class ParserDslPrettyPrinter
             case ParserDslSectionKind.Pratt:
                 foreach (var spec in program.PrattSpecs.OrderBy(s => s.RuleId))
                 {
-                    sb.AppendLine($"  spec rule={spec.RuleId} atom-rule={spec.AtomRuleId}");
+                    sb.AppendLine($"  spec rule={spec.RuleId} atom-rule={spec.AtomRuleId}" +
+                        (spec.Entry != 0 ? $" entry={spec.Entry}" : "") + (spec.Operands ? " operands" : ""));
                     foreach (var op in spec.PrefixOps)
                     {
                         sb.AppendLine($"    prefix tok={op.TokenId} prec={op.Prec}");
@@ -219,6 +225,9 @@ public static class ParserDslPrettyPrinter
             case EmitRuleDiagnostic diagnostic:
                 sb.Append(diagnostic.Reject ? "reject" : "expected");
                 sb.Append($" code={diagnostic.Code} message={diagnostic.Message}");
+                break;
+            case EmitSealAt sealAt:
+                sb.Append($"seal-at level={sealAt.Level}");
                 break;
             case EmitEndNode end:
                 sb.Append($"end-node rule={end.RuleId}");

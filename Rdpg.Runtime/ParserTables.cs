@@ -8,9 +8,11 @@ public readonly record struct SoftToken(ushort Token, ushort Base);
 // sum to the composite's length (RDPG-RECOVERY-012).
 public sealed record SplitMapping(ushort Mode, ushort Composite, ushort[] Parts, int[] PartWidths);
 
-// What a guard's answer is kept under (RDPG-RECOVERY-021). `WasSealed` rides
-// along and is no part of the key.
-public readonly struct GuardMemoKey(int plan, int token, int part, int partMode, int splitMode, long limit, bool wasSealed)
+// What a guard's answer is kept under (RDPG-RECOVERY-021). `WasSealedAt` rides
+// along and is no part of the key. `Floor` is how tightly an operand that begins
+// where the guard is asked is bound, which an `@attach` rule's guard reads
+// (RDPG-ANALYSIS-021(4)); with no such operand it is int.MinValue.
+public readonly struct GuardMemoKey(int plan, int token, int part, int partMode, int splitMode, long limit, int wasSealedAt, int floor = int.MinValue)
     : IEquatable<GuardMemoKey>
 {
     private readonly int plan = plan;
@@ -19,12 +21,20 @@ public readonly struct GuardMemoKey(int plan, int token, int part, int partMode,
     private readonly int partMode = partMode;
     private readonly int splitMode = splitMode;
     private readonly long limit = limit;
+    private readonly int floor = floor;
 
-    internal bool WasSealed { get; } = wasSealed;
+    internal int WasSealedAt { get; } = wasSealedAt;
+
+    // The trial's open operand when the guard was asked, restored after it, as
+    // WasSealedAt is: no part of the key.
+    internal long WasOperandAt { get; init; }
+
+    internal int WasOperandFloor { get; init; }
 
     public bool Equals(GuardMemoKey other) =>
         plan == other.plan && token == other.token && part == other.part &&
-        partMode == other.partMode && splitMode == other.splitMode && limit == other.limit;
+        partMode == other.partMode && splitMode == other.splitMode && limit == other.limit &&
+        floor == other.floor;
 
     public override bool Equals(object? obj) => obj is GuardMemoKey other && Equals(other);
 
@@ -38,6 +48,7 @@ public readonly struct GuardMemoKey(int plan, int token, int part, int partMode,
             hash = (hash * 397) ^ partMode;
             hash = (hash * 397) ^ splitMode;
             hash = (hash * 397) ^ limit.GetHashCode();
+            hash = (hash * 397) ^ floor;
             return hash;
         }
     }

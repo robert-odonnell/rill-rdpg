@@ -48,17 +48,19 @@ public sealed record EmitSplitMapping(
 public sealed record EmitGuardPlan(int PlanId, int Limit, int RootNode);
 
 public enum EmitGuardNodeKind : byte { Or, And, Not, Atom, Split }
-public enum EmitGuardAtomKind : byte { Any, Sequence, Try, Newline }
+public enum EmitGuardAtomKind : byte { Any, Sequence, Try, Newline, Level }
 public enum EmitGuardArgKind : byte { Token, Pattern }
 public enum EmitGuardSymbolKind : byte { Terminal, NonTerminal, Epsilon }
 
 public sealed record EmitGuardNode(EmitGuardNodeKind Kind, IReadOnlyList<int> Children, int AtomIndex, int SplitModeId = -1);
-public sealed record EmitGuardAtom(EmitGuardAtomKind Kind, IReadOnlyList<EmitGuardArg> Args);
+// Level is the binding level a Level atom allows its rule at (RDPG-ANALYSIS-021).
+public sealed record EmitGuardAtom(EmitGuardAtomKind Kind, IReadOnlyList<EmitGuardArg> Args, int Level = 0);
 public sealed record EmitGuardArg(EmitGuardArgKind Kind, int Id);
 public sealed record EmitGuardPatternDispatch(int PatternId, int RuleId);
 // Decision, when present, is the parser's own choice among the productions,
 // which a guard's trial parse makes the same way.
-public sealed record EmitGuardRulePayload(int RuleId, IReadOnlyList<EmitGuardProduction> Productions, EmitDecisionPlan? Decision = null, int SplitModeId = -1, bool Sealed = false);
+// SealLevel is an `@attach` rule's level: the trial is sealed above it (RDPG-RECOVERY-022).
+public sealed record EmitGuardRulePayload(int RuleId, IReadOnlyList<EmitGuardProduction> Productions, EmitDecisionPlan? Decision = null, int SplitModeId = -1, bool Sealed = false, int? SealLevel = null);
 public sealed record EmitGuardProduction(IReadOnlyList<EmitGuardProductionSymbol> Symbols);
 public sealed record EmitGuardProductionSymbol(EmitGuardSymbolKind Kind, int Id);
 
@@ -115,7 +117,12 @@ public sealed record EmitPrattSpec(
     IReadOnlyList<EmitVirtualSuffix> VirtualSuffixes,
     // A postfix or suffix operator binds only to an operand at least as tight
     // as itself (RDPG-ANALYSIS-020).
-    bool Leveled = false);
+    bool Leveled = false,
+    // The binding power the loop starts at when an LL rule enters the table.
+    int Entry = 0,
+    // The loop records where its operand begins and how tightly it is bound,
+    // for the `@attach` rules a decision there asks (RDPG-ANALYSIS-021).
+    bool Operands = false);
 
 public sealed record EmitPrefixOp(int TokenId, int Prec);
 public sealed record EmitPostfixOp(int TokenId, int Prec);
@@ -139,6 +146,8 @@ public sealed record EmitBeginNode(int RuleId) : EmitInstruction;
 public sealed record EmitEndNode(int RuleId) : EmitInstruction;
 // The rule just parsed is `@sealed`: no operator continues it (RDPG-CONTRACT-013(4)).
 public sealed record EmitSeal : EmitInstruction;
+// The `@attach` rule just parsed ends its operand at its level: no tighter operator continues it (RDPG-RECOVERY-022).
+public sealed record EmitSealAt(int Level) : EmitInstruction;
 public sealed record EmitRuleDiagnostic(int Code, string Message, bool Reject) : EmitInstruction;
 public sealed record EmitBeginSplit(int SplitModeId) : EmitInstruction;
 public sealed record EmitEndSplit : EmitInstruction;

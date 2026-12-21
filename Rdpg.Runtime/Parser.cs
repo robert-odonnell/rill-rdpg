@@ -32,10 +32,23 @@ public abstract class Parser<TToken, TNode>
     private int failures;
     private bool endConsumed;
 
-    // Set when a `@sealed` rule finishes, and cleared by the next token the
-    // parser, or a trial parse, takes (RDPG-RECOVERY-019).
-    private bool sealedOperand;
-    private bool guardSealed;
+    // Set when a `@sealed` rule finishes (to FullySealed) or an `@attach` rule
+    // does (to its level), and cleared by the next token the parser, or a trial
+    // parse, takes (RDPG-RECOVERY-019, RDPG-RECOVERY-022). While it is set, no
+    // operator binding tighter than it continues the operand.
+    private const int Unsealed = int.MaxValue;
+    private const int FullySealed = int.MinValue;
+    private int sealedAt = Unsealed;
+    private int guardSealedAt = Unsealed;
+
+    // Where the operand a leveled table is reading begins, and the binding
+    // power it is read at, for the `@attach` rules a decision there asks
+    // (RDPG-ANALYSIS-021). The parser's and the trial parses' are kept apart.
+    private const long NoOperand = -1;
+    private long operandAt = NoOperand;
+    private int operandFloor;
+    private long guardOperandAt = NoOperand;
+    private int guardOperandFloor;
     private long work;
     private Dictionary<GuardMemoKey, bool>? guardMemo;
     private long guardMemoHits;
@@ -250,13 +263,69 @@ public abstract class Parser<TToken, TNode>
 
     // ---- sealed rules (RDPG-RECOVERY-019) --------------------------------
 
-    protected void Seal() => sealedOperand = true;
+    protected void Seal() => sealedAt = FullySealed;
 
-    protected bool Sealed => sealedOperand;
+    protected bool Sealed => sealedAt != Unsealed;
 
-    protected void GuardSeal() => guardSealed = true;
+    protected void GuardSeal() => guardSealedAt = FullySealed;
 
-    protected bool GuardSealed => guardSealed;
+    protected bool GuardSealed => guardSealedAt != Unsealed;
+
+    // ---- binding levels (RDPG-ANALYSIS-021, RDPG-RECOVERY-022) ------------
+
+    // An `@attach` rule finished: no operator binding tighter than `level`
+    // continues it until the next token is taken.
+    protected void SealAt(int level) => sealedAt = Math.Min(sealedAt, level);
+
+    // The loosest binding power an operator may have while the parser is
+    // sealed; FullySealed after a `@sealed` rule.
+    protected int SealLevel => sealedAt;
+
+    protected void GuardSealAt(int level) => guardSealedAt = Math.Min(guardSealedAt, level);
+
+    protected int GuardSealLevel => guardSealedAt;
+
+    // A leveled table is about to read its operand at minimum binding power
+    // `floor`. A table entered where an enclosing table's operand begins reads
+    // that operand, so the enclosing floor stands.
+    protected void BeginOperand(int floor)
+    {
+        var here = CaptureRecoveryPosition();
+        if (operandAt == here)
+            return;
+
+        operandAt = here;
+        operandFloor = floor;
+    }
+
+    protected void EndOperand() => operandAt = NoOperand;
+
+    protected void GuardBeginOperand(int cursor, int floor)
+    {
+        var here = Tag(GuardState(cursor));
+        if (guardOperandAt == here)
+            return;
+
+        guardOperandAt = here;
+        guardOperandFloor = floor;
+    }
+
+    protected void GuardEndOperand() => guardOperandAt = NoOperand;
+
+    // Whether a rule at binding level `level` may stand at the cursor: where no
+    // operand begins it may; where one does, only if the operand is read at no
+    // tighter a binding power than the level. A decision of the parser asks the
+    // parser's operand, one inside a trial the trial's.
+    protected bool OperandAllows(int cursor, int level) => OperandFloorAt(Tag(GuardState(cursor))) <= level;
+
+    private int OperandFloorAt(long here) =>
+        guardDepth == 0
+            ? operandAt == here ? operandFloor : int.MinValue
+            : guardOperandAt == here ? guardOperandFloor : int.MinValue;
+
+    // A position as CaptureRecoveryPosition packs it.
+    private static long Tag((int Position, SplitMapping? Mapping, int Part) state) =>
+        ((long)state.Position << 32) | (uint)(state.Mapping is null ? 0 : state.Part + 1);
 
     // ---- guard memo (RDPG-RECOVERY-021) ----------------------------------
 
@@ -267,6 +336,9 @@ public abstract class Parser<TToken, TNode>
     protected GuardMemoKey GuardKey(int plan, int cursor, int limitCursor)
     {
         Charge();
+        // A guard the parser asks starts its trials with no operand open.
+        if (guardDepth == 0)
+            guardOperandAt = NoOperand;
         var (at, mapping, part) = GuardState(cursor);
         var limit = limitCursor == int.MaxValue
             ? long.MaxValue
@@ -278,7 +350,12 @@ public abstract class Parser<TToken, TNode>
             mapping?.Mode ?? -1,
             splitModes.Count == 0 ? -1 : splitModes[^1],
             limit,
-            guardSealed);
+            guardSealedAt,
+            OperandFloorAt(Tag((at, mapping, part))))
+        {
+            WasOperandAt = guardOperandAt,
+            WasOperandFloor = guardOperandFloor
+        };
     }
 
     protected bool GuardRecall(in GuardMemoKey key, out bool held)
@@ -296,7 +373,9 @@ public abstract class Parser<TToken, TNode>
     // limit that stops the parse throws past this.
     protected bool GuardRemember(in GuardMemoKey key, bool held)
     {
-        guardSealed = key.WasSealed;
+        guardSealedAt = key.WasSealedAt;
+        guardOperandAt = key.WasOperandAt;
+        guardOperandFloor = key.WasOperandFloor;
         if (MemoizeGuards && (guardMemo ??= []).Count < GuardMemoLimit)
             guardMemo[key] = held;
         return held;
@@ -306,7 +385,14 @@ public abstract class Parser<TToken, TNode>
     // as it found it, as GuardRemember does for one with it.
     protected bool GuardKeepSeal(bool wasSealed, bool held)
     {
-        guardSealed = wasSealed;
+        guardSealedAt = wasSealed ? FullySealed : Unsealed;
+        return held;
+    }
+
+    // As above, in a grammar with `@attach` rules, whose seals have levels.
+    protected bool GuardKeepSeal(int wasSealedAt, bool held)
+    {
+        guardSealedAt = wasSealedAt;
         return held;
     }
 
@@ -429,7 +515,7 @@ public abstract class Parser<TToken, TNode>
         if (cursor >= limitCursor || !Accepts(Raw(kind), GuardView(cursor).Kind))
             return false;
 
-        guardSealed = false;
+        guardSealedAt = Unsealed;
         cursor = CursorAfter(cursor);
         return true;
     }
@@ -438,7 +524,7 @@ public abstract class Parser<TToken, TNode>
     protected int GuardAdvance(int cursor)
     {
         Charge();
-        guardSealed = false;
+        guardSealedAt = Unsealed;
         return CursorAfter(cursor);
     }
 
@@ -570,8 +656,8 @@ public abstract class Parser<TToken, TNode>
         sink.Token(Event(view, accepted));
         AddChild();
         lastConsumedEnd = Math.Max(lastConsumedEnd, view.End);
-        sealedOperand = false;
-        guardSealed = false;
+        sealedAt = Unsealed;
+        guardSealedAt = Unsealed;
         Advance(ref position, ref pending, ref partIndex, view);
     }
 
@@ -581,8 +667,8 @@ public abstract class Parser<TToken, TNode>
         sink.Skipped(Event(view, view.Kind), run, kind);
         AddChild();
         lastConsumedEnd = Math.Max(lastConsumedEnd, view.End);
-        sealedOperand = false;
-        guardSealed = false;
+        sealedAt = Unsealed;
+        guardSealedAt = Unsealed;
         Advance(ref position, ref pending, ref partIndex, view);
     }
 

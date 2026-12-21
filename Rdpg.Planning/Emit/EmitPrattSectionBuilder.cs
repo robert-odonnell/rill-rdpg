@@ -40,7 +40,9 @@ internal sealed class EmitPrattSectionBuilder(EmitBuildContext context)
                 BuildInfixOps(expr),
                 tokenSuffixes,
                 virtualSuffixes,
-                expr.Leveled));
+                expr.Leveled,
+                expr.Entry,
+                expr.Operands));
         }
 
         return prattSpecs;

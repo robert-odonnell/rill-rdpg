@@ -67,6 +67,19 @@ public sealed class GuardCompiler
         return planIdx;
     }
 
+    // An `@attach` rule's guard: its level, then its own guard if it has one. The
+    // level is asked first, so a rule ruled out there runs no trial.
+    public int RequestLevelGuardPlan(int level, SourceSpan span, AstGuard? guard, OPSpecId specId)
+    {
+        GuardExpr root = new GuardAtomExpr(builder.AddLevelGuardAtom(level, span), span);
+        if (guard is not null)
+        {
+            root = new GuardAndExpr([root, CompileGuardExpr(guard.Expr, specId)], guard.Span);
+        }
+
+        return builder.AddGuardPlan(guard?.Limit ?? 0, root, guard?.Span ?? span);
+    }
+
     private int CompileGuard(AstGuard guard, OPSpecId specId)
     {
         var limit = guard.Limit ?? 0;

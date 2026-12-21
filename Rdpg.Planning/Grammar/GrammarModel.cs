@@ -43,7 +43,8 @@ public sealed record GuardNotExpr(GuardExpr Child, SourceSpan Span) : GuardExpr(
 public sealed record GuardAtomExpr(GuardAtomPlan Atom, SourceSpan Span) : GuardExpr(GuardNodeKind.Atom, Span);
 public sealed record GuardSplitExpr(SplitModeId SplitModeId, GuardExpr Child, SourceSpan Span) : GuardExpr(GuardNodeKind.Split, Span);
 public sealed record GuardPlan(int Limit, GuardExpr Root, SourceSpan Span);
-public sealed record GuardAtomPlan(AstGuardAtomKind Kind, IReadOnlyList<GuardAtomArgument> Args, SourceSpan Span);
+// Level is the binding level of a Level atom, which rdpg makes for an `@attach` rule.
+public sealed record GuardAtomPlan(AstGuardAtomKind Kind, IReadOnlyList<GuardAtomArgument> Args, SourceSpan Span, int Level = 0);
 public enum GuardArgKind : byte { Token, Pattern }
 public readonly record struct GuardAtomArgument(GuardArgKind Kind, int Id);
 public readonly record struct RuleTokenSets(RuleId Rule, IReadOnlyList<int> Follow, IReadOnlyList<int> Sync, IReadOnlyList<int> Expected);
@@ -93,6 +94,18 @@ public class GrammarModel
     // Operator rules declared `@leveled`: a postfix or suffix operator binds
     // only to an operand at least as tight as itself (RDPG-ANALYSIS-020).
     public ModelSet<int> LeveledRules { get; }
+
+    // The precedences operator tables name with `@level(name)`, by the name's
+    // text: the binding power each name stands for (RDPG-GRAMMAR-015(1)).
+    public ModelMap<int, int> LevelNames { get; }
+
+    // `@attach(name)` on a `@leveled` table: the binding power an LL rule enters
+    // the table at (RDPG-GRAMMAR-015(3)).
+    public ModelMap<int, int> LeveledEntries { get; }
+
+    // `@attach(name)` on any other rule: the binding level it stands at as an
+    // operand (RDPG-GRAMMAR-015(2), RDPG-ANALYSIS-021).
+    public ModelMap<int, int> RuleLevels { get; }
     // A soft token (from a `@soft(Base)` token group) is a word the grammar
     // names, but also its base token wherever the grammar expects that: maps
     // soft token id to base token id.
@@ -148,6 +161,9 @@ public class GrammarModel
         SealedRules = new(this);
         RuleDiagnostics = new(this);
         LeveledRules = new(this);
+        LevelNames = new(this);
+        LeveledEntries = new(this);
+        RuleLevels = new(this);
         SoftTokens = new(this);
         HostNodes = new(this);
         OptionalRules = new(this);

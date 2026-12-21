@@ -9,6 +9,7 @@ public abstract record PlanOptionalRule(RuleId Rule) : PlanOperation;
 public record PlanMarkNode(RuleId Rule) : PlanOperation;
 public record PlanCommitNode(RuleId Rule) : PlanOperation;
 public record PlanSeal : PlanOperation;
+public record PlanSealAt(int Level) : PlanOperation;
 public record PlanRuleDiagnostic(int Code, string Message, bool Reject) : PlanOperation;
 public record PlanBeginSplit(int SplitModeId) : PlanOperation;
 public record PlanEndSplit : PlanOperation;
@@ -68,7 +69,7 @@ public record PlanGrammarProduction(PlanGrammarSymbol[] Symbols);
 // parse of the rule chooses the same way; null for a single production.
 // SplitModeId is the rule's own `@split` scope, which a trial parse of the
 // rule honours just as the rule's parse function does; -1 when it has none.
-public record PlanGrammarRule(RuleId Rule, PlanGrammarProduction[] Productions, PlanDispatchPlan? Decision = null, int SplitModeId = -1, bool Sealed = false);
+public record PlanGrammarRule(RuleId Rule, PlanGrammarProduction[] Productions, PlanDispatchPlan? Decision = null, int SplitModeId = -1, bool Sealed = false, int? SealLevel = null);
 public readonly record struct PlanRuleCallMetadata(PlanCallKind Kind, OPSpecId OPScope);
 public record PlanPrattProductionPayload(int[] ProductionIndices, PlanDecisionCase[] ProductionCases);
 public record PlanPrattLocalRule(RuleId Rule, PlanPrattProductionPayload Productions);
@@ -86,7 +87,11 @@ public record PlanPrattExpr(
     PlanPrattLocalRule[] LocalRules,
     bool Leveled = false,
     // Infix tokens with the level their left operand must reach (`@over`).
-    (int Token, int Over)[]? InfixOver = null);
+    (int Token, int Over)[]? InfixOver = null,
+    // `@attach(name)` on the table: the binding power an LL rule enters the loop at.
+    int Entry = 0,
+    // The loop records its operand's floor for `@attach` rules (RDPG-ANALYSIS-021).
+    bool Operands = false);
 public sealed record ParserPlan(
     PlanFunction[] Functions,
     PlanTokenSet[] TokenSets,

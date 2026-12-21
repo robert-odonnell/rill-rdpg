@@ -16,6 +16,7 @@ public sealed class RulePolicyExtractor(
         var splitModeId = -1;
         var firstTokens = new List<FirstToken>();
         var recoverTokens = new List<RecoverToken>();
+        (int Power, SourceSpan Span)? attached = null;
 
         foreach (var attr in ruleDecl.Attrs)
         {
@@ -83,6 +84,29 @@ public sealed class RulePolicyExtractor(
                     grammarModel.LeveledRules.Add(ruleId.Value);
                     break;
 
+                // RDPG-GRAMMAR-015(2), (3)
+                case AstAttrName.Attach:
+                    if (attr.Args is not [AstRefAttrArg { Ref: AstRuleRef { Identifier: var name } }])
+                    {
+                        diags.Error(attr.Span, "ATTACH_ARG", "@attach takes one argument: the name of a level an operator table gives with @level(name).");
+                        break;
+                    }
+
+                    if (attached is not null)
+                    {
+                        diags.Error(attr.Span, "ATTACH_DUPLICATE", "A rule takes at most one @attach.");
+                        break;
+                    }
+
+                    if (!grammarModel.LevelNames.TryGetValue(name.TextId, out var power))
+                    {
+                        diags.Error(name.Span, "ATTACH_UNKNOWN_LEVEL", "@attach names a level no operator table gives with @level(name).");
+                        break;
+                    }
+
+                    attached = (power, attr.Span);
+                    break;
+
                 // RDPG-GRAMMAR-012(1)
                 case AstAttrName.Sealed:
                     if (attr.Args.Count != 0)
@@ -103,6 +127,22 @@ public sealed class RulePolicyExtractor(
 
                     splitModeId = ResolveSplitMode(attr.Args[0], attr.Span);
                     break;
+            }
+        }
+
+        // A table is entered at the level; any other rule stands at it as an operand.
+        if (attached is { } attach)
+        {
+            if (ruleDecl.Attrs.Any(attr => attr.Name == AstAttrName.OP))
+            {
+                if (grammarModel.LeveledRules.Contains(ruleId.Value))
+                    grammarModel.LeveledEntries.Set(ruleId.Value, attach.Power);
+                else
+                    diags.Error(attach.Span, "ATTACH_NOT_LEVELED", "An operator table is entered at a level only when it is @leveled.");
+            }
+            else
+            {
+                grammarModel.RuleLevels.Set(ruleId.Value, attach.Power);
             }
         }
 

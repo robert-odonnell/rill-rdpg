@@ -20,6 +20,7 @@ public sealed class GeneratedFixtureFreshnessTests
         ("lexer-runtime.ebnf", "TemplateParser"),
         ("review-runtime.ebnf", "ReviewParser"),
         ("operand-runtime.ebnf", "OperandParser"),
+        ("level-runtime.ebnf", "LevelParser"),
     ];
 
     public static TheoryData<string, string> FixtureData()

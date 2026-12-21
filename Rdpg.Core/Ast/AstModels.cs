@@ -65,7 +65,7 @@ public sealed record AstSplitDecl(int NodeId, SourceSpan Span, AstIdentifier Mod
 
 public sealed record AstRuleDecl(int NodeId, SourceSpan Span, AstIdentifier Name, IReadOnlyList<AstAttr> Attrs, AstLLExpr? RhsExpr, AstGuard? Guard = null) : AstNode(NodeId, Span);
 
-public enum AstAttrName : byte { Start, OP, First, Recover, Pattern, Atom, LL, Split, Virtual, Sealed, Leveled, Expected, Reject }
+public enum AstAttrName : byte { Start, OP, First, Recover, Pattern, Atom, LL, Split, Virtual, Sealed, Leveled, Expected, Reject, Attach }
 
 public sealed record AstAttr(int NodeId, SourceSpan Span, AstAttrName Name, IReadOnlyList<AstAttrArg> Args) : AstNode(NodeId, Span);
 
@@ -153,7 +153,9 @@ public sealed record AstOPRuleDeclItem(int NodeId, SourceSpan Span, AstRuleDecl 
 
 public enum AstOPFixity : byte { Prefix, Left, Right, Postfix, Suffix }
 
-public sealed record AstOPPrecDecl(int NodeId, SourceSpan Span, AstOPFixity Fixity, AstNumberLiteral Precedence, IReadOnlyList<AstOPOperator> Operators, int Over = 0)
+// LevelName is the `@level(name)` that names the precedence, for `@attach` (RDPG-GRAMMAR-015(1)).
+public sealed record AstOPPrecDecl(int NodeId, SourceSpan Span, AstOPFixity Fixity, AstNumberLiteral Precedence, IReadOnlyList<AstOPOperator> Operators, int Over = 0,
+    AstIdentifier? LevelName = null)
     : AstNode(NodeId, Span);
 
 public sealed record AstOPOperator(int NodeId, SourceSpan Span, AstRef Ref, AstRef? SuffixRuleRef, bool IsVirtual, AstGuard? Guard)
@@ -193,7 +195,8 @@ public sealed record AstGuardSplitExpr(int NodeId, SourceSpan Span, AstIdentifie
     public override AstGuardExprKind Kind => AstGuardExprKind.Split;
 }
 
-public enum AstGuardAtomKind : byte { Any, Sequence, Try, Newline }
+// Level is never written in a guard: rdpg makes it for a rule's `@attach` (RDPG-GRAMMAR-015).
+public enum AstGuardAtomKind : byte { Any, Sequence, Try, Newline, Level }
 
 public sealed record AstGuardAtom(int NodeId, SourceSpan Span, AstGuardAtomKind Kind, IReadOnlyList<AstRef> Args) : AstNode(NodeId, Span);
 

@@ -101,8 +101,9 @@ internal sealed class EmitGuardsSectionBuilder(EmitBuildContext context)
             AstGuardAtomKind.Any => EmitGuardAtomKind.Any,
             AstGuardAtomKind.Sequence => EmitGuardAtomKind.Sequence,
             AstGuardAtomKind.Newline => EmitGuardAtomKind.Newline,
+            AstGuardAtomKind.Level => EmitGuardAtomKind.Level,
             _ => EmitGuardAtomKind.Try
-        }, args));
+        }, args, atom.Level));
 
         return atomIndex;
     }
@@ -140,7 +141,8 @@ internal sealed class EmitGuardsSectionBuilder(EmitBuildContext context)
                 productions,
                 grammarRule.Decision is { } decision ? EmitDecisionsSectionBuilder.ToEmitDecision(-1, decision) : null,
                 grammarRule.SplitModeId,
-                grammarRule.Sealed));
+                grammarRule.Sealed,
+                grammarRule.SealLevel));
         }
 
         return guardRules;

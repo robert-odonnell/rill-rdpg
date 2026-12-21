@@ -367,7 +367,7 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
     // trial parse, in a grammar that seals a rule, so it must leave a trial as
     // sealed as it found it (RDPG-RECOVERY-019(4)). A guard that only looks at
     // the token it stands on is neither, and is evaluated where it is asked.
-    public void EmitGuardPlanFunction(EmitGuardPlan plan, string expr, int splitModeId = -1, bool memo = false, bool keepSeal = false)
+    public void EmitGuardPlanFunction(EmitGuardPlan plan, string expr, int splitModeId = -1, bool memo = false, bool keepSeal = false, bool sealLevels = false)
     {
         var name = GuardPlanFunctionName(plan.PlanId);
         if (memo)
@@ -397,7 +397,7 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
 
             if (keepSeal)
             {
-                WriteLine("var wasSealed = GuardSealed;");
+                WriteLine(sealLevels ? "var wasSealed = GuardSealLevel;" : "var wasSealed = GuardSealed;");
             }
 
             if (splitModeId >= 0)
@@ -440,13 +440,14 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
 
     // A trial parse of a `@sealed` rule seals the trial as the rule's parse
     // seals the parser (RDPG-CONTRACT-013(4)).
-    public void EmitSealedGuardParseFunction(int ruleId)
+    // An `@attach` rule's seals the trial at its level (RDPG-RECOVERY-022).
+    public void EmitSealedGuardParseFunction(int ruleId, int? level = null)
     {
         using (Block($"private bool {GuardParseFunctionName(ruleId)}(ref int pos, int limitPos)"))
         {
             WriteLine("using var guardScope = EnterGuard();");
             WriteLine($"if (!{GuardParseFunctionName(ruleId)}{SealedBodySuffix}(ref pos, limitPos)) return false;");
-            WriteLine("GuardSeal();");
+            WriteLine(level is { } at ? $"GuardSealAt({at});" : "GuardSeal();");
             WriteLine("return true;");
         }
     }

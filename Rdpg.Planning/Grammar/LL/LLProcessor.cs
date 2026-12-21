@@ -159,9 +159,17 @@ public sealed class LLProcessor(GrammarPassContext ctx)
     }
 
     // A rule-level `@guard` is resolved in the scope that owns the rule, so an
-    // op-local guard can name op-local rules while a global one cannot.
+    // op-local guard can name op-local rules while a global one cannot. A
+    // `@attach` rule's guard also asks the level first (RDPG-ANALYSIS-021(1)).
     private void CompileRuleGuard(GuardCompiler guardCompiler, AstRuleDecl ruleDecl, RuleId ruleId, OPSpecId scope)
     {
+        if (grammarModel.RuleLevels.TryGetValue(ruleId.Value, out var level))
+        {
+            var span = ruleDecl.Attrs.First(attr => attr.Name == AstAttrName.Attach).Span;
+            grammarModel.RuleGuardPlans.Set(ruleId.Value, guardCompiler.RequestLevelGuardPlan(level, span, ruleDecl.Guard, scope));
+            return;
+        }
+
         if (ruleDecl.Guard is null)
         {
             return;

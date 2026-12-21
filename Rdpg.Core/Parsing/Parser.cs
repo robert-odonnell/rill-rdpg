@@ -315,14 +315,30 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
 
         // `@over(N)`: in a leveled table, an infix operator that does not take a
         // left operand bound tighter than itself and looser than N
-        // (RDPG-ANALYSIS-020(5)).
+        // (RDPG-ANALYSIS-020(5)). `@level(name)`: the name `@attach` gives this
+        // precedence (RDPG-GRAMMAR-015(1)). Either order, each at most once.
         var over = 0;
-        if (Match("@over"))
+        AstIdentifier? levelName = null;
+        while (Check("@over", "@level"))
         {
-            if (fixity is not (AstOPFixity.Left or AstOPFixity.Right))
-                throw new DiagRecoveryException("PARSE", "@over applies to @left and @right operators");
+            if (Match("@over"))
+            {
+                if (fixity is not (AstOPFixity.Left or AstOPFixity.Right))
+                    throw new DiagRecoveryException("PARSE", "@over applies to @left and @right operators");
+                if (over != 0)
+                    throw new DiagRecoveryException("PARSE", "@over is given once");
+                Expect("(");
+                over = Expect<NumberToken>().Value;
+                Expect(")");
+                continue;
+            }
+
+            Match("@level");
+            if (levelName is not null)
+                throw new DiagRecoveryException("PARSE", "@level is given once");
             Expect("(");
-            over = Expect<NumberToken>().Value;
+            var nameToken = Expect<IdentifierToken>();
+            levelName = new AstIdentifier(NextNodeId(), nameToken.Span, nameToken.TextId);
             Expect(")");
         }
 
@@ -335,7 +351,7 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
 
         Expect(";");
         var span = new SourceSpan(start, current.Span.Start - start);
-        return new(NextNodeId(), span, fixity, precedence, [.. operators], over);
+        return new(NextNodeId(), span, fixity, precedence, [.. operators], over, levelName);
     }
 
     private AstOPOperator ParseOPOperator(AstOPFixity fixity)
@@ -552,7 +568,7 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
 
         var attrs = new List<AstAttr>();
         AstGuard? guard = null;
-        while (Check("@start", "@op", "@first", "@recover", "@pattern", "@atom", "@ll", "@split", "@virtual", "@sealed", "@leveled", "@expected", "@reject", "@guard"))
+        while (Check("@start", "@op", "@first", "@recover", "@pattern", "@atom", "@ll", "@split", "@virtual", "@sealed", "@leveled", "@expected", "@reject", "@attach", "@guard"))
         {
             if (Check("@guard"))
             {
@@ -598,6 +614,7 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
             "@leveled" => AstAttrName.Leveled,
             "@expected" => AstAttrName.Expected,
             "@reject" => AstAttrName.Reject,
+            "@attach" => AstAttrName.Attach,
             _ => throw new DiagRecoveryException("PARSE", "Expected attribute keyword")
         };
 

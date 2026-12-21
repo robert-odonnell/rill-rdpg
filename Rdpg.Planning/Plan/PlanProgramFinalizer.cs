@@ -79,7 +79,8 @@ public sealed class PlanProgramFinalizer
             }
 
             var splitModeId = GrammarModel.RuleSplitScopes.TryGetValue(bnfRule.Rule.Value, out var splitMode) ? splitMode.Value : -1;
-            yield return new PlanGrammarRule(bnfRule.Rule, [..productions], decision, splitModeId, GrammarModel.SealedRules.Contains(bnfRule.Rule.Value));
+            var sealLevel = GrammarModel.RuleLevels.TryGetValue(bnfRule.Rule.Value, out var level) ? level : (int?)null;
+            yield return new PlanGrammarRule(bnfRule.Rule, [..productions], decision, splitModeId, GrammarModel.SealedRules.Contains(bnfRule.Rule.Value), sealLevel);
         }
     }
 }

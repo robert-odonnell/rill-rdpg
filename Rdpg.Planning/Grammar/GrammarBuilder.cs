@@ -49,6 +49,11 @@ public sealed class GrammarBuilder(GrammarModel program)
         return new GuardAtomPlan(kind, args, span);
     }
 
+    public GuardAtomPlan AddLevelGuardAtom(int level, SourceSpan span)
+    {
+        return new GuardAtomPlan(AstGuardAtomKind.Level, [], span, level);
+    }
+
     public PrattSuffix AddPrattSuffix(SuffixKind kind, int prec, int tokenOrPatternId, int guardPlanIndex, RuleId suffixRule, SourceSpan span)
     {
         if (guardPlanIndex < -1 || guardPlanIndex >= program.GuardPlans.Count)

@@ -70,6 +70,11 @@ public sealed class PlanFunctionBuilder(PlanDecisionLowerer decisionLowerer, Pla
             {
                 ops.Add(new PlanSeal());
             }
+            else if (ctx.GrammarModel.RuleLevels.TryGetValue(ruleId, out var level))
+            {
+                // RDPG-RECOVERY-022: no operator tighter than the rule's level continues it.
+                ops.Add(new PlanSealAt(level));
+            }
             ops.Add(new PlanReturn());
             ctx.Functions.Add(new(kind, rule.Id, [.. ops]));
         }

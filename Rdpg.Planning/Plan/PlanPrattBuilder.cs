@@ -42,7 +42,10 @@ public sealed class PlanPrattEmitter(GrammarModel GrammarModel, IReadOnlyDiction
                 [..virtualSuffixes],
                 [..BuildLocalRules(plan)],
                 GrammarModel.LeveledRules.Contains(plan.TargetRule.Value),
-                [.. plan.InfixOps.Where(op => op.Over > 0).Select(op => (op.Token.Value, op.Over))]));
+                [.. plan.InfixOps.Where(op => op.Over > 0).Select(op => (op.Token.Value, op.Over))],
+                GrammarModel.LeveledEntries.TryGetValue(plan.TargetRule.Value, out var entry) ? entry : 0,
+                // A grammar with no `@attach` rule keeps the loop it had (RDPG-ANALYSIS-021(5)).
+                GrammarModel.LeveledRules.Contains(plan.TargetRule.Value) && GrammarModel.RuleLevels.Count > 0));
         }
     }
 

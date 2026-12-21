@@ -24,7 +24,9 @@ internal sealed class ParserDslRenderer
         }
 
         dialect.BeginProgram(view);
-        hasSealedRules = view.GuardRules.Any(static rule => rule.Sealed)
+        hasLevelRules = view.GuardRules.Any(static rule => rule.SealLevel is not null)
+            || view.Units.OfType<EmitParserFunction>().Any(static function => function.Instructions.Any(static op => op is EmitSealAt));
+        hasSealedRules = hasLevelRules || view.GuardRules.Any(static rule => rule.Sealed)
             || view.Units.OfType<EmitParserFunction>().Any(static function => function.Instructions.Any(static op => op is EmitSeal));
 
         string? parser = null;
@@ -141,6 +143,9 @@ internal sealed class ParserDslRenderer
                 break;
             case EmitSeal:
                 dialect.WriteLine("Seal();");
+                break;
+            case EmitSealAt sealAt:
+                dialect.WriteLine($"SealAt({sealAt.Level});");
                 break;
             case EmitBeginSplit beginSplit:
                 dialect.WriteLine(dialect.SplitScopeStatement(beginSplit.SplitModeId));
@@ -338,6 +343,10 @@ internal sealed class ParserDslRenderer
     // so every other grammar's parser is generated as before.
     private bool hasSealedRules;
 
+    // A grammar with `@attach` rules seals at levels, and its leveled loops
+    // record their operands (RDPG-ANALYSIS-021, RDPG-RECOVERY-022).
+    private bool hasLevelRules;
+
     // Numbers each loop's progress mark, so nested and sequential loops in one
     // function never share one.
     private int loopCounter;
@@ -457,7 +466,7 @@ internal sealed class ParserDslRenderer
         {
             var trials = GuardUses(plan.RootNode, EmitGuardAtomKind.Try, view);
             var takesTokens = trials || GuardUses(plan.RootNode, EmitGuardAtomKind.Sequence, view);
-            dialect.EmitGuardPlanFunction(plan, expr, splitModeId, memo: trials, keepSeal: hasSealedRules && takesTokens && !trials);
+            dialect.EmitGuardPlanFunction(plan, expr, splitModeId, memo: trials, keepSeal: hasSealedRules && takesTokens && !trials, sealLevels: hasLevelRules);
             dialect.WriteLine();
         }
     }
@@ -596,6 +605,9 @@ internal sealed class ParserDslRenderer
             case EmitGuardAtomKind.Newline:
                 dialect.WriteLine($"return {dialect.GuardNewlineBeforeExpression("basePos")};");
                 break;
+            case EmitGuardAtomKind.Level:
+                dialect.WriteLine($"return OperandAllows(basePos, {atom.Level});");
+                break;
             default:
                 dialect.WriteLine("return false;");
                 break;
@@ -682,13 +694,14 @@ internal sealed class ParserDslRenderer
                 dialect.WriteLine();
             }
 
-            if (rule.Sealed)
+            var sealsTrial = rule.Sealed || rule.SealLevel is not null;
+            if (sealsTrial)
             {
-                dialect.EmitSealedGuardParseFunction(rule.RuleId);
+                dialect.EmitSealedGuardParseFunction(rule.RuleId, rule.Sealed ? null : rule.SealLevel);
                 dialect.WriteLine();
             }
 
-            using (dialect.BeginGuardParseFunction(rule.RuleId, rule.Sealed))
+            using (dialect.BeginGuardParseFunction(rule.RuleId, sealsTrial))
             {
                 if (rule.SplitModeId >= 0)
                 {
@@ -746,7 +759,7 @@ internal sealed class ParserDslRenderer
     {
         using (dialect.BeginGuardParseFunction(spec.RuleId))
         {
-            dialect.WriteLine("return " + dialect.GuardPrattCallExpression(spec.RuleId, "0") + ";");
+            dialect.WriteLine("return " + dialect.GuardPrattCallExpression(spec.RuleId, spec.Entry.ToString(System.Globalization.CultureInfo.InvariantCulture)) + ";");
         }
 
         dialect.WriteLine();
@@ -794,9 +807,27 @@ internal sealed class ParserDslRenderer
             }
         }
 
-        using (dialect.Writer.If("prefixBp < 0 && !" + dialect.GuardProductionNonTerminalExpression(spec.AtomRuleId)))
+        if (spec.Operands)
         {
-            dialect.WriteLine("return false;");
+            // The trial records its operand as the parse does (RDPG-ANALYSIS-021(3)).
+            using (dialect.Writer.If("prefixBp < 0"))
+            {
+                dialect.WriteLine("GuardBeginOperand(pos, minBp);");
+                using (dialect.Writer.If("!" + dialect.GuardProductionNonTerminalExpression(spec.AtomRuleId)))
+                {
+                    dialect.WriteLine("GuardEndOperand();");
+                    dialect.WriteLine("return false;");
+                }
+
+                dialect.WriteLine("GuardEndOperand();");
+            }
+        }
+        else
+        {
+            using (dialect.Writer.If("prefixBp < 0 && !" + dialect.GuardProductionNonTerminalExpression(spec.AtomRuleId)))
+            {
+                dialect.WriteLine("return false;");
+            }
         }
 
         var suffixCalls = spec.TokenSuffixes.Select(s => s.Call.RuleId).ToList();
@@ -804,7 +835,11 @@ internal sealed class ParserDslRenderer
 
         using (dialect.Writer.LoopForever())
         {
-            if (hasSealedRules)
+            if (spec.Operands)
+            {
+                EmitSealedLevel("GuardSealed", "GuardSealLevel", spec, dialect);
+            }
+            else if (hasSealedRules)
             {
                 dialect.WriteLine("if (GuardSealed) break;");
             }
@@ -812,7 +847,12 @@ internal sealed class ParserDslRenderer
             dialect.WriteLine("var k = " + dialect.GuardPeekAtExpression("pos", 0) + ";");
             dialect.WriteLine("var bp = -1;");
             dialect.WriteLine("var rightAssoc = false;");
-            dialect.WriteLine("var suffixIndex = -1;");
+            if (suffixCalls.Count > 0)
+            {
+                // A table without suffix rules never reads it.
+                dialect.WriteLine("var suffixIndex = -1;");
+            }
+
             // step: 0 nothing applies, 1 postfix, 2 suffix rule, 3 infix.
             dialect.WriteLine("var step = 0;");
 
@@ -1380,7 +1420,7 @@ internal sealed class ParserDslRenderer
 
         using (dialect.Block(dialect.PrattEntryHeader(parserFunction)))
         {
-            dialect.WriteLine($"{bpFunction}(0);");
+            dialect.WriteLine($"{bpFunction}({spec.Entry});");
         }
         dialect.WriteLine();
 
@@ -1415,8 +1455,13 @@ internal sealed class ParserDslRenderer
         using (dialect.Writer.LoopForever())
         {
             // A sealed rule ended the operand: no operator continues it
-            // (RDPG-CONTRACT-013(4)).
-            if (hasSealedRules)
+            // (RDPG-CONTRACT-013(4)); an `@attach` rule did: no operator tighter
+            // than its level does (RDPG-RECOVERY-022).
+            if (spec.Operands)
+            {
+                EmitSealedLevel("Sealed", "SealLevel", spec, dialect);
+            }
+            else if (hasSealedRules)
             {
                 dialect.WriteLine("if (Sealed) break;");
             }
@@ -1429,11 +1474,41 @@ internal sealed class ParserDslRenderer
         }
     }
 
+    // While sealed, the operand is as loosely bound as the seal's level: no
+    // postfix, suffix or infix operator tighter than it applies (RDPG-RECOVERY-022).
+    private static void EmitSealedLevel(string sealedExpr, string levelExpr, EmitPrattSpec spec, CSharpDialect dialect)
+    {
+        using (dialect.Writer.If(sealedExpr))
+        {
+            dialect.WriteLine($"if ({levelExpr} < level) level = {levelExpr};");
+            if (spec.InfixOps.Count > 0)
+            {
+                dialect.WriteLine($"if ({levelExpr} < ceiling - 1) ceiling = {levelExpr} + 1;");
+            }
+        }
+    }
+
+    // A loop that records its operand marks where the atom begins and the
+    // binding power it is read at (RDPG-ANALYSIS-021(2)).
+    private static void EmitPrattAtom(EmitPrattSpec spec, CSharpDialect dialect)
+    {
+        if (spec.Operands)
+        {
+            dialect.WriteLine("BeginOperand(minBp);");
+        }
+
+        dialect.WriteLine($"{dialect.ParseCallLL(spec.AtomCall)};");
+        if (spec.Operands)
+        {
+            dialect.WriteLine("EndOperand();");
+        }
+    }
+
     private void EmitPrattPrefix(EmitPrattSpec spec, string bpFunction, CSharpDialect dialect)
     {
         if (spec.PrefixOps.Count == 0)
         {
-            dialect.WriteLine($"{dialect.ParseCallLL(spec.AtomCall)};");
+            EmitPrattAtom(spec, dialect);
             return;
         }
 
@@ -1464,7 +1539,7 @@ internal sealed class ParserDslRenderer
         }
         using (dialect.Block("else"))
         {
-            dialect.WriteLine($"{dialect.ParseCallLL(spec.AtomCall)};");
+            EmitPrattAtom(spec, dialect);
         }
     }
 
