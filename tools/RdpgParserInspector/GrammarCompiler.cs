@@ -3,6 +3,7 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Rdpg.Core.Diag;
 using Rdpg.Core.Emit;
 using Rdpg.Core.Parsing;
@@ -24,10 +25,24 @@ public sealed class GrammarCompiler : IDisposable
     public required object Metadata { get; init; }
     public required Dictionary<int, string> Rules { get; init; }
     public required Dictionary<int, string> Tokens { get; init; }
+    public IReadOnlyList<string> LexerCodes { get; init; } = [];
     public required Dictionary<int, int> ProductionCounts { get; init; }
     public void Dispose() => context.Unload();
 
-    public static GrammarCompiler Build(string path, bool inspection = true)
+    // This file is trusted host code, supplied explicitly by the caller. The
+    // grammar never chooses a source file or a path from which to load one.
+    private static CSharpPartialType LexerTarget(SyntaxTree tree)
+    {
+        var classes = tree.GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>()
+            .Where(c => c.Modifiers.Any(SyntaxKind.PartialKeyword) &&
+                c.Parent is BaseNamespaceDeclarationSyntax or CompilationUnitSyntax).ToArray();
+        if (classes is not [{ TypeParameterList: null } lexer])
+            throw new ArgumentException("The lexer adapter must declare one top-level, non-generic partial class.");
+        var ns = string.Join(".", lexer.Ancestors().OfType<BaseNamespaceDeclarationSyntax>().Reverse().Select(n => n.Name.ToString()));
+        return new CSharpPartialType(ns.Length == 0 ? null : ns, lexer.Identifier.Text, lexer.Modifiers.Any(SyntaxKind.PublicKeyword));
+    }
+
+    public static GrammarCompiler Build(string path, bool inspection = true, string? lexerPartial = null)
     {
         var source = File.ReadAllText(path);
         var interner = new StringInterner();
@@ -104,21 +119,25 @@ public sealed class GrammarCompiler : IDisposable
             tokenSets = program.OfType<EmitTokenSetsTable>().Single(),
             diagnostics = diags.Items
         };
+        var options = new CSharpParseOptions(LanguageVersion.Preview);
+        var adapter = lexerPartial is null ? null : CSharpSyntaxTree.ParseText(File.ReadAllText(lexerPartial), options, lexerPartial);
+        var target = adapter is null ? new CSharpPartialType("Inspector.Generated", "BoundLexer", true) : LexerTarget(adapter);
         var generated = CSharpCodeGenerator.Render(program, new CSharpEmitOptions
         {
-            Parser = new("Inspector.Generated", "BoundParser", true),
-            Lexer = new("Inspector.Generated", "BoundLexer", true),
+            Parser = new(target.Namespace, "BoundParser", true),
+            Lexer = target,
             GrammarName = Path.GetFileName(path),
             EmitInspection = inspection
         });
-        const string host = """
+        var host = $$"""
             #nullable enable
-            namespace Inspector.Generated;
+            global using System;
+            {{(target.Namespace is null ? "" : $"namespace {target.Namespace};")}}
             public sealed partial class BoundParser { }
-            public sealed partial class BoundLexer { }
+            {{(adapter is null ? "public sealed partial class BoundLexer { }" : "")}}
             public static class Factory
             {
-                public static Rdpg.Runtime.Lexer Lex(System.ReadOnlyMemory<char> text) => new BoundLexer(text);
+                public static Rdpg.Runtime.Lexer Lex(System.ReadOnlyMemory<char> text) => new {{target.Name}}(text);
                 // `limits` is { work limit (0 keeps the runtime's default, negative is none),
                 // 1 to turn the guard memo off }; `stats` receives { the work the parse did,
                 // guard answers kept, guards answered from the memo }, also when the parse throws.
@@ -147,9 +166,10 @@ public sealed class GrammarCompiler : IDisposable
         }
         var refs = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
             .Append(typeof(TokenBuffer).Assembly.Location).Distinct().Select(p => MetadataReference.CreateFromFile(p));
+        var sources = new[] { generated.Parser!, generated.Lexer!, host }.Select(s => CSharpSyntaxTree.ParseText(s, options));
+        if (adapter is not null) sources = sources.Append(adapter);
         var compilation = CSharpCompilation.Create("RdpgInspected_" + Guid.NewGuid().ToString("N"),
-            new[] { generated.Parser!, generated.Lexer!, host }.Select(s => CSharpSyntaxTree.ParseText(s, new CSharpParseOptions(LanguageVersion.Preview))),
-            refs, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release));
+            sources, refs, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release));
         using var dll = new MemoryStream();
         var emitted = compilation.Emit(dll);
         if (!emitted.Success) throw new InvalidOperationException(string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
@@ -159,9 +179,11 @@ public sealed class GrammarCompiler : IDisposable
             Metadata = metadata,
             Rules = rules,
             Tokens = tokens,
+            LexerCodes = lexer.ErrorCodes,
             ProductionCounts = bnf.Where(x => !model.PrattPlans.Any(p => p.TargetRule.Value == x.Key)).ToDictionary(x => x.Key, x => x.Value.Productions.Count)
         };
-        var factory = result.context.LoadFromStream(dll).GetType("Inspector.Generated.Factory")!;
+        var factoryName = target.Namespace is null ? "Factory" : $"{target.Namespace}.Factory";
+        var factory = result.context.LoadFromStream(dll).GetType(factoryName, throwOnError: true)!;
         result.lex = factory.GetMethod("Lex")!.CreateDelegate<Func<ReadOnlyMemory<char>, Rdpg.Runtime.Lexer>>();
         result.parse = factory.GetMethod("Parse")!.CreateDelegate<Action<TokenBuffer, IParseSink, IParseObserver?, long[], long[]>>();
         return result;

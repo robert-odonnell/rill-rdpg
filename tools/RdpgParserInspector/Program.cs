@@ -9,7 +9,7 @@ using RdpgParserInspector;
 // One grammar is analysed, emitted and compiled once; files then stream to JSONL.
 var json = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 json.Converters.Add(new JsonStringEnumConverter());
-string? grammarPath = null, output = null, corpusRoot = null;
+string? grammarPath = null, lexerPartial = null, output = null, corpusRoot = null;
 var summary = false;
 var patterns = new List<string>();
 var paths = new List<string>();
@@ -25,6 +25,7 @@ try
         switch (args[i])
         {
             case "--grammar": grammarPath = args[++i]; break;
+            case "--lexer-partial": lexerPartial = args[++i]; break;
             case "--out": output = args[++i]; break;
             case "--root": corpusRoot = Path.GetFullPath(args[++i]); break;
             case "--summary": summary = true; break;
@@ -33,7 +34,10 @@ try
             case "--no-observer": observe = false; break;
             case "--work-limit": workLimit = long.Parse(args[++i]); break;
             case "--no-guard-memo": guardMemo = false; break;
-            case "--help": Console.WriteLine("RdpgParserInspector --grammar grammar.ebnf --out run.jsonl [--pattern '*.ts'] [--root root] [--summary] [--trace-limit 20000] [--work-limit N] [--no-guard-memo] file-or-directory..."); return 0;
+            case "--help":
+                Console.WriteLine("RdpgParserInspector --grammar grammar.ebnf [--lexer-partial host.cs] --out run.jsonl [--pattern '*.ts'] [--root root] [--summary] [--trace-limit 20000] [--work-limit N] [--no-guard-memo] file-or-directory...");
+                Console.WriteLine("--lexer-partial compiles and executes trusted C# in the inspector process. Supply only a trusted lexer partial class implementing @validate.");
+                return 0;
             default: if (args[i].StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException($"Unknown option {args[i]}"); paths.Add(args[i]); break;
         }
     }
@@ -60,7 +64,7 @@ try
     var duplicates = files.Values.GroupBy(p => p).Where(g => g.Count() > 1).ToArray();
     if (duplicates.Length != 0) throw new InvalidOperationException("Duplicate corpus display paths; pass their common parent directory instead: " + string.Join(", ", duplicates.Select(g => g.Key)));
     Console.Error.WriteLine($"Compiling {grammarPath} for {files.Count} sources…");
-    using var grammar = GrammarCompiler.Build(grammarPath, observe);
+    using var grammar = GrammarCompiler.Build(grammarPath, observe, lexerPartial);
     using var writer = output is null ? Console.Out : new StreamWriter(Path.GetFullPath(output), false, new UTF8Encoding(false));
     writer.WriteLine(JsonSerializer.Serialize(new
     {
@@ -99,7 +103,19 @@ try
                 var lexer = grammar.CreateLexer(source);
                 var buffer = lexer.Tokenize();
                 for (var i = 0; i < buffer.Count; i++) tokens.Add(new { index = i, token = buffer[i] });
-                foreach (var error in lexer.Errors) sink.Diagnostics.Add(new { severity = "error", code = "LexicalError", message = error.ToString(), start = error.Start });
+                foreach (var error in lexer.Errors)
+                {
+                    sink.Diagnostics.Add(new
+                    {
+                        severity = "error",
+                        code = error.RequiresValidator ? "MissingValidator" : "LexicalError",
+                        message = error.RequiresValidator
+                            ? $"@validate({grammar.LexerCodes[error.Code - 1]}) requires the language's lexer adapter."
+                            : error.ToString(),
+                        start = error.Start,
+                        length = error.Length
+                    });
+                }
                 tokenCount = buffer.Count;
                 grammar.ParseTokens(buffer, sink, observe ? sink : null, [workLimit, guardMemo ? 0 : 1], stats);
             }
