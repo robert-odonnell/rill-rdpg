@@ -6,7 +6,4 @@
   }
 }
 
-@ll
-{
-  Root @start = Missing, $EndOfInput ;
-}
+Root @start = Missing, $EndOfInput ;

@@ -57,7 +57,7 @@ public sealed class PartialEmissionTests
     [Fact]
     public void ALexerNeedsALexerBlock()
     {
-        var (_, _, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar("@tokens { Main { A: A; } } @ll { Start @start = $A; }");
+        var (_, _, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar("@tokens { Main { A: A; } } Start @start = $A;");
         var options = new CSharpEmitOptions { Lexer = new CSharpPartialType(null, "Lexer", IsPublic: true) };
 
         Assert.Throws<InvalidOperationException>(() => CSharpCodeGenerator.Render(program, options));

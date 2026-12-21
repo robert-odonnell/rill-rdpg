@@ -106,8 +106,8 @@ internal enum NodeKind : ushort
     __syn_WhenCase_opt_19 = 58,
     __syn_LevCase_rep_20 = 59,
     __syn_LevTrialCase_grp_21 = 60,
-    __syn_Block_opt_0 = 61,
-    __syn_Call_opt_1 = 62,
+    __syn_Block_opt_22 = 61,
+    __syn_Call_opt_23 = 62,
 }
 
 partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
@@ -309,14 +309,14 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
 
     private bool GuardParse_Block_sealed(ref int pos, int limitPos)
     {
-        if (!(GuardExpect(ref pos, limitPos, TokenKind.Fn) && GuardExpect(ref pos, limitPos, TokenKind.LeftBrace) && GuardParse___syn_Block_opt_0(ref pos, limitPos) && GuardExpect(ref pos, limitPos, TokenKind.RightBrace))) return false;
+        if (!(GuardExpect(ref pos, limitPos, TokenKind.Fn) && GuardExpect(ref pos, limitPos, TokenKind.LeftBrace) && GuardParse___syn_Block_opt_22(ref pos, limitPos) && GuardExpect(ref pos, limitPos, TokenKind.RightBrace))) return false;
         return true;
     }
 
     private bool GuardParse_Call(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        if (!(GuardExpect(ref pos, limitPos, TokenKind.LeftParen) && GuardParse___syn_Call_opt_1(ref pos, limitPos) && GuardExpect(ref pos, limitPos, TokenKind.RightParen))) return false;
+        if (!(GuardExpect(ref pos, limitPos, TokenKind.LeftParen) && GuardParse___syn_Call_opt_23(ref pos, limitPos) && GuardExpect(ref pos, limitPos, TokenKind.RightParen))) return false;
         return true;
     }
 
@@ -404,7 +404,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private int GuardChoose___syn_Block_opt_0(int pos, int limitPos)
+    private int GuardChoose___syn_Block_opt_22(int pos, int limitPos)
     {
         switch (GuardPeek(pos, limitPos))
         {
@@ -419,10 +419,10 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private bool GuardParse___syn_Block_opt_0(ref int pos, int limitPos)
+    private bool GuardParse___syn_Block_opt_22(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        switch (GuardChoose___syn_Block_opt_0(pos, limitPos))
+        switch (GuardChoose___syn_Block_opt_22(pos, limitPos))
         {
             case 0:
                 return GuardParse_Expr(ref pos, limitPos);
@@ -432,7 +432,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private int GuardChoose___syn_Call_opt_1(int pos, int limitPos)
+    private int GuardChoose___syn_Call_opt_23(int pos, int limitPos)
     {
         switch (GuardPeek(pos, limitPos))
         {
@@ -447,10 +447,10 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private bool GuardParse___syn_Call_opt_1(ref int pos, int limitPos)
+    private bool GuardParse___syn_Call_opt_23(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        switch (GuardChoose___syn_Call_opt_1(pos, limitPos))
+        switch (GuardChoose___syn_Call_opt_23(pos, limitPos))
         {
             case 0:
                 return GuardParse_Expr(ref pos, limitPos);
@@ -472,7 +472,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         var prefixBp = -1;
         switch (GuardPeek(pos, limitPos))
         {
-            case TokenKind.Minus: prefixBp = 20; break;
+            case TokenKind.Minus: prefixBp = 40; break;
             default: break;
         }
         if (prefixBp >= 0)
@@ -494,23 +494,23 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             var step = 0;
             if (step == 0 && k == TokenKind.Question)
             {
-                step = 2; bp = 8; suffixIndex = 0;
+                step = 2; bp = 20; suffixIndex = 0;
             }
             if (step == 0 && k == TokenKind.LeftParen)
             {
-                step = 2; bp = 30; suffixIndex = 1;
+                step = 2; bp = 50; suffixIndex = 1;
             }
             if (step == 0 && k == TokenKind.LeftBracket)
             {
-                step = 2; bp = 30; suffixIndex = 2;
+                step = 2; bp = 50; suffixIndex = 2;
             }
             if (step == 0 && k == TokenKind.Plus)
             {
-                step = 3; bp = 10; rightAssoc = false;
+                step = 3; bp = 30; rightAssoc = false;
             }
             if (step == 0 && k == TokenKind.Assign)
             {
-                step = 3; bp = 5; rightAssoc = true;
+                step = 3; bp = 10; rightAssoc = true;
             }
             if (step == 0 || bp < minBp)
             {
@@ -553,7 +553,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         var ceiling = int.MaxValue;
         switch (GuardPeek(pos, limitPos))
         {
-            case TokenKind.Minus: prefixBp = 15; break;
+            case TokenKind.Minus: prefixBp = 40; break;
             default: break;
         }
         if (prefixBp >= 0)
@@ -575,25 +575,25 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             var rightAssoc = false;
             var suffixIndex = -1;
             var step = 0;
-            if (step == 0 && 20 <= level && k == TokenKind.Bang)
+            if (step == 0 && 50 <= level && k == TokenKind.Bang)
             {
-                step = 1; bp = 20;
+                step = 1; bp = 50;
             }
-            if (step == 0 && 8 <= level && k == TokenKind.Question)
+            if (step == 0 && 10 <= level && k == TokenKind.Question)
             {
-                step = 2; bp = 8; suffixIndex = 0;
+                step = 2; bp = 10; suffixIndex = 0;
             }
-            if (step == 0 && 30 <= level && k == TokenKind.LeftParen)
+            if (step == 0 && 60 <= level && k == TokenKind.LeftParen)
             {
-                step = 2; bp = 30; suffixIndex = 1;
+                step = 2; bp = 60; suffixIndex = 1;
             }
-            if (step == 0 && 10 < ceiling && k == TokenKind.Plus)
+            if (step == 0 && 20 < ceiling && k == TokenKind.Plus)
             {
-                step = 3; bp = 10; rightAssoc = false;
+                step = 3; bp = 20; rightAssoc = false;
             }
-            if (step == 0 && 12 < ceiling && (level < 12 || level >= 30) && k == TokenKind.Assign)
+            if (step == 0 && 30 < ceiling && (level < 30 || level >= 60) && k == TokenKind.Assign)
             {
-                step = 3; bp = 12; rightAssoc = true;
+                step = 3; bp = 30; rightAssoc = true;
             }
             if (step == 0 || bp < minBp)
             {
@@ -1501,7 +1501,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.LevCalled);
     }
 
-    private void Parse_Expr_Atom()
+    public void Parse_Atom()
     {
         Enter(NodeKind.Atom);
         var choice = Choose_Atom();
@@ -1511,10 +1511,10 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 Expect(TokenKind.A);
                 break;
             case 1:
-                Parse_Expr_Parenthesized();
+                Parse_Parenthesized();
                 break;
             case 2:
-                Parse_Expr_Block();
+                Parse_Block();
                 break;
             default:
                 SetExpected(Expected_Atom());
@@ -1524,7 +1524,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.Atom);
     }
 
-    private void Parse_Expr_Parenthesized()
+    public void Parse_Parenthesized()
     {
         Enter(NodeKind.Parenthesized);
         Expect(TokenKind.LeftParen);
@@ -1533,7 +1533,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.Parenthesized);
     }
 
-    private void Parse_Expr_Block()
+    public void Parse_Block()
     {
         Enter(NodeKind.Block);
         Expect(TokenKind.Fn);
@@ -1547,7 +1547,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Seal();
     }
 
-    private void Parse_Expr_Call()
+    public void Parse_Call()
     {
         Enter(NodeKind.Call);
         Expect(TokenKind.LeftParen);
@@ -1559,7 +1559,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.Call);
     }
 
-    private void Parse_Expr_Index()
+    public void Parse_Index()
     {
         Enter(NodeKind.Index);
         Expect(TokenKind.LeftBracket);
@@ -1568,7 +1568,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.Index);
     }
 
-    private void Parse_Expr_Conditional()
+    public void Parse_Conditional()
     {
         Enter(NodeKind.Conditional);
         Expect(TokenKind.Question);
@@ -1590,7 +1590,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         var prefixOp = default(TokenKind);
         switch (PeekKind(0))
         {
-            case TokenKind.Minus: prefixBp = 20; prefixOp = TokenKind.Minus; break;
+            case TokenKind.Minus: prefixBp = 40; prefixOp = TokenKind.Minus; break;
             default: break;
         }
         if (prefixBp >= 0)
@@ -1602,7 +1602,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
         else
         {
-            Parse_Expr_Atom();
+            Parse_Atom();
         }
 
         for (;;)
@@ -1613,9 +1613,9 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 var suffixIndex = -1;
                 switch (PeekKind(0))
                 {
-                    case TokenKind.Question: bp = 8; suffixIndex = 0; break;
-                    case TokenKind.LeftParen: bp = 30; suffixIndex = 1; break;
-                    case TokenKind.LeftBracket: bp = 30; suffixIndex = 2; break;
+                    case TokenKind.Question: bp = 20; suffixIndex = 0; break;
+                    case TokenKind.LeftParen: bp = 50; suffixIndex = 1; break;
+                    case TokenKind.LeftBracket: bp = 50; suffixIndex = 2; break;
                     default: break;
                 }
 
@@ -1624,9 +1624,9 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                     EnterAt(mark, NodeKind.Expr);
                     switch (suffixIndex)
                     {
-                        case 0: Parse_Expr_Conditional(); break;
-                        case 1: Parse_Expr_Call(); break;
-                        case 2: Parse_Expr_Index(); break;
+                        case 0: Parse_Conditional(); break;
+                        case 1: Parse_Call(); break;
+                        case 2: Parse_Index(); break;
                         default: break;
                     }
                     Exit(NodeKind.Expr);
@@ -1639,8 +1639,8 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 var rightAssoc = false;
                 switch (PeekKind(0))
                 {
-                    case TokenKind.Plus: bp = 10; rightAssoc = false; break;
-                    case TokenKind.Assign: bp = 5; rightAssoc = true; break;
+                    case TokenKind.Plus: bp = 30; rightAssoc = false; break;
+                    case TokenKind.Assign: bp = 10; rightAssoc = true; break;
                     default: break;
                 }
 
@@ -1672,7 +1672,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         var prefixOp = default(TokenKind);
         switch (PeekKind(0))
         {
-            case TokenKind.Minus: prefixBp = 15; prefixOp = TokenKind.Minus; break;
+            case TokenKind.Minus: prefixBp = 40; prefixOp = TokenKind.Minus; break;
             default: break;
         }
         if (prefixBp >= 0)
@@ -1686,7 +1686,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
         else
         {
-            Parse_Lev_LevAtom();
+            Parse_LevAtom();
         }
 
         for (;;)
@@ -1697,7 +1697,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 var op = default(TokenKind);
                 switch (PeekKind(0))
                 {
-                    case TokenKind.Bang: bp = 20; op = TokenKind.Bang; break;
+                    case TokenKind.Bang: bp = 50; op = TokenKind.Bang; break;
                     default: break;
                 }
 
@@ -1716,8 +1716,8 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 var suffixIndex = -1;
                 switch (PeekKind(0))
                 {
-                    case TokenKind.Question: bp = 8; suffixIndex = 0; break;
-                    case TokenKind.LeftParen: bp = 30; suffixIndex = 1; break;
+                    case TokenKind.Question: bp = 10; suffixIndex = 0; break;
+                    case TokenKind.LeftParen: bp = 60; suffixIndex = 1; break;
                     default: break;
                 }
 
@@ -1726,8 +1726,8 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                     EnterAt(mark, NodeKind.Lev);
                     switch (suffixIndex)
                     {
-                        case 0: Parse_Lev_Loose(); break;
-                        case 1: Parse_Lev_Tight(); break;
+                        case 0: Parse_Loose(); break;
+                        case 1: Parse_Tight(); break;
                         default: break;
                     }
                     Exit(NodeKind.Lev);
@@ -1742,8 +1742,8 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 var over = 0;
                 switch (PeekKind(0))
                 {
-                    case TokenKind.Plus: bp = 10; rightAssoc = false; break;
-                    case TokenKind.Assign: bp = 12; rightAssoc = true; over = 30; break;
+                    case TokenKind.Plus: bp = 20; rightAssoc = false; break;
+                    case TokenKind.Assign: bp = 30; rightAssoc = true; over = 60; break;
                     default: break;
                 }
 
@@ -1763,21 +1763,21 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private void Parse_Lev_LevAtom()
+    public void Parse_LevAtom()
     {
         Enter(NodeKind.LevAtom);
         Expect(TokenKind.A);
         Exit(NodeKind.LevAtom);
     }
 
-    private void Parse_Lev_Loose()
+    public void Parse_Loose()
     {
         Enter(NodeKind.Loose);
         Expect(TokenKind.Question);
         Exit(NodeKind.Loose);
     }
 
-    private void Parse_Lev_Tight()
+    public void Parse_Tight()
     {
         Enter(NodeKind.Tight);
         Expect(TokenKind.LeftParen);

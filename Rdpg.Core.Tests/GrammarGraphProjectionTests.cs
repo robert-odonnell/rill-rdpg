@@ -23,11 +23,8 @@ public sealed class GrammarGraphProjectionTests
               }
             }
 
-            @ll
-            {
-              Start @start = Item;
-              Item = $A | $B;
-            }
+            Start @start = Item;
+            Item = $A | $B;
             """;
 
         var (grammarModel, interner, graph) = ParseLowerAndProject(source);
@@ -60,22 +57,19 @@ public sealed class GrammarGraphProjectionTests
               }
             }
 
-            @ll
+            Expr @op(Expr) = Atom ;
+            Start @start = Expr;
+
+            @operators Expr
             {
-              Expr @op = ;
-              Start @start = Expr;
+              @level p10 { @left: $Plus; }
+              @level p20 { @suffix: $Bang -> SuffixRule; }
+              @level p30 { @suffix: %Call @virtual @guard { @any($A) }; }
             }
 
-            @op Expr
-            {
-              @left 10: $Plus;
-              @suffix 20: $Bang -> SuffixRule;
-              @suffix 30: %Call @virtual @guard { @any($A) };
-
-              Atom @atom = ;
-              SuffixRule = ;
-              Call @pattern = ;
-            }
+            Atom = ;
+            SuffixRule = ;
+            Call @pattern = ;
             """;
 
         var (_, _, graph) = ParseLowerAndProject(source);
@@ -111,17 +105,15 @@ public sealed class GrammarGraphProjectionTests
               }
             }
 
-            @ll
+            Expr @op(Expr) = Atom ;
+            Start @start @first($A) @recover($B) = Expr;
+
+            @operators Expr
             {
-              Expr @op = ;
-              Start @start @first($A) @recover($B) = Expr;
+              @level p10 { @left: $Plus; }
             }
 
-            @op Expr
-            {
-              @left 10: $Plus;
-              Atom @atom = ;
-            }
+            Atom = ;
             """;
 
         var (grammarModel, _, graph) = ParseLowerAndProject(source);
@@ -152,11 +144,8 @@ public sealed class GrammarGraphProjectionTests
               }
             }
 
-            @ll
-            {
-              Start @start = $A, Next | $B;
-              Next = ;
-            }
+            Start @start = $A, Next | $B;
+            Next = ;
             """;
 
         var (grammarModel, interner) = ParseAndLower(source);
@@ -183,10 +172,7 @@ public sealed class GrammarGraphProjectionTests
               }
             }
 
-            @ll
-            {
-              Start @start = $A;
-            }
+            Start @start = $A;
             """;
 
         var (grammarModel, interner) = ParseAndLower(source);

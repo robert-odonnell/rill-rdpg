@@ -9,8 +9,7 @@
   "-": Minus; "^": Caret; "+": Plus; "!": Bang; "(": LeftParen; ")": RightParen;
  }
 }
-@ll {
- Start @start = (AndCase | OrCase | SequenceCase | TrialCase | LimitedCase | UnlimitedCase | NotCase | Expression), $EndOfInput;
+Start @start = (AndCase | OrCase | SequenceCase | TrialCase | LimitedCase | UnlimitedCase | NotCase | Expression), $EndOfInput;
  AndCase = $And, (AndGuard | Pair);
  AndGuard @guard { @sequence($A) && @sequence($B) } = $A, $B;
  OrCase = $Or, (OrGuard | Pair);
@@ -28,14 +27,11 @@
  Pair = $A, $B;
  One = $A;
  Expression = $ExprMarker, Expr;
- Expr @op @first($A, "-") = ;
+ Expr @op(Expr) @first($A, "-") = Atom ;
+@operators Expr
+{
+  @level p10 { @prefix: "-"; @left: "+"; @right: "^"; @postfix: "!"; @suffix: "(" -> Call; }
 }
-@op Expr {
- @prefix 10: "-";
- @left 10: "+";
- @right 10: "^";
- @postfix 10: "!";
- @suffix 10: "(" -> Call;
- Atom @atom = $A;
- Call = "(", ")";
-}
+
+Atom = $A;
+Call = "(", ")";

@@ -12,8 +12,8 @@ public sealed class AstGraphShapeTests
     [Fact]
     public void ExplicitAndImplicitRuleReferencesHaveTheSameAstShape()
     {
-        var (grammar, interner) = Parse("@ll { Start = Target, #Target; Target = ; }");
-        var rule = Assert.IsType<AstLLBlock>(Assert.Single(grammar.Blocks)).Rules[0];
+        var (grammar, interner) = Parse("Start = Target, #Target; Target = ;");
+        var rule = Assert.IsType<AstRuleDecl>(grammar.Blocks[0]);
         var items = Assert.Single(rule.RhsExpr!.Alts).Items;
         Assert.Equal(2, items.Count);
         var first = Assert.IsType<AstRuleRef>(Assert.IsType<AstRefPrimary>(items[0]).Ref);
@@ -28,10 +28,10 @@ public sealed class AstGraphShapeTests
     [InlineData("@limit(7)", 7)]
     public void GuardClausesPreserveTheirOptionalIntegerLimit(string limit, int? expected)
     {
-        var (grammar, _) = Parse("@op Expr { @left 10: $Plus @guard " + limit + " { @any($A) }; Atom @atom = ; }");
-        var block = Assert.IsType<AstOPBlock>(Assert.Single(grammar.Blocks));
-        var item = Assert.IsType<AstOPPrecDeclItem>(block.Items[0]);
-        var guard = Assert.IsType<AstGuard>(Assert.Single(item.PrecDecl.Operators).Guard);
+        var (grammar, _) = Parse("@operators Expr { @level additive { @left: $Plus @guard " + limit + " { @any($A) }; } }");
+        var block = Assert.IsType<AstOperatorsBlock>(Assert.Single(grammar.Blocks));
+        var decl = Assert.Single(Assert.Single(block.Levels).Decls);
+        var guard = Assert.IsType<AstGuard>(Assert.Single(decl.Operators).Guard);
         Assert.Equal(expected, guard.Limit);
         Assert.IsType<AstGuardAtomExpr>(guard.Expr);
     }
@@ -51,15 +51,11 @@ public sealed class AstGraphShapeTests
               }
             }
 
-            @ll
-            {
-              Start = ($A), [$B] @guarded, {$C} @loop;
-            }
+            Start = ($A), [$B] @guarded, {$C} @loop;
             """;
 
         var (grammar, interner) = Parse(source);
-        var llBlock = Assert.IsType<AstLLBlock>(grammar.Blocks.Single(b => b.Kind == AstBlockKind.LL));
-        var startRule = llBlock.Rules.Single(r => interner.Get(r.Name.TextId) == "Start");
+        var startRule = grammar.Blocks.OfType<AstRuleDecl>().Single(r => interner.Get(r.Name.TextId) == "Start");
 
         var expr = Assert.IsType<AstLLExpr>(startRule.RhsExpr);
         var seq = Assert.Single(expr.Alts);
@@ -76,7 +72,7 @@ public sealed class AstGraphShapeTests
 
     // spec: RDPG-GRAMMAR-007(1), RDPG-GRAMMAR-007(2), RDPG-GRAMMAR-007(3), RDPG-GRAMMAR-003(1), RDPG-GRAMMAR-005(1)
     [SnapshotGuardFact]
-    public void OpBlock_EmbedsPrecDeclItemsAndSuffixRuleRef()
+    public void OperatorsBlock_EmbedsLevelsDeclarationsAndSuffixRuleRef()
     {
         const string source = """
             @tokens
@@ -89,42 +85,42 @@ public sealed class AstGraphShapeTests
               }
             }
 
-            @ll
+            Expr @op(Expr) = Atom ;
+            Start @start = Expr;
+
+            @operators Expr
             {
-              Expr @op = ;
-              Start @start = Expr;
+              @level p10 { @left: $Plus @guard { @any($A) }; }
+              @level p20 { @suffix: $Minus -> SuffixRule; }
             }
 
-            @op Expr
-            {
-              @left 10: $Plus @guard { @any($A) };
-              @suffix 20: $Minus -> SuffixRule;
-              Atom @atom = ;
-              SuffixRule = ;
-            }
+            Atom = ;
+            SuffixRule = ;
             """;
 
         var (grammar, interner) = Parse(source);
-        var opBlock = Assert.IsType<AstOPBlock>(grammar.Blocks.Single(b => b.Kind == AstBlockKind.OP));
+        var opBlock = Assert.IsType<AstOperatorsBlock>(grammar.Blocks.Single(b => b.Kind == AstBlockKind.Operators));
 
-        Assert.Equal("Expr", interner.Get(opBlock.TargetRuleName.TextId));
+        Assert.Equal("Expr", interner.Get(opBlock.Name.TextId));
+        Assert.Equal(["p10", "p20"], opBlock.Levels.Select(l => interner.Get(l.Name.TextId)));
 
-        var firstPrecItem = Assert.IsType<AstOPPrecDeclItem>(opBlock.Items[0]);
-        var firstOp = Assert.Single(firstPrecItem.PrecDecl.Operators);
+        var firstDecl = Assert.Single(opBlock.Levels[0].Decls);
+        var firstOp = Assert.Single(firstDecl.Operators);
         Assert.IsType<AstTokenRef>(firstOp.Ref);
         Assert.NotNull(firstOp.Guard);
 
-        var suffixItem = Assert.IsType<AstOPPrecDeclItem>(opBlock.Items[1]);
-        var suffixOp = Assert.Single(suffixItem.PrecDecl.Operators);
+        var suffixDecl = Assert.Single(opBlock.Levels[1].Decls);
+        var suffixOp = Assert.Single(suffixDecl.Operators);
         var suffixRuleRef = Assert.IsType<AstRuleRef>(suffixOp.SuffixRuleRef);
         Assert.Equal("SuffixRule", interner.Get(suffixRuleRef.Identifier.TextId));
 
-        var localRuleNames = opBlock.Items
-            .OfType<AstOPRuleDeclItem>()
-            .Select(i => interner.Get(i.RuleDecl.Name.TextId))
+        // Rules are top-level: the table holds operators only.
+        var ruleNames = grammar.Blocks
+            .OfType<AstRuleDecl>()
+            .Select(r => interner.Get(r.Name.TextId))
             .ToList();
-        Assert.Contains("Atom", localRuleNames);
-        Assert.Contains("SuffixRule", localRuleNames);
+        Assert.Contains("Atom", ruleNames);
+        Assert.Contains("SuffixRule", ruleNames);
     }
 
     // spec: RDPG-GRAMMAR-008(2), RDPG-GRAMMAR-008(3)
@@ -143,23 +139,20 @@ public sealed class AstGraphShapeTests
               }
             }
 
-            @ll
+            Expr @op(Expr) = Atom ;
+            Start @start = Expr;
+
+            @operators Expr
             {
-              Expr @op = ;
-              Start @start = Expr;
+              @level p10 { @left: $Plus @guard { @any($A) || @sequence($B) && !@try($C) }; }
             }
 
-            @op Expr
-            {
-              @left 10: $Plus @guard { @any($A) || @sequence($B) && !@try($C) };
-              Atom @atom = ;
-            }
+            Atom = ;
             """;
 
         var (grammar, interner) = Parse(source);
-        var opBlock = Assert.IsType<AstOPBlock>(grammar.Blocks.Single(b => b.Kind == AstBlockKind.OP));
-        var item = Assert.IsType<AstOPPrecDeclItem>(opBlock.Items[0]);
-        var op = Assert.Single(item.PrecDecl.Operators);
+        var opBlock = Assert.IsType<AstOperatorsBlock>(grammar.Blocks.Single(b => b.Kind == AstBlockKind.Operators));
+        var op = Assert.Single(Assert.Single(opBlock.Levels[0].Decls).Operators);
         var guard = Assert.IsType<AstGuard>(op.Guard);
 
         var orExpr = Assert.IsType<AstGuardOrExpr>(guard.Expr);
@@ -194,25 +187,25 @@ public sealed class AstGraphShapeTests
               }
             }
 
-            @ll
+            Expr @op(Expr) = Atom ;
+            Start @start = Expr;
+
+            @operators Expr
             {
-              Expr @op = ;
-              Start @start = Expr;
+              @level p10
+              {
+                @suffix: TypeArgsCall @virtual @guard { @split(angle, @any($Lt) && @try(TypeArgs, $LParen)) };
+              }
             }
 
-            @op Expr
-            {
-              @suffix 10: TypeArgsCall @virtual @guard { @split(angle, @any($Lt) && @try(TypeArgs, $LParen)) };
-              Atom @atom = ;
-              TypeArgs = ;
-              TypeArgsCall = ;
-            }
+            Atom = ;
+            TypeArgs = ;
+            TypeArgsCall = ;
             """;
 
         var (grammar, interner) = Parse(source);
-        var opBlock = Assert.IsType<AstOPBlock>(grammar.Blocks.Single(b => b.Kind == AstBlockKind.OP));
-        var item = Assert.IsType<AstOPPrecDeclItem>(opBlock.Items[0]);
-        var op = Assert.Single(item.PrecDecl.Operators);
+        var opBlock = Assert.IsType<AstOperatorsBlock>(grammar.Blocks.Single(b => b.Kind == AstBlockKind.Operators));
+        var op = Assert.Single(Assert.Single(opBlock.Levels[0].Decls).Operators);
         var guard = Assert.IsType<AstGuard>(op.Guard);
 
         var splitExpr = Assert.IsType<AstGuardSplitExpr>(guard.Expr);

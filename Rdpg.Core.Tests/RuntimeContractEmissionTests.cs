@@ -24,7 +24,7 @@ public sealed class RuntimeContractEmissionTests
     public void HostNodeKindsFollowTheRulesKinds()
     {
         var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll { Start @start = $Identifier ; }
+            Start @start = $Identifier ;
             @nodes { Lowered; AlsoLowered; }
             """);
 
@@ -38,7 +38,7 @@ public sealed class RuntimeContractEmissionTests
     [InlineData("@nodes { Twice; Twice; }")]
     public void AHostNodeKindMayNotRepeatANodeKind(string nodes)
     {
-        var diagnostics = Analyze(Tokens + "@ll { Start @start = $Identifier ; }\n" + nodes);
+        var diagnostics = Analyze(Tokens + "Start @start = $Identifier ;\n" + nodes);
 
         Assert.Contains(diagnostics, diagnostic => diagnostic.Code == "NODES_DUPLICATE");
     }
@@ -50,12 +50,9 @@ public sealed class RuntimeContractEmissionTests
         // A trailing-separator list decides its exit on two tokens, and a guard
         // trial parse copies that decision; neither expands soft tokens itself.
         var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll
-            {
-              Start @start = ( Guarded | List ), $EndOfInput ;
-              Guarded @guard { @try(List, "+") } = List, "+" ;
-              List = "[", [ $Identifier, { ",", $Identifier }@loop, [ "," ] ], "]" ;
-            }
+            Start @start = ( Guarded | List ), $EndOfInput ;
+            Guarded @guard { @try(List, "+") } = List, "+" ;
+            List = "[", [ $Identifier, { ",", $Identifier }@loop, [ "," ] ], "]" ;
             """);
 
         Assert.DoesNotContain("== TokenKind.Identifier", csharp, StringComparison.Ordinal);
@@ -71,7 +68,7 @@ public sealed class RuntimeContractEmissionTests
     [Fact]
     public void TheParserExposesItsTablesAndNoSpellingList()
     {
-        var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + "@ll { Start @start = $Identifier ; }");
+        var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + "Start @start = $Identifier ;");
 
         Assert.Contains("public static readonly ParserTables Tables = ContractV1.Tables(", csharp, StringComparison.Ordinal);
         Assert.DoesNotContain("TokenSpellings", csharp, StringComparison.Ordinal);
@@ -82,18 +79,16 @@ public sealed class RuntimeContractEmissionTests
     public void ParseFunctionsReportStructureAndReturnNothing()
     {
         var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll
+            Start @start = Sum, [ Tried ], $EndOfInput ;
+            Tried @guard { @try(Sum, ",") } = Sum, "," ;
+            Sum @op(Sum) @first($Identifier) = Atom ;
+
+            @operators Sum
             {
-              Start @start = Sum, [ Tried ], $EndOfInput ;
-              Tried @guard { @try(Sum, ",") } = Sum, "," ;
-              Sum @op @first($Identifier) = ;
+              @level p10 { @left: "+"; }
             }
 
-            @op Sum
-            {
-              @left 10: "+";
-              Atom @atom = $Identifier ;
-            }
+            Atom = $Identifier ;
             """);
 
         Assert.Contains("public void Parse_Start()\n    {\n        Enter(NodeKind.Start);", csharp, StringComparison.Ordinal);

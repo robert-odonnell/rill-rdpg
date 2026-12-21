@@ -18,11 +18,8 @@ public sealed class SnapshotUpdateTests
           }
         }
 
-        @ll
-        {
-          Start @start = Item, [Item] ;
-          Item = $A | $B ;
-        }
+        Start @start = Item, [Item] ;
+        Item = $A | $B ;
         """;
 
     private const string PrattGrammar = """
@@ -38,20 +35,18 @@ public sealed class SnapshotUpdateTests
           }
         }
 
-        @ll
+        Start @start = Expr ;
+        Expr @op(Expr) = Atom ;
+
+        @operators Expr
         {
-          Start @start = Expr ;
-          Expr @op = ;
+          @level p10 { @left: "+"; }
+          @level p20 { @left: "*"; }
+          @level p30 { @suffix: CallSuffix @virtual; }
         }
 
-        @op Expr
-        {
-          Atom @atom = $Number | "(", Expr, ")" ;
-          CallSuffix = "(", ")" ;
-          @left 10: "+";
-          @left 20: "*";
-          @suffix 30: CallSuffix @virtual;
-        }
+        Atom = $Number | "(", Expr, ")" ;
+        CallSuffix = "(", ")" ;
         """;
 
     private const string SplitGrammar = """
@@ -75,23 +70,23 @@ public sealed class SnapshotUpdateTests
               angle: ">>>" -> ">", ">", ">";
             }
 
-            @ll
-            {
-              Start @start = Expr ;
-              Expr @op = ;
-            }
+            Start @start = Expr ;
+            Expr @op(Expr) = Atom ;
 
-            @op Expr
+            @operators Expr
             {
-              @suffix 95: TypeArgsCall @virtual @guard
+              @level p95
               {
-                @split(angle, @any("<") && @try(TypeArgs, "("))
-              };
-
-              Atom @atom = $Identifier ;
-              TypeArgs = "<", $Identifier, ">" ;
-              TypeArgsCall = TypeArgs, "(", ")" ;
+                @suffix: TypeArgsCall @virtual @guard
+                {
+                  @split(angle, @any("<") && @try(TypeArgs, "("))
+                };
+              }
             }
+
+            Atom = $Identifier ;
+            TypeArgs = "<", $Identifier, ">" ;
+            TypeArgsCall = TypeArgs, "(", ")" ;
             """;
 
     // spec: RDPG-CONFORM-007(3)

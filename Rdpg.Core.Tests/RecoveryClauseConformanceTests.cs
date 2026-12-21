@@ -12,7 +12,7 @@ public sealed class RecoveryClauseConformanceTests
     {
         var (model, plan, program, interner) = TestPipelineHelpers.BuildParserProgramFromGrammar("""
             @tokens { Main { A: A; B: B; C: C; } }
-            @ll { Start @start = Maybe, $B; Maybe @recover($C) = $A | ; Dead = $C; }
+            Start @start = Maybe, $B; Maybe @recover($C) = $A | ; Dead = $C;
             """);
         var ids = program.OfType<EmitNameTable>().Single().Rules.ToDictionary(r => r.Name, r => r.Id);
         var tokens = model.Tokens.Select((t, i) => (Name: interner.Get(t.KindNameTextId), Id: i)).ToDictionary(t => t.Name, t => t.Id);
@@ -37,7 +37,7 @@ public sealed class RecoveryClauseConformanceTests
     public void RecoveryReferencesAreValidatedBeforeRendering(string field)
     {
         var (_, plan, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar(
-            "@tokens { Main { A: A; B: B; } } @ll { Start @start @recover($B) = $A | $B; }");
+            "@tokens { Main { A: A; B: B; } } Start @start @recover($B) = $A | $B;");
         var sections = program.ToList();
         var recovery = Assert.Single(sections.OfType<EmitRecoveryTable>().Single().RecoveryFuncs);
         var invalid = field switch
@@ -59,8 +59,8 @@ public sealed class RecoveryClauseConformanceTests
     [InlineData(true)]
     public void OnlyAnOptedInRepeatedElementGetsMatchedRecoveryCalls(bool recover)
     {
-        var grammar = "@tokens { Main { A: A; B: B; EndOfInput: EndOfInput; } } @ll { Start @start = { Item }@loop, $EndOfInput; Item "
-            + (recover ? "@recover($B)" : "") + " = $A; }";
+        var grammar = "@tokens { Main { A: A; B: B; EndOfInput: EndOfInput; } } Start @start = { Item }@loop, $EndOfInput; Item "
+            + (recover ? "@recover($B)" : "") + " = $A;";
         var (_, _, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar(grammar);
         var loop = Assert.Single(program.OfType<EmitParserFunction>().SelectMany(f => f.Instructions).OfType<EmitBeginLoop>());
         Assert.Equal(recover, loop.RecoveryCall is not null);

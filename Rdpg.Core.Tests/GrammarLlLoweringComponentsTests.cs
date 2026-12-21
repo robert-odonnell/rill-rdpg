@@ -24,10 +24,7 @@ public sealed class GrammarLlLoweringComponentsTests
               }
             }
 
-            @ll
-            {
-              Start @start @ll(2) @first($A, $B) @recover($B) = $A, Start;
-            }
+            Start @start @ll(2) @first($A, $B) @recover($B) = $A, Start;
             """;
 
         var fixture = CreateFixture(source);
@@ -67,11 +64,8 @@ public sealed class GrammarLlLoweringComponentsTests
               }
             }
 
-            @ll
-            {
-              Expr = Expr, "+", Term | Term;
-              Term = $Identifier | $Number;
-            }
+            Expr = Expr, "+", Term | Term;
+            Term = $Identifier | $Number;
             """;
 
         var fixture = CreateFixture(source);
@@ -95,10 +89,7 @@ public sealed class GrammarLlLoweringComponentsTests
               }
             }
 
-            @ll
-            {
-              Start = $A, Start;
-            }
+            Start = $A, Start;
             """;
 
         var fixture = CreateFixture(source);
@@ -124,9 +115,7 @@ public sealed class GrammarLlLoweringComponentsTests
 
     private static AstRuleDecl FindLlRuleDecl(Fixture fixture, string name)
     {
-        var llRules = fixture.Ast.Blocks
-            .OfType<AstLLBlock>()
-            .SelectMany(block => block.Rules);
+        var llRules = fixture.Ast.Blocks.OfType<AstRuleDecl>();
 
         return llRules.First(r => fixture.Interner.Get(r.Name.TextId) == name);
     }

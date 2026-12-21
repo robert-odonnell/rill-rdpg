@@ -17,11 +17,8 @@ public sealed class LookaheadKConformanceTests
     public void ThreeTokenLookaheadReadsOnlyAsDeepAsEachProductionNeeds()
     {
         var entries = DecideRule("""
-            @ll
-            {
-              Start @start = Three, $E;
-              Three @ll(3) = $A, $B, $C | $A, $B, $D | $A, $C | $B;
-            }
+            Start @start = Three, $E;
+            Three @ll(3) = $A, $B, $C | $A, $B, $D | $A, $C | $B;
             """, "Three");
 
         Assert.Equal(["A B C -> 0", "A B D -> 1", "A C -> 2", "B -> 3"], entries);
@@ -32,11 +29,8 @@ public sealed class LookaheadKConformanceTests
     public void FourTokenLookaheadSeparatesProductionsThatShareThreeTokens()
     {
         var entries = DecideRule("""
-            @ll
-            {
-              Start @start = Four;
-              Four @ll(4) = $A, $A, $A, $B | $A, $A, $A, $C;
-            }
+            Start @start = Four;
+            Four @ll(4) = $A, $A, $A, $B | $A, $A, $A, $C;
             """, "Four");
 
         Assert.Equal(["A A A B -> 0", "A A A C -> 1"], entries);
@@ -47,11 +41,8 @@ public sealed class LookaheadKConformanceTests
     public void ALargerKThanTheGrammarNeedsStopsAtTheDepthThatDecides()
     {
         var entries = DecideRule("""
-            @ll
-            {
-              Start @start = Wide;
-              Wide @ll(6) = $A, $B, $C, $D | $A, $C, $C, $D;
-            }
+            Start @start = Wide;
+            Wide @ll(6) = $A, $B, $C, $D | $A, $C, $C, $D;
             """, "Wide");
 
         Assert.Equal(["A B -> 0", "A C -> 1"], entries);
@@ -62,12 +53,9 @@ public sealed class LookaheadKConformanceTests
     public void LookaheadStringsRunThroughNonterminalsInTheProduction()
     {
         var entries = DecideRule("""
-            @ll
-            {
-              Start @start = Outer;
-              Outer @ll(3) = Pair, $C | Pair, $D;
-              Pair = $A, $B;
-            }
+            Start @start = Outer;
+            Outer @ll(3) = Pair, $C | Pair, $D;
+            Pair = $A, $B;
             """, "Outer");
 
         Assert.Equal(["A B C -> 0", "A B D -> 1"], entries);
@@ -78,11 +66,8 @@ public sealed class LookaheadKConformanceTests
     public void LookaheadStringsContinueIntoWhatFollowsTheRule()
     {
         var entries = DecideRule("""
-            @ll
-            {
-              Start @start = Short, $C, $E;
-              Short @ll(3) = $A | $A, $C, $D;
-            }
+            Start @start = Short, $C, $E;
+            Short @ll(3) = $A | $A, $C, $D;
             """, "Short");
 
         Assert.Equal(["A C D -> 1", "A C E -> 0"], entries);
@@ -93,11 +78,8 @@ public sealed class LookaheadKConformanceTests
     public void InputEndingAfterAPrefixTakesTheProductionThatEndsThere()
     {
         var entries = DecideRule("""
-            @ll
-            {
-              Start @start = Tail;
-              Tail @ll(2) = $A | $A, $B;
-            }
+            Start @start = Tail;
+            Tail @ll(2) = $A | $A, $B;
             """, "Tail");
 
         Assert.Equal(["A -> 0", "A B -> 1"], entries);
@@ -108,17 +90,15 @@ public sealed class LookaheadKConformanceTests
     public void AnOperatorRuleEndsWhatLookaheadCanSeeAfterItsFirstToken()
     {
         var (model, diagnostics, interner) = Analyze("""
-            @ll
+            Start @start = Stmt;
+            Stmt @ll(3) = Expr, $C | Expr, $D;
+            Expr @op(Expr) @first($Identifier) = Atom ;
+            @operators Expr
             {
-              Start @start = Stmt;
-              Stmt @ll(3) = Expr, $C | Expr, $D;
-              Expr @op @first($Identifier) = ;
+              @level p10 { @left: $A; }
             }
-            @op Expr
-            {
-              @left 10: $A;
-              Atom @atom = $Identifier;
-            }
+
+            Atom = $Identifier;
             """);
 
         var error = Assert.Single(diagnostics.Items, d => d.Code == "LL_CONFLICT");
@@ -132,11 +112,8 @@ public sealed class LookaheadKConformanceTests
     public void TooLittleLookaheadIsAConflictNamingTheSharedPrefix()
     {
         var (model, diagnostics, interner) = Analyze("""
-            @ll
-            {
-              Start @start = Three;
-              Three @ll(2) = $A, $B, $C | $A, $B, $D;
-            }
+            Start @start = Three;
+            Three @ll(2) = $A, $B, $C | $A, $B, $D;
             """);
 
         var error = Assert.Single(diagnostics.Items, d => d.Code == "LL_CONFLICT");
@@ -153,11 +130,8 @@ public sealed class LookaheadKConformanceTests
     public void EmittedDecisionNestsOneSwitchPerLookaheadToken()
     {
         const string grammar = Tokens + """
-            @ll
-            {
-              Start @start = Three, $E;
-              Three @ll(3) = $A, $B, $C | $A, $B, $D | $A, $C | $B;
-            }
+            Start @start = Three, $E;
+            Three @ll(3) = $A, $B, $C | $A, $B, $D | $A, $C | $B;
             """;
 
         var csharp = TestPipelineHelpers.Normalize(TestPipelineHelpers.GenerateParserProgramCSharp(grammar));

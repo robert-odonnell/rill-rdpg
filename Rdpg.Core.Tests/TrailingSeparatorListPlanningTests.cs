@@ -24,20 +24,17 @@ public sealed class TrailingSeparatorListPlanningTests
           }
         }
 
-        @ll
+        Start @start = Expr, $EndOfInput;
+        Expr @op(Expr) @first($Integer, "[") = Atom ;
+
+        @operators Expr
         {
-          Start @start = Expr, $EndOfInput;
-          Expr @op @first($Integer, "[") = ;
+          @level p10 { @left: "+"; }
         }
 
-        @op Expr
-        {
-          @left 10: "+";
-
-          Atom @atom = $Integer | ArrayLiteral;
-          ArrayLiteral = "[", [ ArrayElementList ], "]";
-          ArrayElementList = Expr, { ",", Expr }@loop, [ "," ];
-        }
+        Atom = $Integer | ArrayLiteral;
+        ArrayLiteral = "[", [ ArrayElementList ], "]";
+        ArrayElementList = Expr, { ",", Expr }@loop, [ "," ];
         """;
 
     // spec: RDPG-ANALYSIS-005(1), RDPG-ANALYSIS-005(2), RDPG-CONFORM-007(2), RDPG-ANALYSIS-003(1), RDPG-ANALYSIS-004(2)

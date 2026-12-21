@@ -2,144 +2,168 @@ using Rdpg.Core.Ast;
 using Rdpg.Core.Diag;
 using Rdpg.Core.Parsing;
 using Rdpg.Core.Text;
+using Rdpg.Planning.Grammar;
 using Xunit;
 
 namespace Rdpg.Core.Tests;
 
-// The grammar-language side of a leveled operator table: the `@leveled` rule
-// attribute, an infix operator's `@over(N)`, the `@level(name)` that names a
-// precedence, and the `@attach(name)` of a rule that stands only at that level or
-// of a table entered there. What they mean for a parse is RDPG-ANALYSIS-020
-// and RDPG-ANALYSIS-021, tested in OperandPlanningTests, OperandTests and LevelTests.
+// The grammar-language side of an operator table: `@operators Name [@leveled]`, its
+// `@level name { ... }` blocks, an infix operator's `@over(name)`, and the
+// `@attach(name)` of a rule that stands only at that level or of an entry entered
+// there. What they mean for a parse is RDPG-ANALYSIS-020 and RDPG-ANALYSIS-021,
+// tested in OperandPlanningTests, OperandTests and LevelTests.
 public sealed class LeveledTableGrammarTests
 {
     private const string Tokens = """
         @tokens { Main { A: A; "+": Plus; "=": Assign; "(": LeftParen; ")": RightParen; "!": Bang; EndOfInput: EndOfInput; } }
         """;
 
-    // spec: RDPG-GRAMMAR-014(1), RDPG-GRAMMAR-006(1)
+    // spec: RDPG-GRAMMAR-014(1), RDPG-GRAMMAR-007(1)
     [Fact]
-    public void LeveledIsAnOperatorRuleAttributeWithNoArgument()
+    public void LeveledIsATableAttributeWithNoArgument()
     {
         const string source = Tokens + """
-            @ll {
-              Start @start = Expr, $EndOfInput ;
-              Expr @op @leveled @first($A) = ;
-              Plain @op @first($A) = ;
-            }
-            @op Expr { @left 10: "+"; Atom @atom = $A ; }
-            @op Plain { @left 10: "+"; Atom @atom = $A ; }
+            Start @start = Expr, Plain, $EndOfInput ;
+            Expr @op(Bound) = Atom ;
+            Plain @op(Free) = Atom ;
+            Atom = $A ;
+            @operators Bound @leveled { @level additive { @left: "+"; } }
+            @operators Free { @level plus { @left: "+"; } }
             """;
 
         var (grammar, interner, diags) = Parse(source);
         Assert.Empty(diags.Items);
-        var rules = grammar.Blocks.OfType<AstLLBlock>().Single().Rules;
-        var leveled = Assert.Single(rules.Single(rule => interner.Get(rule.Name.TextId) == "Expr").Attrs, attr => attr.Name == AstAttrName.Leveled);
-        Assert.Empty(leveled.Args);
-        Assert.DoesNotContain(rules.Single(rule => interner.Get(rule.Name.TextId) == "Plain").Attrs, attr => attr.Name == AstAttrName.Leveled);
+        var tables = grammar.Blocks.OfType<AstOperatorsBlock>().ToDictionary(table => interner.Get(table.Name.TextId));
+        Assert.True(tables["Bound"].Leveled);
+        Assert.False(tables["Free"].Leveled);
 
-        // Only the rule that declares it is leveled; the table that rule names binds by level.
+        // An entry of a leveled table binds by level; an entry of another table does not.
         var (model, modelInterner) = TestPipelineHelpers.ParseAndLower(source);
         var names = model.LeveledRules.Select(rule => modelInterner.Get(model.Rules[rule].NameTextId)).ToArray();
         Assert.Equal(["Expr"], names);
     }
 
-    // spec: RDPG-GRAMMAR-007(4)
+    // spec: RDPG-GRAMMAR-014(1)
     [Theory]
-    [InlineData("@left", 130)]
-    [InlineData("@right", 130)]
-    public void OverFollowsThePrecedenceOfALeftOrRightOperator(string fixity, int over)
+    [InlineData("@leveled(20)")]
+    [InlineData("@leveled @leveled")]
+    public void LeveledIsGivenOnceWithoutArguments(string attribute)
     {
-        var (grammar, _, diags) = Parse(Tokens + "@op Expr { " + fixity + " 10 @over(" + over + "): \"=\"; @left 20: \"+\"; Atom @atom = $A ; }");
-        Assert.Empty(diags.Items);
-        var block = Assert.IsType<AstOPBlock>(Assert.Single(grammar.Blocks.OfType<AstOPBlock>()));
-        Assert.Equal(over, Assert.IsType<AstOPPrecDeclItem>(block.Items[0]).PrecDecl.Over);
-        // An operator that does not say `@over` has none.
-        Assert.Equal(0, Assert.IsType<AstOPPrecDeclItem>(block.Items[1]).PrecDecl.Over);
+        var (_, _, diags) = Parse(Tokens + "@operators Expr " + attribute + " { @level additive { @left: \"+\"; } }");
+        Assert.Contains(diags.Items, d => d.Severity == DiagSeverity.Error);
+    }
+
+    // spec: RDPG-GRAMMAR-007(1), RDPG-ANALYSIS-017(1)
+    [Fact]
+    public void LevelsBindInBlockOrderLoosestFirst()
+    {
+        var (model, interner) = TestPipelineHelpers.ParseAndLower(Tokens + LevelEntry + LevelTable);
+        var names = model.LevelNames.ToDictionary(pair => interner.Get(pair.Key), pair => pair.Value);
+        Assert.Equal(new Dictionary<string, int> { ["assignment"] = 10, ["additive"] = 20, ["postfix"] = 30 }, names);
+
+        // Operators in one level tie; a later level binds tighter.
+        var plan = Assert.Single(model.PrattPlans);
+        Assert.Equal(10, Assert.Single(plan.InfixOps, op => op.Fixity == PrattFixity.InfixR).Prec);
+        Assert.Equal(20, Assert.Single(plan.InfixOps, op => op.Fixity == PrattFixity.InfixL).Prec);
+        Assert.Equal(30, Assert.Single(plan.PostfixOps).Prec);
     }
 
     // spec: RDPG-GRAMMAR-007(4)
     [Theory]
-    [InlineData("@prefix 10 @over(130): \"!\";")]
-    [InlineData("@postfix 10 @over(130): \"!\";")]
-    [InlineData("@suffix 10 @over(130): \"(\" -> Call;")]
-    // It follows the precedence, not the operator list.
-    [InlineData("@right 10: \"=\" @over(130);")]
+    [InlineData("@left")]
+    [InlineData("@right")]
+    public void OverFollowsTheFixityOfALeftOrRightOperator(string fixity)
+    {
+        var source = Tokens + LevelEntry + LevelTable.Replace("@right @over(postfix)", fixity + " @over(postfix)", StringComparison.Ordinal);
+        var (grammar, interner, diags) = Parse(source);
+        Assert.Empty(diags.Items);
+        var block = Assert.Single(grammar.Blocks.OfType<AstOperatorsBlock>());
+        Assert.Equal("postfix", interner.Get(Assert.Single(block.Levels[0].Decls).Over!.TextId));
+        // An operator that does not say `@over` has none.
+        Assert.Null(Assert.Single(block.Levels[1].Decls).Over);
+
+        // It stands for the binding power of the level it names.
+        var (model, _) = TestPipelineHelpers.ParseAndLower(source);
+        var plan = Assert.Single(model.PrattPlans);
+        Assert.Equal(30, Assert.Single(plan.InfixOps, op => op.Prec == 10).Over);
+        Assert.Equal(0, Assert.Single(plan.InfixOps, op => op.Prec == 20).Over);
+    }
+
+    // spec: RDPG-GRAMMAR-007(4)
+    [Theory]
+    [InlineData("@prefix @over(postfix): \"!\";")]
+    [InlineData("@postfix @over(postfix): \"!\";")]
+    [InlineData("@suffix @over(postfix): \"(\" -> Call;")]
+    // It follows the fixity, not the operator list.
+    [InlineData("@right: \"=\" @over(postfix);")]
     public void OverOnAnyOtherFixityOrPositionIsAParseError(string declaration)
     {
-        var (_, _, diags) = Parse(Tokens + "@op Expr { " + declaration + " Atom @atom = $A ; Call = \"(\", \")\" ; }");
+        var (_, _, diags) = Parse(Tokens + "@operators Expr { @level assignment { " + declaration + " } @level postfix { @postfix: \"!\"; } }");
         Assert.Contains(diags.Items, d => d.Severity == DiagSeverity.Error && d.Code == "PARSE");
     }
 
     // spec: RDPG-GRAMMAR-007(4)
-    [Theory]
-    [InlineData("@right 10 @over(130) @over(140): \"=\";")]
-    [InlineData("@right 10 @over(130) @level(assignment) @over(130): \"=\";")]
-    public void OverIsGivenOnce(string declaration)
+    [Fact]
+    public void OverIsGivenOnce()
     {
-        var (_, _, diags) = Parse(Tokens + "@op Expr { " + declaration + " Atom @atom = $A ; }");
+        var (_, _, diags) = Parse(Tokens + "@operators Expr { @level assignment { @right @over(postfix) @over(additive): \"=\"; } @level postfix { @postfix: \"!\"; } }");
         Assert.Contains(diags.Items, d => d.Severity == DiagSeverity.Error && d.Code == "PARSE" && d.Message.Contains("@over is given once", StringComparison.Ordinal));
     }
 
+    // spec: RDPG-GRAMMAR-007(4)
+    [Fact]
+    public void OverNamesALevelOfItsOwnTable()
+    {
+        var source = Tokens + LevelEntry + LevelTable.Replace("@over(postfix)", "@over(elsewhere)", StringComparison.Ordinal)
+            + "\nOther @op(Others) = Atom ; @operators Others { @level elsewhere { @left: \"+\"; } }";
+        var (_, _, _, _, diags) = TestPipelineHelpers.RunFrontEnd(source);
+        Assert.Contains(diags.Items, d => d.Code == "LEVEL_NOT_IN_TABLE" && d.Severity == DiagSeverity.Error);
+    }
+
     private const string LevelTable = """
-        @op Expr {
-          @right 5 @over(30) @level(assignment): "=";
-          @left 10 @level(additive): "+";
-          @postfix 25: "!";
-          Atom @atom = Form | $A ;
-          Form @attach(assignment) = "(", ")" ;
+        @operators Expr @leveled
+        {
+          @level assignment { @right @over(postfix): "="; }
+          @level additive { @left: "+"; }
+          @level postfix { @postfix: "!"; }
         }
+        Atom = Form | $A ;
+        Form @attach(assignment) = "(", ")" ;
         """;
 
     private const string LevelEntry = """
-        @ll { Start @start = Expr, $EndOfInput ; Expr @op @leveled @first($A, "(") = ; }
+        Start @start = Expr, $EndOfInput ; Expr @op(Expr) = Atom ;
         """;
 
-    // spec: RDPG-GRAMMAR-015(1)
+    // spec: RDPG-GRAMMAR-007(1), RDPG-GRAMMAR-007(5)
     [Theory]
-    [InlineData("@right 5 @over(30) @level(assignment)")]
-    [InlineData("@right 5 @level(assignment) @over(30)")]
-    public void APrecedenceIsNamedWithLevel(string declaration)
+    [InlineData("@level additive sum { @left: \"+\"; }")]
+    [InlineData("@level 5 { @left: \"+\"; }")]
+    [InlineData("@level { @left: \"+\"; }")]
+    [InlineData("@left: \"+\";")]
+    public void ALevelIsNamedByOneName(string level)
     {
-        var source = Tokens + LevelEntry + LevelTable.Replace("@right 5 @over(30) @level(assignment)", declaration, StringComparison.Ordinal);
-
-        var (grammar, interner, diags) = Parse(source);
-        Assert.Empty(diags.Items);
-        var decls = grammar.Blocks.OfType<AstOPBlock>().Single().Items.OfType<AstOPPrecDeclItem>().Select(item => item.PrecDecl).ToArray();
-        Assert.Equal(["assignment", "additive", null], decls.Select(decl => decl.LevelName is { } name ? interner.Get(name.TextId) : null));
-        Assert.Equal(30, decls[0].Over);
-
-        var (model, modelInterner) = TestPipelineHelpers.ParseAndLower(source);
-        var names = model.LevelNames.ToDictionary(pair => modelInterner.Get(pair.Key), pair => pair.Value);
-        Assert.Equal(new Dictionary<string, int> { ["assignment"] = 5, ["additive"] = 10 }, names);
-    }
-
-    // spec: RDPG-GRAMMAR-015(1)
-    [Theory]
-    [InlineData("@left 10 @level(additive) @level(sum): \"+\";")]
-    [InlineData("@left 10 @level(5): \"+\";")]
-    [InlineData("@left 10 @level(): \"+\";")]
-    public void ALevelNameIsOneName(string declaration)
-    {
-        var (_, _, diags) = Parse(Tokens + "@op Expr { " + declaration + " Atom @atom = $A ; }");
+        var (_, _, diags) = Parse(Tokens + "@operators Expr { " + level + " }");
         Assert.Contains(diags.Items, d => d.Severity == DiagSeverity.Error && d.Code == "PARSE");
     }
 
-    // spec: RDPG-GRAMMAR-015(1)
+    // spec: RDPG-GRAMMAR-007(5)
     [Fact]
-    public void ANameStandsForOneBindingPower()
+    public void ALevelDeclaresAnOperator()
     {
-        // Two tables may give the same name to the same binding power, not to two.
-        const string body = """
-            @ll { Start @start = Expr, Other, $EndOfInput ; Expr @op @leveled @first($A) = ; Other @op @leveled @first($A) = ; }
-            @op Expr { @left 10 @level(additive): "+"; Atom @atom = $A ; }
-            @op Other { @left 10 @level(additive): "+"; OtherAtom @atom = $A ; }
-            """;
-        var (_, _, _, _, same) = TestPipelineHelpers.RunFrontEnd(Tokens + body);
-        Assert.DoesNotContain(same.Items, d => d.Severity == DiagSeverity.Error);
+        var (_, _, diags) = Parse(Tokens + "@operators Expr { @level additive { } }");
+        Assert.Contains(diags.Items, d => d.Severity == DiagSeverity.Error && d.Code == "LEVEL_EMPTY");
+    }
 
-        var (_, _, _, _, two) = TestPipelineHelpers.RunFrontEnd(Tokens + body.Replace("@left 10 @level(additive): \"+\"; OtherAtom", "@left 12 @level(additive): \"+\"; OtherAtom", StringComparison.Ordinal));
-        Assert.Contains(two.Items, d => d.Code == "LEVEL_NAME_CONFLICT" && d.Severity == DiagSeverity.Error);
+    // spec: RDPG-GRAMMAR-007(5)
+    [Theory]
+    // In one table, or in two: `@attach` names a level of the grammar.
+    [InlineData("@operators Expr @leveled { @level additive { @left: \"+\"; } @level additive { @left: \"=\"; } }")]
+    [InlineData("@operators Expr @leveled { @level additive { @left: \"+\"; } } @operators Other @leveled { @level additive { @left: \"+\"; } }")]
+    public void ALevelNameIsDeclaredOnce(string tables)
+    {
+        var (_, _, _, _, diags) = TestPipelineHelpers.RunFrontEnd(Tokens + LevelEntry + "Atom = $A ;\n" + tables);
+        Assert.Contains(diags.Items, d => d.Code == "LEVEL_DUPLICATE" && d.Severity == DiagSeverity.Error);
     }
 
     // spec: RDPG-GRAMMAR-015(2)
@@ -150,8 +174,7 @@ public sealed class LeveledTableGrammarTests
 
         var (grammar, interner, diags) = Parse(source);
         Assert.Empty(diags.Items);
-        var form = grammar.Blocks.OfType<AstOPBlock>().Single().Items.OfType<AstOPRuleDeclItem>()
-            .Select(item => item.RuleDecl).Single(rule => interner.Get(rule.Name.TextId) == "Form");
+        var form = grammar.Blocks.OfType<AstRuleDecl>().Single(rule => interner.Get(rule.Name.TextId) == "Form");
         var attach = Assert.Single(form.Attrs, attr => attr.Name == AstAttrName.Attach);
         var name = Assert.IsType<AstRuleRef>(Assert.IsType<AstRefAttrArg>(Assert.Single(attach.Args)).Ref);
         Assert.Equal("assignment", interner.Get(name.Identifier.TextId));
@@ -159,13 +182,13 @@ public sealed class LeveledTableGrammarTests
         // The name stands for the binding power: nothing past the grammar repeats it.
         var (model, modelInterner) = TestPipelineHelpers.ParseAndLower(source);
         var levels = model.RuleLevels.ToDictionary(pair => modelInterner.Get(model.Rules[pair.Key].NameTextId), pair => pair.Value);
-        Assert.Equal(new Dictionary<string, int> { ["Form"] = 5 }, levels);
+        Assert.Equal(new Dictionary<string, int> { ["Form"] = 10 }, levels);
         Assert.Empty(model.LeveledEntries);
 
         // It guards the rule with the operand's level, and seals the operand at that level after it.
         var dsl = TestPipelineHelpers.GenerateParserDsl(source);
-        Assert.Contains("level=5", dsl);
-        Assert.Contains("seal-at level=5", dsl);
+        Assert.Contains("level=10", dsl);
+        Assert.Contains("seal-at level=10", dsl);
         Assert.Contains(" operands", dsl);
     }
 
@@ -175,12 +198,12 @@ public sealed class LeveledTableGrammarTests
     {
         // Reached through a rule with one production, which makes no decision, so no
         // decision asks its level: the rule and its trial parse check it themselves.
-        var source = Tokens + LevelEntry + LevelTable.Replace("Atom @atom = Form | $A ;", "Atom @atom = Lead | $A ; Lead = Form ;", StringComparison.Ordinal);
+        var source = Tokens + LevelEntry + LevelTable.Replace("Atom = Form | $A ;", "Atom = Lead | $A ; Lead = Form ;", StringComparison.Ordinal);
 
         var (_, _, _, _, diags) = TestPipelineHelpers.RunFrontEnd(source);
         Assert.DoesNotContain(diags.Items, d => d.Severity == DiagSeverity.Error);
-        Assert.Contains("require-level level=5", TestPipelineHelpers.GenerateParserDsl(source));
-        Assert.Contains("RequireLevel(5);", TestPipelineHelpers.GenerateParserProgramCSharp(source));
+        Assert.Contains("require-level level=10", TestPipelineHelpers.GenerateParserDsl(source));
+        Assert.Contains("RequireLevel(10);", TestPipelineHelpers.GenerateParserProgramCSharp(source));
     }
 
     // spec: RDPG-ANALYSIS-021(1), RDPG-RECOVERY-019, RDPG-RECOVERY-022
@@ -194,32 +217,35 @@ public sealed class LeveledTableGrammarTests
         var (_, _, _, _, diags) = TestPipelineHelpers.RunFrontEnd(source);
         Assert.DoesNotContain(diags.Items, d => d.Severity == DiagSeverity.Error);
         var dsl = TestPipelineHelpers.GenerateParserDsl(source);
-        Assert.Contains("require-level level=5", dsl);
+        Assert.Contains("require-level level=10", dsl);
         Assert.DoesNotContain("seal-at", dsl);
         var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(source);
-        Assert.Contains("RequireLevel(5);", csharp);
+        Assert.Contains("RequireLevel(10);", csharp);
         Assert.Contains("Seal();", csharp);
         Assert.DoesNotContain("SealAt(", csharp);
     }
 
-    // spec: RDPG-GRAMMAR-015(3), RDPG-GRAMMAR-014(1)
+    // spec: RDPG-GRAMMAR-015(3), RDPG-GRAMMAR-016(2), RDPG-GRAMMAR-014(1)
     [Fact]
-    public void ALeveledTableAttachedToALevelIsEnteredThere()
+    public void AnEntryAttachedToALevelIsEnteredThere()
     {
         const string source = Tokens + """
-            @ll {
-              Start @start = Expr, Tight, $EndOfInput ;
-              Expr @op @leveled @first($A) = ;
-              Tight @op @leveled @attach(unary) @first($A) = ;
-            }
-            @op Expr { @left 10: "+"; @prefix 20 @level(unary): "!"; Atom @atom = $A ; }
-            @op Tight { @postfix 25: "!"; TightAtom @atom = $A ; }
+            Start @start = Expr, Tight, $EndOfInput ;
+            Expr @op(Expr) = Atom ;
+            Tight @op(Expr) @attach(unary) = Atom ;
+            Atom = $A ;
+            @operators Expr @leveled { @level additive { @left: "+"; } @level unary { @prefix: "!"; } @level postfix { @postfix: "!"; } }
             """;
 
         var (model, modelInterner) = TestPipelineHelpers.ParseAndLower(source);
         var entries = model.LeveledEntries.ToDictionary(pair => modelInterner.Get(model.Rules[pair.Key].NameTextId), pair => pair.Value);
         Assert.Equal(new Dictionary<string, int> { ["Tight"] = 20 }, entries);
         Assert.Empty(model.RuleLevels);
+        // The entry selects the operators from that level on.
+        var tight = model.PrattPlans.Single(plan => modelInterner.Get(model.Rules[plan.TargetRule.Value].NameTextId) == "Tight");
+        Assert.Empty(tight.InfixOps);
+        Assert.Single(tight.PrefixOps);
+        Assert.Single(tight.PostfixOps);
         // An entry reads the table from that binding power.
         Assert.Contains("Parse_Tight_bp(20);", TestPipelineHelpers.GenerateParserProgramCSharp(source));
     }
@@ -243,41 +269,39 @@ public sealed class LeveledTableGrammarTests
     }
 
     // spec: RDPG-GRAMMAR-014(1), RDPG-GRAMMAR-015(3)
-    [Theory]
-    // @leveled takes no binding power: an entry names its level.
-    [InlineData("Expr @op @leveled(20) @first($A) = ;", "LEVELED_ARG_COUNT")]
-    // A table that is not leveled is entered at its loosest.
-    [InlineData("Expr @op @attach(additive) @first($A) = ;", "ATTACH_NOT_LEVELED")]
-    public void OnlyALeveledTableIsEnteredAtALevel(string rule, string code)
+    [Fact]
+    public void OnlyAnEntryOfALeveledTableIsEnteredAtALevel()
     {
-        var source = Tokens + "@ll { Start @start = Expr, $EndOfInput ; " + rule + " }\n" + LevelTable;
+        // A table that is not leveled is entered at its loosest.
+        var source = Tokens + "Start @start = Expr, $EndOfInput ; Expr @op(Expr) @attach(additive) = Atom ;\n"
+            + LevelTable.Replace("@operators Expr @leveled", "@operators Expr", StringComparison.Ordinal);
 
         var (_, _, _, _, diags) = TestPipelineHelpers.RunFrontEnd(source);
-        Assert.Contains(diags.Items, d => d.Code == code && d.Severity == DiagSeverity.Error);
+        Assert.Contains(diags.Items, d => d.Code == "ATTACH_NOT_LEVELED" && d.Severity == DiagSeverity.Error);
     }
 
     // spec: RDPG-GRAMMAR-015(4)
     [Theory]
     // Read only from an LL rule: it never begins an operand.
     [InlineData("""
-        @ll { Start @start = Expr, Form, $EndOfInput ; Expr @op @leveled @first($A) = ; Form @attach(assignment) = "(", ")" ; }
-        @op Expr { @left 10 @level(assignment): "+"; Atom @atom = $A ; }
+        Start @start = Expr, Form, $EndOfInput ; Expr @op(Expr) = Atom ; Form @attach(assignment) = "(", ")" ;
+        @operators Expr @leveled { @level assignment { @left: "+"; } } Atom = $A ;
         """, true)]
     // The atom of a table that is not leveled.
     [InlineData("""
-        @ll { Start @start = Expr, $EndOfInput ; Expr @op @first($A, "(") = ; }
-        @op Expr { @left 10 @level(assignment): "+"; Atom @atom = Form | $A ; Form @attach(assignment) = "(", ")" ; }
+        Start @start = Expr, $EndOfInput ; Expr @op(Expr) = Atom ;
+        @operators Expr { @level assignment { @left: "+"; } } Atom = Form | $A ; Form @attach(assignment) = "(", ")" ;
         """, true)]
     // Inside an operand, not at its start.
     [InlineData("""
-        @ll { Start @start = Expr, $EndOfInput ; Expr @op @leveled @first($A, "!") = ; }
-        @op Expr { @left 10 @level(assignment): "+"; Atom @atom = $A | "!", Form ; Form @attach(assignment) = "(", ")" ; }
+        Start @start = Expr, $EndOfInput ; Expr @op(Expr) = Atom ;
+        @operators Expr @leveled { @level assignment { @left: "+"; } } Atom = $A | "!", Form ; Form @attach(assignment) = "(", ")" ;
         """, true)]
-    // Through a rule that leads the atom, and through the atom of a table that is the atom.
+    // Through a rule that leads the atom, and through the operand of an entry that is the operand.
     [InlineData("""
-        @ll { Start @start = Outer, $EndOfInput ; Outer @op @leveled @first($A, "(") = ; Inner @op @leveled @first($A, "(") = ; Lead = Form ; }
-        @op Outer { @left 10 @level(assignment): "+"; OuterAtom @atom = Inner ; }
-        @op Inner { @postfix 25: "!"; Atom @atom = Lead | $A ; Form @attach(assignment) = "(", ")" ; }
+        Start @start = Outer, $EndOfInput ; Outer @op(Outer) = Inner ; Inner @op(Inner) = Atom ; Lead = Form ;
+        @operators Outer @leveled { @level assignment { @left: "+"; } }
+        @operators Inner @leveled { @level postfix { @postfix: "!"; } } Atom = Lead | $A ; Form @attach(assignment) = "(", ")" ;
         """, false)]
     public void AnAttachedRuleMustBeAbleToBeginTheOperandOfALeveledTable(string body, bool refused)
     {

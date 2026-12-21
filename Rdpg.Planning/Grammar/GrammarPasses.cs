@@ -12,32 +12,6 @@ public sealed class SymbolCollectionPass
         ctx.Symbols = new SymbolCollector(ctx.Ast, ctx.Interner, ctx.Diags, ctx.GrammarModel).Collect();
         MaterializeOPLocalRuleGroups(ctx);
         ctx.Resolver = new SymbolResolver(ctx.Symbols, ctx.Interner, ctx.Diags);
-        CollectLevelNames(ctx);
-    }
-
-    // RDPG-GRAMMAR-015(1): the names operator tables give their precedences, for
-    // the `@attach` attributes the LL rules read before the tables are lowered.
-    // A name stands for one binding power, wherever the tables give it.
-    private static void CollectLevelNames(GrammarPassContext ctx)
-    {
-        foreach (var block in ctx.Ast.Blocks.OfType<AstOPBlock>())
-        {
-            foreach (var item in block.Items.OfType<AstOPPrecDeclItem>())
-            {
-                if (item.PrecDecl.LevelName is not { } name)
-                    continue;
-
-                var power = (int)item.PrecDecl.Precedence.Value;
-                if (ctx.GrammarModel.LevelNames.TryGetValue(name.TextId, out var known) && known != power)
-                {
-                    ctx.Diags.Error(name.Span, "LEVEL_NAME_CONFLICT",
-                        $"The level '{ctx.Interner.Get(name.TextId)}' is already the binding power {known}.");
-                    continue;
-                }
-
-                ctx.GrammarModel.LevelNames.Set(name.TextId, power);
-            }
-        }
     }
 
     private static void MaterializeOPLocalRuleGroups(GrammarPassContext ctx)
@@ -76,7 +50,7 @@ public sealed class PrattLoweringPass
     public void Run(GrammarPassContext ctx)
     {
         EnsureResolver(ctx);
-        new PrattProcessor(ctx.Ast, ctx.Symbols, ctx.Resolver!, ctx.Interner, ctx.Diags, ctx.GrammarModel).LowerOPBlocks();
+        new PrattProcessor(ctx.Ast, ctx.Symbols, ctx.Resolver!, ctx.Interner, ctx.Diags, ctx.GrammarModel).LowerOperatorEntries();
     }
 
     private static void EnsureResolver(GrammarPassContext ctx)
@@ -85,14 +59,6 @@ public sealed class PrattLoweringPass
         {
             throw new InvalidOperationException("Grammar resolver has not been initialized.");
         }
-    }
-}
-
-public sealed class OPLocalRuleLoweringPass
-{
-    public void Run(GrammarPassContext ctx)
-    {
-        new LLProcessor(ctx).LowerOPLocalRules();
     }
 }
 

@@ -12,8 +12,8 @@ public static class CodeEdgeKinds
 /// <summary>
 /// Projects an <see cref="AstGrammar"/> into <see cref="EdgeDump"/> rows.
 ///
-/// Edges come from the production BODY only. Attributes (@recover, @first, @pattern, @atom) carry
-/// token references too, but a recovery set is error-recovery metadata rather than something a
+/// Edges come from the production BODY, and from an operator entry's @suffix(tok -> Rule), whose
+/// rules the entry calls. Other attributes (@recover, @first, @except) carry token references too, but a recovery set is error-recovery metadata rather than something a
 /// production consumes - emitting those would make get_symbol on ";" list nearly every production
 /// in the grammar. They stay visible in the signature instead.
 ///
@@ -122,48 +122,36 @@ public static class GrammarEdgeExtractor
 
                     break;
 
-                case AstLLBlock ll:
-                    foreach (var rule in ll.Rules)
+                case AstRuleDecl rule:
+                {
+                    var key = SymbolKey.Build(
+                        repository, SymbolKinds.GrammarRule,
+                        GrammarNames.Rule(grammarStem, interner.Get(rule.Name.TextId)));
+                    WalkExpr(key, rule.RhsExpr);
+                    foreach (var attr in rule.Attrs.Where(attr => attr.Name == AstAttrName.Suffix))
                     {
-                        var key = SymbolKey.Build(
-                            repository, SymbolKinds.GrammarRule,
-                            GrammarNames.Rule(grammarStem, interner.Get(rule.Name.TextId)));
-                        WalkExpr(key, rule.RhsExpr);
+                        foreach (var map in attr.Args.OfType<AstSuffixMapAttrArg>())
+                            WalkRef(key, map.Rule);
                     }
 
                     break;
+                }
 
-                case AstOPBlock op:
+                case AstOperatorsBlock table:
                 {
-                    var seenLevels = new Dictionary<string, int>(StringComparer.Ordinal);
-                    var target = interner.Get(op.TargetRuleName.TextId);
-                    foreach (var item in op.Items)
+                    var tableName = interner.Get(table.Name.TextId);
+                    foreach (var level in table.Levels)
                     {
-                        switch (item)
+                        var key = SymbolKey.Build(
+                            repository, SymbolKinds.PrecLevel,
+                            GrammarNames.Level(grammarStem, tableName, interner.Get(level.Name.TextId)));
+                        foreach (var decl in level.Decls)
                         {
-                            case AstOPRuleDeclItem ruleItem:
+                            foreach (var op in decl.Operators)
                             {
-                                var key = SymbolKey.Build(
-                                    repository, SymbolKinds.GrammarRule,
-                                    GrammarNames.Rule(
-                                        grammarStem, interner.Get(ruleItem.RuleDecl.Name.TextId)));
-                                WalkExpr(key, ruleItem.RuleDecl.RhsExpr);
-                                break;
-                            }
-
-                            case AstOPPrecDeclItem precItem:
-                            {
-                                var qualified = GrammarNames.PrecLevel(
-                                    grammarStem, target, precItem.PrecDecl, seenLevels);
-                                var key = SymbolKey.Build(repository, SymbolKinds.PrecLevel, qualified);
-                                foreach (var op2 in precItem.PrecDecl.Operators)
-                                {
-                                    WalkRef(key, op2.Ref);
-                                    if (op2.SuffixRuleRef is { } suffix)
-                                        WalkRef(key, suffix);
-                                }
-
-                                break;
+                                WalkRef(key, op.Ref);
+                                if (op.SuffixRuleRef is { } suffix)
+                                    WalkRef(key, suffix);
                             }
                         }
                     }
@@ -213,23 +201,12 @@ public static class GrammarEdgeExtractor
 
                     break;
 
-                case AstLLBlock ll:
-                    foreach (var rule in ll.Rules)
-                    {
-                        var ruleName = interner.Get(rule.Name.TextId);
-                        rules[ruleName] = GrammarNames.Rule(grammarStem, ruleName);
-                    }
-
+                case AstRuleDecl rule:
+                {
+                    var ruleName = interner.Get(rule.Name.TextId);
+                    rules[ruleName] = GrammarNames.Rule(grammarStem, ruleName);
                     break;
-
-                case AstOPBlock op:
-                    foreach (var item in op.Items.OfType<AstOPRuleDeclItem>())
-                    {
-                        var name = interner.Get(item.RuleDecl.Name.TextId);
-                        rules[name] = GrammarNames.Rule(grammarStem, name);
-                    }
-
-                    break;
+                }
             }
         }
 

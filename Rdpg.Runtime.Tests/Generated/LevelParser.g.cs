@@ -56,18 +56,14 @@ internal enum NodeKind : ushort
     Await = 16,
     Boxed = 17,
     Plain = 18,
-    Call = 19,
-    Conditional = 20,
-    UnaryAtom = 21,
-    UnaryCall = 22,
-    WrapAtom = 23,
-    InnerAtom = 24,
-    Give = 25,
-    __syn_Start_rep_0 = 26,
-    __syn_TryCase_grp_1 = 27,
-    __syn_Yield_opt_0 = 28,
-    __syn_Await_opt_1 = 29,
-    __syn_Give_opt_2 = 30,
+    Give = 19,
+    Call = 20,
+    Conditional = 21,
+    __syn_Start_rep_0 = 22,
+    __syn_TryCase_grp_1 = 23,
+    __syn_Yield_opt_2 = 24,
+    __syn_Await_opt_3 = 25,
+    __syn_Give_opt_4 = 26,
 }
 
 partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
@@ -97,11 +93,10 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     private static readonly TokenKind[] kTokSet_16 = [TokenKind.Fn];
     private static readonly TokenKind[] kTokSet_17 = [TokenKind.AwaitWord];
     private static readonly TokenKind[] kTokSet_18 = [TokenKind.GiveWord];
-    private static readonly TokenKind[] kTokSet_19 = [TokenKind.LeftParen];
-    private static readonly TokenKind[] kTokSet_20 = [TokenKind.Question];
-    private static readonly TokenKind[] kTokSet_21 = [TokenKind.RightBracket, TokenKind.Plus];
-    private static readonly TokenKind[] kTokSet_22 = [TokenKind.Plus, TokenKind.Percent];
-    private static readonly TokenKind[] kTokSet_23 = [TokenKind.A, TokenKind.Plus, TokenKind.Percent];
+    private static readonly TokenKind[] kTokSet_19 = [TokenKind.Plus, TokenKind.Percent];
+    private static readonly TokenKind[] kTokSet_20 = [TokenKind.A, TokenKind.Plus, TokenKind.Percent];
+    private static readonly TokenKind[] kTokSet_21 = [TokenKind.LeftParen];
+    private static readonly TokenKind[] kTokSet_22 = [TokenKind.Question];
 
     public LevelParser(TokenBuffer tokens, IParseSink sink)
         : base(tokens, sink, Tables)
@@ -174,15 +169,15 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     private bool GuardParse_Yield(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        if (!OperandAllows(pos, 5)) return false;
+        if (!OperandAllows(pos, 10)) return false;
         if (!GuardParse_Yield_sealed(ref pos, limitPos)) return false;
-        GuardSealAt(5);
+        GuardSealAt(10);
         return true;
     }
 
     private bool GuardParse_Yield_sealed(ref int pos, int limitPos)
     {
-        if (!(GuardExpect(ref pos, limitPos, TokenKind.YieldWord) && GuardParse___syn_Yield_opt_0(ref pos, limitPos))) return false;
+        if (!(GuardExpect(ref pos, limitPos, TokenKind.YieldWord) && GuardParse___syn_Yield_opt_2(ref pos, limitPos))) return false;
         return true;
     }
 
@@ -196,9 +191,9 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     private bool GuardParse_Lift(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        if (!OperandAllows(pos, 10)) return false;
+        if (!OperandAllows(pos, 30)) return false;
         if (!GuardParse_Lift_sealed(ref pos, limitPos)) return false;
-        GuardSealAt(10);
+        GuardSealAt(30);
         return true;
     }
 
@@ -218,15 +213,15 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     private bool GuardParse_Await(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        if (!OperandAllows(pos, 5)) return false;
+        if (!OperandAllows(pos, 10)) return false;
         if (!GuardParse_Await_sealed(ref pos, limitPos)) return false;
-        GuardSealAt(5);
+        GuardSealAt(10);
         return true;
     }
 
     private bool GuardParse_Await_sealed(ref int pos, int limitPos)
     {
-        if (!(GuardExpect(ref pos, limitPos, TokenKind.AwaitWord) && GuardParse___syn_Await_opt_1(ref pos, limitPos))) return false;
+        if (!(GuardExpect(ref pos, limitPos, TokenKind.AwaitWord) && GuardParse___syn_Await_opt_3(ref pos, limitPos))) return false;
         return true;
     }
 
@@ -244,6 +239,21 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         return true;
     }
 
+    private bool GuardParse_Give(ref int pos, int limitPos)
+    {
+        using var guardScope = EnterGuard();
+        if (!OperandAllows(pos, 10)) return false;
+        if (!GuardParse_Give_sealed(ref pos, limitPos)) return false;
+        GuardSealAt(10);
+        return true;
+    }
+
+    private bool GuardParse_Give_sealed(ref int pos, int limitPos)
+    {
+        if (!(GuardExpect(ref pos, limitPos, TokenKind.GiveWord) && GuardParse___syn_Give_opt_4(ref pos, limitPos))) return false;
+        return true;
+    }
+
     private bool GuardParse_Call(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
@@ -258,50 +268,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         return true;
     }
 
-    private bool GuardParse_UnaryAtom(ref int pos, int limitPos)
-    {
-        using var guardScope = EnterGuard();
-        if (!(GuardParse_Primary(ref pos, limitPos))) return false;
-        return true;
-    }
-
-    private bool GuardParse_UnaryCall(ref int pos, int limitPos)
-    {
-        using var guardScope = EnterGuard();
-        if (!(GuardExpect(ref pos, limitPos, TokenKind.LeftParen) && GuardExpect(ref pos, limitPos, TokenKind.RightParen))) return false;
-        return true;
-    }
-
-    private bool GuardParse_WrapAtom(ref int pos, int limitPos)
-    {
-        using var guardScope = EnterGuard();
-        if (!(GuardParse_Unary(ref pos, limitPos))) return false;
-        return true;
-    }
-
-    private bool GuardParse_InnerAtom(ref int pos, int limitPos)
-    {
-        using var guardScope = EnterGuard();
-        if (!(GuardParse_Give(ref pos, limitPos))) return false;
-        return true;
-    }
-
-    private bool GuardParse_Give(ref int pos, int limitPos)
-    {
-        using var guardScope = EnterGuard();
-        if (!OperandAllows(pos, 5)) return false;
-        if (!GuardParse_Give_sealed(ref pos, limitPos)) return false;
-        GuardSealAt(5);
-        return true;
-    }
-
-    private bool GuardParse_Give_sealed(ref int pos, int limitPos)
-    {
-        if (!(GuardExpect(ref pos, limitPos, TokenKind.GiveWord) && GuardParse___syn_Give_opt_2(ref pos, limitPos))) return false;
-        return true;
-    }
-
-    private int GuardChoose___syn_Yield_opt_0(int pos, int limitPos)
+    private int GuardChoose___syn_Yield_opt_2(int pos, int limitPos)
     {
         switch (GuardPeek(pos, limitPos))
         {
@@ -330,10 +297,10 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private bool GuardParse___syn_Yield_opt_0(ref int pos, int limitPos)
+    private bool GuardParse___syn_Yield_opt_2(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        switch (GuardChoose___syn_Yield_opt_0(pos, limitPos))
+        switch (GuardChoose___syn_Yield_opt_2(pos, limitPos))
         {
             case 0:
                 return GuardParse_Expr(ref pos, limitPos);
@@ -343,7 +310,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private int GuardChoose___syn_Await_opt_1(int pos, int limitPos)
+    private int GuardChoose___syn_Await_opt_3(int pos, int limitPos)
     {
         switch (GuardPeek(pos, limitPos))
         {
@@ -372,10 +339,10 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private bool GuardParse___syn_Await_opt_1(ref int pos, int limitPos)
+    private bool GuardParse___syn_Await_opt_3(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        switch (GuardChoose___syn_Await_opt_1(pos, limitPos))
+        switch (GuardChoose___syn_Await_opt_3(pos, limitPos))
         {
             case 0:
                 return GuardParse_Expr(ref pos, limitPos);
@@ -385,7 +352,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private int GuardChoose___syn_Give_opt_2(int pos, int limitPos)
+    private int GuardChoose___syn_Give_opt_4(int pos, int limitPos)
     {
         switch (GuardPeek(pos, limitPos))
         {
@@ -398,10 +365,10 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private bool GuardParse___syn_Give_opt_2(ref int pos, int limitPos)
+    private bool GuardParse___syn_Give_opt_4(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        switch (GuardChoose___syn_Give_opt_2(pos, limitPos))
+        switch (GuardChoose___syn_Give_opt_4(pos, limitPos))
         {
             case 0:
                 return GuardExpect(ref pos, limitPos, TokenKind.A);
@@ -425,7 +392,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         var ceiling = int.MaxValue;
         switch (GuardPeek(pos, limitPos))
         {
-            case TokenKind.Minus: prefixBp = 20; break;
+            case TokenKind.Minus: prefixBp = 50; break;
             default: break;
         }
         if (prefixBp >= 0)
@@ -457,29 +424,29 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             var rightAssoc = false;
             var suffixIndex = -1;
             var step = 0;
-            if (step == 0 && 25 <= level && k == TokenKind.Bang)
+            if (step == 0 && 60 <= level && k == TokenKind.Bang)
             {
-                step = 1; bp = 25;
+                step = 1; bp = 60;
             }
-            if (step == 0 && 8 <= level && k == TokenKind.Question)
+            if (step == 0 && 20 <= level && k == TokenKind.Question)
             {
-                step = 2; bp = 8; suffixIndex = 0;
+                step = 2; bp = 20; suffixIndex = 0;
             }
-            if (step == 0 && 30 <= level && k == TokenKind.LeftParen)
+            if (step == 0 && 70 <= level && k == TokenKind.LeftParen)
             {
-                step = 2; bp = 30; suffixIndex = 1;
+                step = 2; bp = 70; suffixIndex = 1;
             }
-            if (step == 0 && 10 < ceiling && k == TokenKind.Plus)
+            if (step == 0 && 30 < ceiling && k == TokenKind.Plus)
             {
-                step = 3; bp = 10; rightAssoc = false;
+                step = 3; bp = 30; rightAssoc = false;
             }
-            if (step == 0 && 12 < ceiling && k == TokenKind.Star)
+            if (step == 0 && 40 < ceiling && k == TokenKind.Star)
             {
-                step = 3; bp = 12; rightAssoc = false;
+                step = 3; bp = 40; rightAssoc = false;
             }
-            if (step == 0 && 5 < ceiling && (level < 5 || level >= 30) && k == TokenKind.Assign)
+            if (step == 0 && 10 < ceiling && (level < 10 || level >= 70) && k == TokenKind.Assign)
             {
-                step = 3; bp = 5; rightAssoc = true;
+                step = 3; bp = 10; rightAssoc = true;
             }
             if (step == 0 || bp < minBp)
             {
@@ -512,7 +479,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     private bool GuardParse_Unary(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        return GuardParse_Unary_bp(ref pos, limitPos, 20);
+        return GuardParse_Unary_bp(ref pos, limitPos, 50);
     }
 
     private bool GuardParse_Unary_bp(ref int pos, int limitPos, int minBp)
@@ -522,7 +489,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         var level = int.MaxValue;
         switch (GuardPeek(pos, limitPos))
         {
-            case TokenKind.Minus: prefixBp = 20; break;
+            case TokenKind.Minus: prefixBp = 50; break;
             default: break;
         }
         if (prefixBp >= 0)
@@ -534,7 +501,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         if (prefixBp < 0)
         {
             GuardBeginOperand(pos, minBp);
-            if (!GuardParse_UnaryAtom(ref pos, limitPos))
+            if (!GuardParse_Primary(ref pos, limitPos))
             {
                 GuardEndOperand();
                 return false;
@@ -552,13 +519,13 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             var rightAssoc = false;
             var suffixIndex = -1;
             var step = 0;
-            if (step == 0 && 25 <= level && k == TokenKind.Bang)
+            if (step == 0 && 60 <= level && k == TokenKind.Bang)
             {
-                step = 1; bp = 25;
+                step = 1; bp = 60;
             }
-            if (step == 0 && 30 <= level && k == TokenKind.LeftParen)
+            if (step == 0 && 70 <= level && k == TokenKind.LeftParen)
             {
-                step = 2; bp = 30; suffixIndex = 0;
+                step = 2; bp = 70; suffixIndex = 0;
             }
             if (step == 0 || bp < minBp)
             {
@@ -578,7 +545,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             }
             switch (suffixIndex)
             {
-                case 0: if (!GuardParse_UnaryCall(ref pos, limitPos)) return false; break;
+                case 0: if (!GuardParse_Call(ref pos, limitPos)) return false; break;
                 default: return false;
             }
             continue;
@@ -608,7 +575,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         if (prefixBp < 0)
         {
             GuardBeginOperand(pos, minBp);
-            if (!GuardParse_WrapAtom(ref pos, limitPos))
+            if (!GuardParse_Unary(ref pos, limitPos))
             {
                 GuardEndOperand();
                 return false;
@@ -626,9 +593,9 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             var bp = -1;
             var rightAssoc = false;
             var step = 0;
-            if (step == 0 && 10 < ceiling && k == TokenKind.Plus)
+            if (step == 0 && 30 < ceiling && k == TokenKind.Plus)
             {
-                step = 3; bp = 10; rightAssoc = false;
+                step = 3; bp = 30; rightAssoc = false;
             }
             if (step == 0 || bp < minBp)
             {
@@ -674,7 +641,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         if (prefixBp < 0)
         {
             GuardBeginOperand(pos, minBp);
-            if (!GuardParse_InnerAtom(ref pos, limitPos))
+            if (!GuardParse_Give(ref pos, limitPos))
             {
                 GuardEndOperand();
                 return false;
@@ -692,9 +659,9 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             var bp = -1;
             var rightAssoc = false;
             var step = 0;
-            if (step == 0 && 10 < ceiling && k == TokenKind.Plus)
+            if (step == 0 && 30 < ceiling && k == TokenKind.Plus)
             {
-                step = 3; bp = 10; rightAssoc = false;
+                step = 3; bp = 30; rightAssoc = false;
             }
             if (step == 0 || bp < minBp)
             {
@@ -751,12 +718,12 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
 
     private bool GuardAtom_2(int basePos, int limitPos)
     {
-        return OperandAllows(basePos, 5);
+        return OperandAllows(basePos, 10);
     }
 
     private bool GuardAtom_3(int basePos, int limitPos)
     {
-        return OperandAllows(basePos, 10);
+        return OperandAllows(basePos, 30);
     }
 
     private bool GuardAtom_4(int basePos, int limitPos)
@@ -769,7 +736,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
 
     private bool GuardAtom_5(int basePos, int limitPos)
     {
-        return OperandAllows(basePos, 5);
+        return OperandAllows(basePos, 10);
     }
 
     private bool GuardAtom_6(int basePos, int limitPos)
@@ -782,7 +749,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
 
     private bool GuardAtom_7(int basePos, int limitPos)
     {
-        return OperandAllows(basePos, 5);
+        return OperandAllows(basePos, 10);
     }
 
     private bool GuardPlan_0(int basePos = 0, int outerLimit = int.MaxValue)
@@ -1045,30 +1012,113 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.Peeked);
     }
 
+    public void Parse_Unary()
+    {
+        Parse_Unary_bp(50);
+    }
+
+    private void Parse_Unary_bp(int minBp)
+    {
+        var mark = Mark();
+        var level = int.MaxValue;
+        var prefixBp = -1;
+        var prefixOp = default(TokenKind);
+        switch (PeekKind(0))
+        {
+            case TokenKind.Minus: prefixBp = 50; prefixOp = TokenKind.Minus; break;
+            default: break;
+        }
+        if (prefixBp >= 0)
+        {
+            Enter(NodeKind.Unary);
+            Expect(prefixOp);
+            Parse_Unary_bp(prefixBp);
+            Exit(NodeKind.Unary);
+            level = prefixBp;
+        }
+        else
+        {
+            BeginOperand(minBp);
+            Parse_Primary();
+            EndOperand();
+        }
+
+        for (;;)
+        {
+            if (Sealed)
+            {
+                if (SealLevel < level) level = SealLevel;
+            }
+            {
+                var bp = -1;
+                var op = default(TokenKind);
+                switch (PeekKind(0))
+                {
+                    case TokenKind.Bang: bp = 60; op = TokenKind.Bang; break;
+                    default: break;
+                }
+
+                if (bp >= minBp && bp != -1 && bp <= level)
+                {
+                    EnterAt(mark, NodeKind.Unary);
+                    Expect(op);
+                    Exit(NodeKind.Unary);
+                    level = bp;
+                    continue;
+                }
+            }
+
+            {
+                var bp = -1;
+                var suffixIndex = -1;
+                switch (PeekKind(0))
+                {
+                    case TokenKind.LeftParen: bp = 70; suffixIndex = 0; break;
+                    default: break;
+                }
+
+                if (bp >= minBp && suffixIndex != -1 && bp <= level)
+                {
+                    EnterAt(mark, NodeKind.Unary);
+                    switch (suffixIndex)
+                    {
+                        case 0: Parse_Call(); break;
+                        default: break;
+                    }
+                    Exit(NodeKind.Unary);
+                    level = bp;
+                    continue;
+                }
+            }
+
+            break;
+        }
+    }
+
     public void Parse_Primary()
     {
         Enter(NodeKind.Primary);
-        Parse_Expr_Atom();
+        Parse_Atom();
         Exit(NodeKind.Primary);
     }
 
-    private void Parse_Expr_Atom()
+    public void Parse_Atom()
     {
         Enter(NodeKind.Atom);
         var choice = Choose_Atom();
         switch (choice)
         {
             case 0:
-                Parse_Expr_Lift();
+                Parse_Lift();
                 break;
             case 1:
                 Expect(TokenKind.Fn);
                 break;
             case 2:
-                Parse_Expr_Yield();
+                Parse_Yield();
                 break;
             case 3:
-                Parse_Expr_MisplacedYield();
+                Parse_MisplacedYield();
                 break;
             case 4:
                 Expect(TokenKind.A);
@@ -1084,13 +1134,13 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 Expect(TokenKind.RightBracket);
                 break;
             case 7:
-                Parse_Expr_Waiting();
+                Parse_Waiting();
                 break;
             case 8:
-                Parse_Expr_Boxed();
+                Parse_Boxed();
                 break;
             case 9:
-                Parse_Expr_Plain();
+                Parse_Plain();
                 break;
             default:
                 SetExpected(Expected_Atom());
@@ -1100,9 +1150,9 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.Atom);
     }
 
-    private void Parse_Expr_Yield()
+    public void Parse_Yield()
     {
-        RequireLevel(5);
+        RequireLevel(10);
         Enter(NodeKind.Yield);
         Expect(TokenKind.YieldWord);
         if (InSet(PeekKind(0), kTokSet_0))
@@ -1110,19 +1160,19 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             Parse_Expr();
         }
         Exit(NodeKind.Yield);
-        SealAt(5);
+        SealAt(10);
     }
 
-    private void Parse_Expr_Waiting()
+    public void Parse_Waiting()
     {
         Enter(NodeKind.Waiting);
-        Parse_Expr_Await();
+        Parse_Await();
         Exit(NodeKind.Waiting);
     }
 
-    private void Parse_Expr_Await()
+    public void Parse_Await()
     {
-        RequireLevel(5);
+        RequireLevel(10);
         Enter(NodeKind.Await);
         Expect(TokenKind.AwaitWord);
         if (InSet(PeekKind(0), kTokSet_0))
@@ -1130,10 +1180,10 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             Parse_Expr();
         }
         Exit(NodeKind.Await);
-        SealAt(5);
+        SealAt(10);
     }
 
-    private void Parse_Expr_Conditional()
+    public void Parse_Conditional()
     {
         Enter(NodeKind.Conditional);
         Expect(TokenKind.Question);
@@ -1141,20 +1191,6 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Expect(TokenKind.Colon);
         Parse_Expr();
         Exit(NodeKind.Conditional);
-    }
-
-    private void Parse_Unary_UnaryAtom()
-    {
-        Enter(NodeKind.UnaryAtom);
-        Parse_Primary();
-        Exit(NodeKind.UnaryAtom);
-    }
-
-    private void Parse_Wrap_WrapAtom()
-    {
-        Enter(NodeKind.WrapAtom);
-        Parse_Unary();
-        Exit(NodeKind.WrapAtom);
     }
 
     public void Parse_Expr()
@@ -1171,7 +1207,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         var prefixOp = default(TokenKind);
         switch (PeekKind(0))
         {
-            case TokenKind.Minus: prefixBp = 20; prefixOp = TokenKind.Minus; break;
+            case TokenKind.Minus: prefixBp = 50; prefixOp = TokenKind.Minus; break;
             default: break;
         }
         if (prefixBp >= 0)
@@ -1186,7 +1222,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         else
         {
             BeginOperand(minBp);
-            Parse_Expr_Atom();
+            Parse_Atom();
             EndOperand();
         }
 
@@ -1202,7 +1238,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 var op = default(TokenKind);
                 switch (PeekKind(0))
                 {
-                    case TokenKind.Bang: bp = 25; op = TokenKind.Bang; break;
+                    case TokenKind.Bang: bp = 60; op = TokenKind.Bang; break;
                     default: break;
                 }
 
@@ -1221,8 +1257,8 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 var suffixIndex = -1;
                 switch (PeekKind(0))
                 {
-                    case TokenKind.Question: bp = 8; suffixIndex = 0; break;
-                    case TokenKind.LeftParen: bp = 30; suffixIndex = 1; break;
+                    case TokenKind.Question: bp = 20; suffixIndex = 0; break;
+                    case TokenKind.LeftParen: bp = 70; suffixIndex = 1; break;
                     default: break;
                 }
 
@@ -1231,8 +1267,8 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                     EnterAt(mark, NodeKind.Expr);
                     switch (suffixIndex)
                     {
-                        case 0: Parse_Expr_Conditional(); break;
-                        case 1: Parse_Expr_Call(); break;
+                        case 0: Parse_Conditional(); break;
+                        case 1: Parse_Call(); break;
                         default: break;
                     }
                     Exit(NodeKind.Expr);
@@ -1247,9 +1283,9 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 var over = 0;
                 switch (PeekKind(0))
                 {
-                    case TokenKind.Plus: bp = 10; rightAssoc = false; break;
-                    case TokenKind.Star: bp = 12; rightAssoc = false; break;
-                    case TokenKind.Assign: bp = 5; rightAssoc = true; over = 30; break;
+                    case TokenKind.Plus: bp = 30; rightAssoc = false; break;
+                    case TokenKind.Star: bp = 40; rightAssoc = false; break;
+                    case TokenKind.Assign: bp = 10; rightAssoc = true; over = 70; break;
                     default: break;
                 }
 
@@ -1269,87 +1305,48 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    public void Parse_Unary()
+    public void Parse_MisplacedYield()
     {
-        Parse_Unary_bp(20);
+        Enter(NodeKind.MisplacedYield);
+        SetDiagnostic(1109, "Expression expected.", true);
+        Expect(TokenKind.YieldWord);
+        Exit(NodeKind.MisplacedYield);
     }
 
-    private void Parse_Unary_bp(int minBp)
+    public void Parse_Lift()
     {
-        var mark = Mark();
-        var level = int.MaxValue;
-        var prefixBp = -1;
-        var prefixOp = default(TokenKind);
-        switch (PeekKind(0))
-        {
-            case TokenKind.Minus: prefixBp = 20; prefixOp = TokenKind.Minus; break;
-            default: break;
-        }
-        if (prefixBp >= 0)
-        {
-            Enter(NodeKind.Unary);
-            Expect(prefixOp);
-            Parse_Unary_bp(prefixBp);
-            Exit(NodeKind.Unary);
-            level = prefixBp;
-        }
-        else
-        {
-            BeginOperand(minBp);
-            Parse_Unary_UnaryAtom();
-            EndOperand();
-        }
+        RequireLevel(30);
+        Enter(NodeKind.Lift);
+        Expect(TokenKind.Fn);
+        Expect(TokenKind.LeftBrace);
+        Expect(TokenKind.RightBrace);
+        Exit(NodeKind.Lift);
+        SealAt(30);
+    }
 
-        for (;;)
-        {
-            if (Sealed)
-            {
-                if (SealLevel < level) level = SealLevel;
-            }
-            {
-                var bp = -1;
-                var op = default(TokenKind);
-                switch (PeekKind(0))
-                {
-                    case TokenKind.Bang: bp = 25; op = TokenKind.Bang; break;
-                    default: break;
-                }
+    public void Parse_Boxed()
+    {
+        Enter(NodeKind.Boxed);
+        Parse_Inner();
+        Expect(TokenKind.Percent);
+        Exit(NodeKind.Boxed);
+    }
 
-                if (bp >= minBp && bp != -1 && bp <= level)
-                {
-                    EnterAt(mark, NodeKind.Unary);
-                    Expect(op);
-                    Exit(NodeKind.Unary);
-                    level = bp;
-                    continue;
-                }
-            }
+    public void Parse_Plain()
+    {
+        Enter(NodeKind.Plain);
+        Expect(TokenKind.GiveWord);
+        Expect(TokenKind.A);
+        Expect(TokenKind.Percent);
+        Exit(NodeKind.Plain);
+    }
 
-            {
-                var bp = -1;
-                var suffixIndex = -1;
-                switch (PeekKind(0))
-                {
-                    case TokenKind.LeftParen: bp = 30; suffixIndex = 0; break;
-                    default: break;
-                }
-
-                if (bp >= minBp && suffixIndex != -1 && bp <= level)
-                {
-                    EnterAt(mark, NodeKind.Unary);
-                    switch (suffixIndex)
-                    {
-                        case 0: Parse_Unary_UnaryCall(); break;
-                        default: break;
-                    }
-                    Exit(NodeKind.Unary);
-                    level = bp;
-                    continue;
-                }
-            }
-
-            break;
-        }
+    public void Parse_Call()
+    {
+        Enter(NodeKind.Call);
+        Expect(TokenKind.LeftParen);
+        Expect(TokenKind.RightParen);
+        Exit(NodeKind.Call);
     }
 
     public void Parse_Wrap()
@@ -1363,7 +1360,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         var level = int.MaxValue;
         var ceiling = int.MaxValue;
         BeginOperand(minBp);
-        Parse_Wrap_WrapAtom();
+        Parse_Unary();
         EndOperand();
 
         for (;;)
@@ -1378,7 +1375,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 var rightAssoc = false;
                 switch (PeekKind(0))
                 {
-                    case TokenKind.Plus: bp = 10; rightAssoc = false; break;
+                    case TokenKind.Plus: bp = 30; rightAssoc = false; break;
                     default: break;
                 }
 
@@ -1398,58 +1395,6 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private void Parse_Expr_MisplacedYield()
-    {
-        Enter(NodeKind.MisplacedYield);
-        SetDiagnostic(1109, "Expression expected.", true);
-        Expect(TokenKind.YieldWord);
-        Exit(NodeKind.MisplacedYield);
-    }
-
-    private void Parse_Expr_Lift()
-    {
-        RequireLevel(10);
-        Enter(NodeKind.Lift);
-        Expect(TokenKind.Fn);
-        Expect(TokenKind.LeftBrace);
-        Expect(TokenKind.RightBrace);
-        Exit(NodeKind.Lift);
-        SealAt(10);
-    }
-
-    private void Parse_Expr_Boxed()
-    {
-        Enter(NodeKind.Boxed);
-        Parse_Inner();
-        Expect(TokenKind.Percent);
-        Exit(NodeKind.Boxed);
-    }
-
-    private void Parse_Expr_Plain()
-    {
-        Enter(NodeKind.Plain);
-        Expect(TokenKind.GiveWord);
-        Expect(TokenKind.A);
-        Expect(TokenKind.Percent);
-        Exit(NodeKind.Plain);
-    }
-
-    private void Parse_Expr_Call()
-    {
-        Enter(NodeKind.Call);
-        Expect(TokenKind.LeftParen);
-        Expect(TokenKind.RightParen);
-        Exit(NodeKind.Call);
-    }
-
-    private void Parse_Unary_UnaryCall()
-    {
-        Enter(NodeKind.UnaryCall);
-        Expect(TokenKind.LeftParen);
-        Expect(TokenKind.RightParen);
-        Exit(NodeKind.UnaryCall);
-    }
-
     public void Parse_Inner()
     {
         Parse_Inner_bp(0);
@@ -1461,7 +1406,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         var level = int.MaxValue;
         var ceiling = int.MaxValue;
         BeginOperand(minBp);
-        Parse_Inner_InnerAtom();
+        Parse_Give();
         EndOperand();
 
         for (;;)
@@ -1476,7 +1421,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 var rightAssoc = false;
                 switch (PeekKind(0))
                 {
-                    case TokenKind.Plus: bp = 10; rightAssoc = false; break;
+                    case TokenKind.Plus: bp = 30; rightAssoc = false; break;
                     default: break;
                 }
 
@@ -1496,16 +1441,9 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private void Parse_Inner_InnerAtom()
+    public void Parse_Give()
     {
-        Enter(NodeKind.InnerAtom);
-        Parse_Inner_Give();
-        Exit(NodeKind.InnerAtom);
-    }
-
-    private void Parse_Inner_Give()
-    {
-        RequireLevel(5);
+        RequireLevel(10);
         Enter(NodeKind.Give);
         Expect(TokenKind.GiveWord);
         if (InSet(PeekKind(0), kTokSet_3))
@@ -1513,7 +1451,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             Expect(TokenKind.A);
         }
         Exit(NodeKind.Give);
-        SealAt(5);
+        SealAt(10);
     }
 
 }

@@ -18,12 +18,9 @@ public sealed class GuardedDecisionConformanceTests
     public void AVirtualRuleClaimsNoTokenAndItsGuardDecidesAnyOther()
     {
         var (model, diagnostics, interner) = Analyze("""
-            @ll
-            {
-              Start @start = Eos, $B ;
-              Eos = $A | Implicit ;
-              Implicit @virtual @guard { @any($B) } = ;
-            }
+            Start @start = Eos, $B ;
+            Eos = $A | Implicit ;
+            Implicit @virtual @guard { @any($B) } = ;
             """);
 
         Assert.DoesNotContain(diagnostics.Items, d => d.Severity == DiagSeverity.Error);
@@ -43,7 +40,7 @@ public sealed class GuardedDecisionConformanceTests
     [Fact]
     public void AVirtualRuleWithoutAGuardIsAnError()
     {
-        var (_, diagnostics, _) = Analyze("@ll { Start @start = Implicit, $A ; Implicit @virtual = ; }");
+        var (_, diagnostics, _) = Analyze("Start @start = Implicit, $A ; Implicit @virtual = ;");
         Assert.Contains(diagnostics.Items, d => d.Code == "VIRTUAL_RULE_UNGUARDED" && d.Severity == DiagSeverity.Error);
     }
 
@@ -52,11 +49,8 @@ public sealed class GuardedDecisionConformanceTests
     public void NewlineIsAGuardAtomTheRuntimeAnswers()
     {
         const string grammar = Tokens + """
-            @ll
-            {
-              Start @start = [ SameLine ], $B ;
-              SameLine @guard { !@newline } = $A ;
-            }
+            Start @start = [ SameLine ], $B ;
+            SameLine @guard { !@newline } = $A ;
             """;
 
         var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(grammar);
@@ -68,11 +62,8 @@ public sealed class GuardedDecisionConformanceTests
     public void TryAcceptsAParenthesisedAlternativeAsOneArgument()
     {
         var (model, diagnostics, _) = Analyze("""
-            @ll
-            {
-              Start @start = G | $A, $D ;
-              G @guard { @try($A, ( $B | $C )) } = $A, ( $B | $C ) ;
-            }
+            Start @start = G | $A, $D ;
+            G @guard { @try($A, ( $B | $C )) } = $A, ( $B | $C ) ;
             """);
 
         Assert.DoesNotContain(diagnostics.Items, d => d.Severity == DiagSeverity.Error);
@@ -83,64 +74,25 @@ public sealed class GuardedDecisionConformanceTests
         var backing = model.Patterns[group.Id].BackingRule.Value;
         Assert.Equal(2, model.BnfRules.Single(rule => rule.Rule.Value == backing).Productions.Count);
 
-        var (_, anyDiagnostics, _) = Analyze("@ll { Start @start = G ; G @guard { @any(( $B | $C )) } = $A ; }");
+        var (_, anyDiagnostics, _) = Analyze("Start @start = G ; G @guard { @any(( $B | $C )) } = $A ;");
         Assert.Contains(anyDiagnostics.Items, d => d.Code == "GUARD_REF_BAD");
     }
 
-    // spec: RDPG-GRAMMAR-005(4)
+    // spec: RDPG-GRAMMAR-005(1)
     [Fact]
-    public void AnLLRuleReachesARuleDeclaredInsideAnOperatorBlockByName()
+    public void AHashReferenceInAnOperandNamesTheSameRuleAsABareOne()
     {
         var (model, diagnostics, interner) = Analyze("""
-            @ll
+            Start @start = Expr ;
+            Expr @op(Expr) @first($Identifier) = Atom ;
+            Shared = $C ;
+            @operators Expr
             {
-              Start @start = Expr, Pair ;
-              Expr @op @first($Identifier) = ;
+              @level p10 { @left: $A; }
             }
-            @op Expr
-            {
-              @left 10: $A;
-              Atom @atom = $Identifier ;
-              Pair = $B, $C ;
-            }
-            """);
 
-        Assert.DoesNotContain(diagnostics.Items, d => d.Severity == DiagSeverity.Error);
-        var start = model.BnfRules.Single(rule => interner.Get(model.Rules[rule.Rule.Value].NameTextId) == "Start");
-        var pair = start.Productions[0].Symbols[1].Id;
-        Assert.Equal("Pair", interner.Get(model.Rules[pair].NameTextId));
-        Assert.Equal(RuleScope.OPLocal, model.Rules[pair].Scope);
-
-        var (_, ambiguous, _) = Analyze("""
-            @ll
-            {
-              Start @start = X, Y, Pair ;
-              X @op @first($Identifier) = ;
-              Y @op @first($Identifier) = ;
-            }
-            @op X { @left 10: $A; Atom @atom = $Identifier ; Pair = $B ; }
-            @op Y { @left 10: $A; Atom @atom = $Identifier ; Pair = $C ; }
-            """);
-        Assert.Contains(ambiguous.Items, d => d.Code == "REF_AMBIG_RULE");
-    }
-
-    // spec: RDPG-GRAMMAR-005(1), RDPG-GRAMMAR-005(4)
-    [Fact]
-    public void AHashReferenceInsideAnOperatorBlockNamesTheSameRuleAsABareOne()
-    {
-        var (model, diagnostics, interner) = Analyze("""
-            @ll
-            {
-              Start @start = Expr ;
-              Expr @op @first($Identifier) = ;
-              Shared = $C ;
-            }
-            @op Expr
-            {
-              @left 10: $A;
-              Atom @atom = $Identifier, #Pair, #Shared ;
-              Pair = $B ;
-            }
+            Atom = $Identifier, #Pair, #Shared ;
+            Pair = $B ;
             """);
 
         Assert.DoesNotContain(diagnostics.Items, d => d.Severity == DiagSeverity.Error);
@@ -151,13 +103,13 @@ public sealed class GuardedDecisionConformanceTests
 
     // spec: RDPG-GRAMMAR-012(1), RDPG-GRAMMAR-014(1)
     [Theory]
-    [InlineData("@sealed(5)", "SEALED_ARG_COUNT")]
-    [InlineData("@leveled(5)", "LEVELED_ARG_COUNT")]
-    public void AnArgumentToAnAttributeThatTakesNoneIsAnError(string attribute, string code)
+    [InlineData("@sealed(5)", "", "SEALED_ARG_COUNT")]
+    [InlineData("", "@leveled(5)", "LEVELED_ARG_COUNT")]
+    public void AnArgumentToAnAttributeThatTakesNoneIsAnError(string ruleAttribute, string tableAttribute, string code)
     {
         var (_, diagnostics, _) = Analyze($$"""
-            @ll { Start @start = Expr ; Expr @op {{attribute}} @first($Identifier) = ; }
-            @op Expr { @left 10: $A; Atom @atom = $Identifier ; }
+            Start @start = Expr ; Expr @op(Expr) {{ruleAttribute}} @first($Identifier) = Atom ;
+            @operators Expr {{tableAttribute}} { @level p10 { @left: $A; } } Atom = $Identifier ;
             """);
 
         Assert.Contains(diagnostics.Items, d => d.Code == code && d.Severity == DiagSeverity.Error);
@@ -167,7 +119,7 @@ public sealed class GuardedDecisionConformanceTests
     [Fact]
     public void AnOptionalOverSeveralAlternativesEntersWhicheverClaimsTheToken()
     {
-        var (model, diagnostics, interner) = Analyze("@ll { Start @start = Tail, $A ; Tail = [ $A | $B ], $B | $C ; }");
+        var (model, diagnostics, interner) = Analyze("Start @start = Tail, $A ; Tail = [ $A | $B ], $B | $C ;");
 
         Assert.DoesNotContain(diagnostics.Items, d => d.Severity == DiagSeverity.Error);
         var optional = model.LLDecisionPlans.Single(plan =>
@@ -181,12 +133,9 @@ public sealed class GuardedDecisionConformanceTests
     public void ALeadingLookaheadRuleIsTriedBeforeTheUnconditionalChoice()
     {
         var (model, diagnostics, interner) = Analyze("""
-            @ll
-            {
-              Start @start = Plain | Pair ;
-              Plain = $A, $B ;
-              Pair @ll(2) = $A, $C ;
-            }
+            Start @start = Plain | Pair ;
+            Plain = $A, $B ;
+            Pair @ll(2) = $A, $C ;
             """);
 
         Assert.DoesNotContain(diagnostics.Items, d => d.Severity == DiagSeverity.Error);
@@ -205,12 +154,9 @@ public sealed class GuardedDecisionConformanceTests
     public void AGuardReachedThroughALeadingRuleDecidesTheTokenItClaims()
     {
         var (model, diagnostics, interner) = Analyze("""
-            @ll
-            {
-              Start @start = Wrapper | $A, $C ;
-              Wrapper = Guarded | $D ;
-              Guarded @guard { @try($A, $B) } = $A, $B ;
-            }
+            Start @start = Wrapper | $A, $C ;
+            Wrapper = Guarded | $D ;
+            Guarded @guard { @try($A, $B) } = $A, $B ;
             """);
 
         Assert.DoesNotContain(diagnostics.Items, d => d.Severity == DiagSeverity.Error);
@@ -225,13 +171,10 @@ public sealed class GuardedDecisionConformanceTests
     public void OnlyTheTokensConditionsCannotSettleAreReportedAsConflicts()
     {
         var (_, diagnostics, _) = Analyze("""
-            @ll
-            {
-              Start @start = P | Q | R ;
-              P = $A | $C ;
-              Q @ll(2) = $A, $B ;
-              R = $C ;
-            }
+            Start @start = P | Q | R ;
+            P = $A | $C ;
+            Q @ll(2) = $A, $B ;
+            R = $C ;
             """);
 
         var error = Assert.Single(diagnostics.Items, d => d.Code == "LL_CONFLICT");
@@ -243,11 +186,8 @@ public sealed class GuardedDecisionConformanceTests
     public void AnOptionalThatAGuardDecidesKeepsAFunctionThatConsultsIt()
     {
         const string grammar = Tokens + """
-            @ll
-            {
-              Start @start = [ SameLine ], $A ;
-              SameLine @guard { @any($B) } = $A ;
-            }
+            Start @start = [ SameLine ], $A ;
+            SameLine @guard { @any($B) } = $A ;
             """;
         var (model, plan, _, interner) = TestPipelineHelpers.BuildParserProgramFromGrammar(grammar);
 
@@ -268,12 +208,9 @@ public sealed class GuardedDecisionConformanceTests
         // `[ Init ]` is inlined as a start-set test; `Init` takes $B only through
         // its guarded leading rule, and that token must still enter it.
         var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll
-            {
-              Start @start = $C, [ Init ], $D, $EndOfInput ;
-              Init = Decl | $A ;
-              Decl @guard { @any($B) } = $B, $A ;
-            }
+            Start @start = $C, [ Init ], $D, $EndOfInput ;
+            Init = Decl | $A ;
+            Decl @guard { @any($B) } = $B, $A ;
             """);
 
         var test = csharp.IndexOf("Expect(TokenKind.C);", StringComparison.Ordinal);
@@ -290,11 +227,8 @@ public sealed class GuardedDecisionConformanceTests
     public void ARepeatWhoseSeparatorIsAChoiceSplitsOnTwoTokens()
     {
         var (model, plan, _, interner) = TestPipelineHelpers.BuildParserProgramFromGrammar(Tokens + """
-            @ll
-            {
-              Start @start = $A, List, $D ;
-              List = $B, { ( $C | $A ), $B }@loop, [ $C | $A ] ;
-            }
+            Start @start = $A, List, $D ;
+            List = $B, { ( $C | $A ), $B }@loop, [ $C | $A ] ;
             """);
 
         var loop = Assert.Single(plan.Functions.SelectMany(function => function.Ops.OfType<PlanLoop>()));

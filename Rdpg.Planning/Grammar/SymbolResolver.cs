@@ -47,23 +47,6 @@ public sealed class SymbolResolver(SymbolContext sym, IInterner interner, DiagSi
             return rule;
         }
 
-        // A rule declared inside an @op block is reachable by name from anywhere
-        // else, so long as only one @op block declares that name.
-        var opLocal = sym.OPLocalRuleByName
-            .Where(entry => entry.Key.Item2 == strippedTextId)
-            .Select(entry => entry.Value)
-            .ToList();
-        if (opLocal.Count == 1)
-        {
-            return opLocal[0];
-        }
-
-        if (opLocal.Count > 1)
-        {
-            diags.Error(span, "REF_AMBIG_RULE", $"Rule '#{strippedText}' is declared in more than one @op block; name it from inside the block that owns it.");
-            return default;
-        }
-
         diags.Error(span, "REF_UNK_RULE", $"Unknown rule '#{strippedText}'.");
         return default;
     }
@@ -99,7 +82,7 @@ public sealed class SymbolResolver(SymbolContext sym, IInterner interner, DiagSi
             return pid;
         }
 
-        diags.Error(span, "REF_UNK_PAT", $"Unknown pattern '%{strippedText}' in this @op block.");
+        diags.Error(span, "REF_UNK_PAT", $"Unknown pattern '%{strippedText}': no @pattern rule or virtual suffix of this entry's table has that name.");
         return default;
     }
 

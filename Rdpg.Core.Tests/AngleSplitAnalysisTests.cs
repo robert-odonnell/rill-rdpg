@@ -36,23 +36,23 @@ public sealed class SplitPolicyAnalysisTests
           angle: ">>=" -> ">", ">", "=";
         }
 
-        @ll
-        {
-          Expr @op = ;
-          Start @start = Expr;
-        }
+        Expr @op(Expr) = Atom ;
+        Start @start = Expr;
 
-        @op Expr
+        @operators Expr
         {
-          @suffix 95: TypeArgsCall @virtual @guard @limit(64)
+          @level p95
           {
-            @split(angle, @any("<") && @try(TypeArgs, "("))
-          };
-
-          Atom @atom = $Identifier ;
-          TypeArgs = "<", $Identifier, ">" ;
-          TypeArgsCall = TypeArgs, "(", ")" ;
+            @suffix: TypeArgsCall @virtual @guard @limit(64)
+            {
+              @split(angle, @any("<") && @try(TypeArgs, "("))
+            };
+          }
         }
+
+        Atom = $Identifier ;
+        TypeArgs = "<", $Identifier, ">" ;
+        TypeArgsCall = TypeArgs, "(", ")" ;
         """;
 
     // spec: RDPG-ANALYSIS-009, RDPG-GRAMMAR-003(1), RDPG-GRAMMAR-004(1), RDPG-GRAMMAR-004(2)
@@ -121,10 +121,7 @@ public sealed class SplitPolicyAnalysisTests
               angle: ">>" -> ">", ">";
             }
 
-            @ll
-            {
-              Start @start = ">";
-            }
+            Start @start = ">";
             """;
 
         var diags = ParseAndAnalyze(source);
@@ -150,10 +147,7 @@ public sealed class SplitPolicyAnalysisTests
               angle: ">>" -> ">";
             }
 
-            @ll
-            {
-              Start @start = ">";
-            }
+            Start @start = ">";
             """;
 
         var diags = ParseAndAnalyze(source);
@@ -180,10 +174,7 @@ public sealed class SplitPolicyAnalysisTests
               angle: ">>=" -> ">", "=";
             }
 
-            @ll
-            {
-              Start @start = ">";
-            }
+            Start @start = ">";
             """;
 
         var diags = ParseAndAnalyze(source);
@@ -209,10 +200,7 @@ public sealed class SplitPolicyAnalysisTests
               custom: $Composite -> $Part, $Part;
             }
 
-            @ll
-            {
-              Start @start = $Part;
-            }
+            Start @start = $Part;
             """;
 
         var diags = ParseAndAnalyze(source);
@@ -241,22 +229,22 @@ public sealed class SplitPolicyAnalysisTests
               other: ">>" -> ">", ">";
             }
 
-            @ll
-            {
-              Start @start = Expr;
-              Expr @op = ;
-            }
+            Start @start = Expr;
+            Expr @op(Expr) = Atom ;
 
-            @op Expr
+            @operators Expr
             {
-              @suffix 95: TypeArgsCall @virtual @guard
+              @level p95
               {
-                @split(angle, @any("<")) && @split(other, @any("<"))
-              };
-
-              Atom @atom = $Identifier ;
-              TypeArgsCall = ;
+                @suffix: TypeArgsCall @virtual @guard
+                {
+                  @split(angle, @any("<")) && @split(other, @any("<"))
+                };
+              }
             }
+
+            Atom = $Identifier ;
+            TypeArgsCall = ;
             """;
 
         var diags = ParseAndAnalyze(source);

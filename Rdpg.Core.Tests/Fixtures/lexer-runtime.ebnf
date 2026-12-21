@@ -53,14 +53,11 @@
   }
 }
 
-@ll
-{
-  Program @start = { Item }, $EndOfInput ;
-  Item = $Word | $Sigil | $Number | $Text | $Regex | Template | $Error | "true" | "let" | "if"
-       | "(" | ")" | "{" | "}" | "." | ".." | "?" | "?." | "/" | "/=" | "=" ;
-  Template = $TemplateStart, { $TemplateText | Hole }, $TemplateEnd ;
-  Hole = $HoleStart, { Item }, $HoleEnd ;
-}
+Program @start = { Item }, $EndOfInput ;
+Item = $Word | $Sigil | $Number | $Text | $Regex | Template | $Error | "true" | "let" | "if"
+     | "(" | ")" | "{" | "}" | "." | ".." | "?" | "?." | "/" | "/=" | "=" ;
+Template = $TemplateStart, { $TemplateText | Hole }, $TemplateEnd ;
+Hole = $HoleStart, { Item }, $HoleEnd ;
 
 @lexer
 {

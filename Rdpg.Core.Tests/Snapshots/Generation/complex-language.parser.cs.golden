@@ -186,16 +186,16 @@ public enum NodeKind : ushort
     __syn_TryStmt_rep_46 = 95,
     __syn_TryStmt_opt_47 = 96,
     __syn_WithStmt_opt_48 = 97,
-    __syn_ArrayLiteral_opt_0 = 98,
-    __syn_ArrayLiteral_rep_1 = 99,
-    __syn_NewExpr_opt_2 = 100,
-    __syn_NewExpr_opt_3 = 101,
-    __syn_ParamLambda_opt_4 = 102,
-    __syn_CallSuffix_opt_5 = 103,
-    __syn_InitSuffix_opt_6 = 104,
-    __syn_InitSuffix_rep_7 = 105,
-    __syn_TypeArgsCallSuffix_opt_8 = 106,
-    __syn_ArgList_rep_9 = 107,
+    __syn_ArrayLiteral_opt_49 = 98,
+    __syn_ArrayLiteral_rep_50 = 99,
+    __syn_NewExpr_opt_51 = 100,
+    __syn_NewExpr_opt_52 = 101,
+    __syn_ParamLambda_opt_53 = 102,
+    __syn_CallSuffix_opt_54 = 103,
+    __syn_InitSuffix_opt_55 = 104,
+    __syn_InitSuffix_rep_56 = 105,
+    __syn_TypeArgsCallSuffix_opt_57 = 106,
+    __syn_ArgList_rep_58 = 107,
 }
 
 partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
@@ -1651,7 +1651,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.EnumBody);
     }
 
-    private void Parse_Expr_ArgList()
+    public void Parse_ArgList()
     {
         Enter(NodeKind.ArgList);
         Parse_Expr();
@@ -1941,7 +1941,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.WithStmt);
     }
 
-    private void Parse_Expr_Atom()
+    public void Parse_Atom()
     {
         Enter(NodeKind.Atom);
         var choice = Choose_Atom();
@@ -1968,16 +1968,16 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 Expect(TokenKind.RightParenthesis);
                 break;
             case 6:
-                Parse_Expr_ArrayLiteral();
+                Parse_ArrayLiteral();
                 break;
             case 7:
-                Parse_Expr_NewExpr();
+                Parse_NewExpr();
                 break;
             case 8:
-                Parse_Expr_ZeroArgLambda();
+                Parse_ZeroArgLambda();
                 break;
             case 9:
-                Parse_Expr_ParamLambda();
+                Parse_ParamLambda();
                 break;
             case 10:
                 Expect(TokenKind.Identifier);
@@ -1990,7 +1990,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.Atom);
     }
 
-    private void Parse_Expr_ArrayLiteral()
+    public void Parse_ArrayLiteral()
     {
         Enter(NodeKind.ArrayLiteral);
         Expect(TokenKind.LeftBracket);
@@ -2006,7 +2006,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.ArrayLiteral);
     }
 
-    private void Parse_Expr_NewExpr()
+    public void Parse_NewExpr()
     {
         Enter(NodeKind.NewExpr);
         Expect(TokenKind.New);
@@ -2027,15 +2027,15 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.NewExpr);
     }
 
-    private void Parse_Expr_ZeroArgLambda()
+    public void Parse_ZeroArgLambda()
     {
         Enter(NodeKind.ZeroArgLambda);
         Expect(TokenKind.OrOr);
-        Parse_Expr_LambdaBody();
+        Parse_LambdaBody();
         Exit(NodeKind.ZeroArgLambda);
     }
 
-    private void Parse_Expr_ParamLambda()
+    public void Parse_ParamLambda()
     {
         Enter(NodeKind.ParamLambda);
         Expect(TokenKind.Pipe);
@@ -2048,11 +2048,11 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             }
         }
         Expect(TokenKind.Pipe);
-        Parse_Expr_LambdaBody();
+        Parse_LambdaBody();
         Exit(NodeKind.ParamLambda);
     }
 
-    private void Parse_Expr_LambdaBody()
+    public void Parse_LambdaBody()
     {
         Enter(NodeKind.LambdaBody);
         var choice = Choose_LambdaBody();
@@ -2072,7 +2072,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.LambdaBody);
     }
 
-    private void Parse_Expr_CallSuffix()
+    public void Parse_CallSuffix()
     {
         Enter(NodeKind.CallSuffix);
         Expect(TokenKind.LeftParenthesis);
@@ -2088,7 +2088,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.CallSuffix);
     }
 
-    private void Parse_Expr_IndexSuffix()
+    public void Parse_IndexSuffix()
     {
         Enter(NodeKind.IndexSuffix);
         Expect(TokenKind.LeftBracket);
@@ -2097,23 +2097,23 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.IndexSuffix);
     }
 
-    private void Parse_Expr_InitSuffix()
+    public void Parse_InitSuffix()
     {
         Enter(NodeKind.InitSuffix);
         Expect(TokenKind.LeftBrace);
         if (InSet(PeekKind(0), kTokSet_3))
         {
-            Parse_Expr_FieldInit();
+            Parse_FieldInit();
             while (Match(TokenKind.Comma))
             {
-                Parse_Expr_FieldInit();
+                Parse_FieldInit();
             }
         }
         Expect(TokenKind.RightBrace);
         Exit(NodeKind.InitSuffix);
     }
 
-    private void Parse_Expr_TypeArgsCallSuffix()
+    public void Parse_TypeArgsCallSuffix()
     {
         Enter(NodeKind.TypeArgsCallSuffix);
         Parse_TypeArgs();
@@ -2130,7 +2130,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.TypeArgsCallSuffix);
     }
 
-    private void Parse_Expr_FieldInit()
+    public void Parse_FieldInit()
     {
         Enter(NodeKind.FieldInit);
         Expect(TokenKind.Identifier);
@@ -2167,7 +2167,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
         else
         {
-            Parse_Expr_Atom();
+            Parse_Atom();
         }
 
         for (;;)
@@ -2189,10 +2189,10 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                     EnterAt(mark, NodeKind.Expr);
                     switch (suffixIndex)
                     {
-                        case 0: Parse_Expr_MemberSuffix(); break;
-                        case 1: Parse_Expr_CallSuffix(); break;
-                        case 2: Parse_Expr_IndexSuffix(); break;
-                        case 3: Parse_Expr_InitSuffix(); break;
+                        case 0: Parse_MemberSuffix(); break;
+                        case 1: Parse_CallSuffix(); break;
+                        case 2: Parse_IndexSuffix(); break;
+                        case 3: Parse_InitSuffix(); break;
                         default: break;
                     }
                     Exit(NodeKind.Expr);
@@ -2204,7 +2204,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 if (120 >= minBp && GuardPlan_0())
                 {
                     EnterAt(mark, NodeKind.Expr);
-                    Parse_Expr_TypeArgsCallSuffix();
+                    Parse_TypeArgsCallSuffix();
                     Exit(NodeKind.Expr);
                     continue;
                 }
@@ -2390,7 +2390,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Exit(NodeKind.ArraySuffix);
     }
 
-    private void Parse_Expr_MemberSuffix()
+    public void Parse_MemberSuffix()
     {
         Enter(NodeKind.MemberSuffix);
         Expect(TokenKind.Dot);

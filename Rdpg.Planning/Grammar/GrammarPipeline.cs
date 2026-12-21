@@ -14,7 +14,6 @@ public sealed class GrammarPipeline(IInterner interner, DiagSink diags)
         new SymbolCollectionPass().Run(ctx);
         new LLBlockLoweringPass().Run(ctx);
         new PrattLoweringPass().Run(ctx);
-        new OPLocalRuleLoweringPass().Run(ctx);
 
         program.SetSymbolContext(ctx.Symbols, ctx.Resolver);
         CheckHostNodes(program);

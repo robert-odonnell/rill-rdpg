@@ -1,6 +1,7 @@
 // Rules attached to a named binding level (RDPG-GRAMMAR-015, RDPG-ANALYSIS-021,
 // RDPG-RECOVERY-022): where an operand of a leveled table is read too tightly for
-// them they are passed over, and after one no tighter operator continues it.
+// them they are passed over, and after one no tighter operator continues it. Four
+// entries share the table, each with the operators it selects (RDPG-GRAMMAR-016).
 @tokens
 {
   Special { EndOfInput: EndOfInput; Error: Error; }
@@ -16,89 +17,64 @@
   }
 }
 
-@ll
+Start @start = Statement, { ";", Statement }@loop, $EndOfInput ;
+
+Statement = TryCase | UnaryCase | Peeked | Expr ;
+
+// A trial reads levels as the parse does.
+TryCase = "try", ( Ended | Expr ) ;
+Ended @guard { @try(Expr, "~") } = Expr, "~" ;
+
+// An entry an LL rule enters at a level of its own.
+UnaryCase = "#", Unary ;
+
+// A guard whose trial reads the same operand at another binding power first.
+Peeked @guard { @try(Unary, "~") } = Unary, "~" ;
+
+Expr @op(Expressions) @first($A, "yield", "fn", "(", "[", "-", "await", "give") = Atom ;
+Unary @op(Expressions) @attach(unary) @first($A, "yield", "fn", "(", "[", "-", "await", "give") = Primary ;
+// The operand Unary reads: an atom of Expr, reached from the LL section.
+Primary = Atom ;
+
+// An entry whose atom is another entry's expression. It takes `+` alone, from the
+// bottom of the table.
+Wrap @op(Expressions) @below(multiplicative) @except("=", "?") @first($A, "yield", "fn", "(", "[", "-", "await", "give") = Unary ;
+
+// An entry a guard's trial enters where an operand of Expr begins.
+Inner @op(Expressions) @below(multiplicative) @except("=", "?") @first("give") = Give ;
+
+@operators Expressions @leveled
 {
-  Start @start = Statement, { ";", Statement }@loop, $EndOfInput ;
-
-  Statement = TryCase | UnaryCase | Peeked | Expr ;
-
-  // A trial reads levels as the parse does.
-  TryCase = "try", ( Ended | Expr ) ;
-  Ended @guard { @try(Expr, "~") } = Expr, "~" ;
-
-  // A table an LL rule enters at a level of its own.
-  UnaryCase = "#", Unary ;
-
-  // A guard whose trial reads the same operand at another binding power first.
-  Peeked @guard { @try(Unary, "~") } = Unary, "~" ;
-
-  Expr @op @leveled @first($A, "yield", "fn", "(", "[", "-", "await", "give") = ;
-  Unary @op @leveled @attach(unary) @first($A, "yield", "fn", "(", "[", "-", "await", "give") = ;
-  // The operand Unary reads: an atom of Expr, reached from the LL section.
-  Primary = Atom ;
-
-  // A table whose atom is another table's expression.
-  Wrap @op @leveled @first($A, "yield", "fn", "(", "[", "-", "await", "give") = ;
-
-  // A table a guard's trial enters where an operand of Expr begins.
-  Inner @op @leveled @first("give") = ;
+  @level assignment     { @right @over(call): "="; }
+  @level conditional    { @suffix: "?" -> Conditional; }
+  @level additive       { @left: "+"; }
+  @level multiplicative { @left: "*"; }
+  @level unary          { @prefix: "-"; }
+  @level postfix        { @postfix: "!"; }
+  @level call           { @suffix: "(" -> Call; }
 }
 
-@op Expr
-{
-  @right 5 @over(30) @level(assignment): "=";
-  @suffix 8: "?" -> Conditional;
-  @left 10 @level(additive): "+";
-  @left 12: "*";
-  @prefix 20 @level(unary): "-";
-  @postfix 25: "!";
-  @suffix 30: "(" -> Call;
+Atom = Lift | "fn" | Yield | MisplacedYield | $A | "(", Expr, ")" | "[", Wrap, "]" | Waiting | Boxed | Plain ;
 
-  Atom @atom = Lift | "fn" | Yield | MisplacedYield | $A | "(", Expr, ")" | "[", Wrap, "]" | Waiting | Boxed | Plain ;
+// As loose as an assignment, with an operand of its own or none.
+Yield @attach(assignment) = "yield", [ Expr ] ;
+// Where Yield is passed over, nothing else reads the word.
+MisplacedYield @reject(1109, "Expression expected.") = "yield" ;
 
-  // As loose as an assignment, with an operand of its own or none.
-  Yield @attach(assignment) = "yield", [ Expr ] ;
-  // Where Yield is passed over, nothing else reads the word.
-  MisplacedYield @reject(1109, "Expression expected.") = "yield" ;
+// A guarded form as loose as `+`. Where it is passed over, `fn` is read alone.
+Lift @attach(additive) @guard { @try("fn", "{") } = "fn", "{", "}" ;
 
-  // A guarded form as loose as `+`. Where it is passed over, `fn` is read alone.
-  Lift @attach(additive) @guard { @try("fn", "{") } = "fn", "{", "}" ;
+// A level rule reached through a rule with one production: no decision asks its
+// level, so the rule checks it where it begins.
+Waiting = Await ;
+Await @attach(assignment) = "await", [ Expr ] ;
 
-  // A level rule reached through a rule with one production: no decision asks its
-  // level, so the rule checks it where it begins.
-  Waiting = Await ;
-  Await @attach(assignment) = "await", [ Expr ] ;
+// A guard asked where an operand begins: its trial reads Inner there at the
+// operand's floor, as the parse would. Where Give is passed over, Plain reads it.
+Boxed @guard { @try(Inner, "%") } = Inner, "%" ;
+Plain = "give", $A, "%" ;
 
-  // A guard asked where an operand begins: its trial reads Inner there at the
-  // operand's floor, as the parse would. Where Give is passed over, Plain reads it.
-  Boxed @guard { @try(Inner, "%") } = Inner, "%" ;
-  Plain = "give", $A, "%" ;
+Give @attach(assignment) = "give", [ $A ] ;
 
-  Call = "(", ")" ;
-  Conditional = "?", Expr, ":", Expr ;
-}
-
-@op Unary
-{
-  @prefix 20: "-";
-  @postfix 25: "!";
-  @suffix 30: "(" -> UnaryCall;
-
-  UnaryAtom @atom = Primary ;
-  UnaryCall = "(", ")" ;
-}
-
-@op Wrap
-{
-  @left 10: "+";
-
-  WrapAtom @atom = Unary ;
-}
-
-@op Inner
-{
-  @left 10: "+";
-
-  InnerAtom @atom = Give ;
-  Give @attach(assignment) = "give", [ $A ] ;
-}
+Call = "(", ")" ;
+Conditional = "?", Expr, ":", Expr ;

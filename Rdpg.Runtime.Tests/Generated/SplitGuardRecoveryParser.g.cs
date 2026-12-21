@@ -62,8 +62,8 @@ internal enum NodeKind : ushort
     TypeArgsCall = 23,
     __syn_RecoveringList_rep_0 = 24,
     __syn_TrialThroughSplit_grp_1 = 25,
-    __syn_TypeRef_opt_0 = 26,
-    __syn_TypeArgsCall_opt_1 = 27,
+    __syn_TypeRef_opt_2 = 26,
+    __syn_TypeArgsCall_opt_3 = 27,
 }
 
 partial class SplitGuardRecoveryParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
@@ -131,7 +131,7 @@ partial class SplitGuardRecoveryParser : global::Rdpg.Runtime.Parser<TokenKind, 
     private bool GuardParse_TypeRef(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        if (!(GuardExpect(ref pos, limitPos, TokenKind.Identifier) && GuardParse___syn_TypeRef_opt_0(ref pos, limitPos))) return false;
+        if (!(GuardExpect(ref pos, limitPos, TokenKind.Identifier) && GuardParse___syn_TypeRef_opt_2(ref pos, limitPos))) return false;
         return true;
     }
 
@@ -143,17 +143,17 @@ partial class SplitGuardRecoveryParser : global::Rdpg.Runtime.Parser<TokenKind, 
         return true;
     }
 
-    private int GuardChoose___syn_TypeRef_opt_0(int pos, int limitPos)
+    private int GuardChoose___syn_TypeRef_opt_2(int pos, int limitPos)
     {
         if (GuardPeek(pos, limitPos) == TokenKind.Less) return 0;
         else if (GuardPeek(pos, limitPos) == TokenKind.Greater) return 1;
         return -1;
     }
 
-    private bool GuardParse___syn_TypeRef_opt_0(ref int pos, int limitPos)
+    private bool GuardParse___syn_TypeRef_opt_2(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        switch (GuardChoose___syn_TypeRef_opt_0(pos, limitPos))
+        switch (GuardChoose___syn_TypeRef_opt_2(pos, limitPos))
         {
             case 0:
                 return GuardParse_TypeArgs(ref pos, limitPos);
@@ -590,15 +590,15 @@ partial class SplitGuardRecoveryParser : global::Rdpg.Runtime.Parser<TokenKind, 
     private void Parse_Expr_bp(int minBp)
     {
         var mark = Mark();
-        Parse_Expr_Atom();
+        Parse_Atom();
 
         for (;;)
         {
             {
-                if (95 >= minBp && GuardPlan_1())
+                if (10 >= minBp && GuardPlan_1())
                 {
                     EnterAt(mark, NodeKind.Expr);
-                    Parse_Expr_TypeArgsCall();
+                    Parse_TypeArgsCall();
                     Exit(NodeKind.Expr);
                     continue;
                 }
@@ -608,17 +608,17 @@ partial class SplitGuardRecoveryParser : global::Rdpg.Runtime.Parser<TokenKind, 
         }
     }
 
-    private void Parse_Expr_Atom()
+    public void Parse_Atom()
     {
         Enter(NodeKind.Atom);
         Expect(TokenKind.Identifier);
         Exit(NodeKind.Atom);
     }
 
-    private void Parse_Expr_TypeArgsCall()
+    public void Parse_TypeArgsCall()
     {
         Enter(NodeKind.TypeArgsCall);
-        Parse_Expr_TypeArgs();
+        Parse_TypeArgs();
         Expect(TokenKind.LeftParenthesis);
         if (InSet(PeekKind(0), kTokSet_3))
         {
@@ -628,23 +628,23 @@ partial class SplitGuardRecoveryParser : global::Rdpg.Runtime.Parser<TokenKind, 
         Exit(NodeKind.TypeArgsCall);
     }
 
-    private void Parse_Expr_TypeRef()
+    public void Parse_TypeRef()
     {
         Enter(NodeKind.TypeRef);
         Expect(TokenKind.Identifier);
         if (InSet(PeekKind(0), kTokSet_2))
         {
-            Parse_Expr_TypeArgs();
+            Parse_TypeArgs();
         }
         Exit(NodeKind.TypeRef);
     }
 
-    private void Parse_Expr_TypeArgs()
+    public void Parse_TypeArgs()
     {
         Enter(NodeKind.TypeArgs);
         using var _split = SplitOn(Split_Angle);
         Expect(TokenKind.Less);
-        Parse_Expr_TypeRef();
+        Parse_TypeRef();
         Expect(TokenKind.Greater);
         Exit(NodeKind.TypeArgs);
     }

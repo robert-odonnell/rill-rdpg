@@ -21,10 +21,8 @@ public sealed class OperandPlanningTests
     public void AnOptionalOverASplitRuleTestsForTheCompositeTheRuleSplits()
     {
         var text = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll {
-              Start @start = $A, [ Pair ], $EndOfInput ;
-              Pair @split(open) = "<", "<", $A ;
-            }
+            Start @start = $A, [ Pair ], $EndOfInput ;
+            Pair @split(open) = "<", "<", $A ;
             """);
 
         // The optional is entered on `<` and on `<<`; inside the rule only `<` is read.
@@ -37,12 +35,10 @@ public sealed class OperandPlanningTests
     public void OnlyTheCallerThatSplitsGainsTheComposite()
     {
         var text = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll {
-              Start @start = ( Taken | Kept ), $EndOfInput ;
-              Taken = $A, [ @split(open, List) ] ;
-              Kept = "+", [ List ] ;
-              List = "<", $A, ">" ;
-            }
+            Start @start = ( Taken | Kept ), $EndOfInput ;
+            Taken = $A, [ @split(open, List) ] ;
+            Kept = "+", [ List ] ;
+            List = "<", $A, ">" ;
             """);
 
         var taken = Function(text, "Parse_Taken");
@@ -60,11 +56,9 @@ public sealed class OperandPlanningTests
     public void ADispatchClaimsTheCompositeForTheAlternativeThatSplitsIt()
     {
         var text = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll {
-              Start @start = ( $A | Pair | Plus ), $EndOfInput ;
-              Pair @split(open) = "<", "<", $A ;
-              Plus = "+", $A ;
-            }
+            Start @start = ( $A | Pair | Plus ), $EndOfInput ;
+            Pair @split(open) = "<", "<", $A ;
+            Plus = "+", $A ;
             """);
 
         Assert.Matches(@"case TokenKind\.Less:\s+case TokenKind\.ShiftLeft:\s+(return 1;|Parse_Pair\(\);)", text);
@@ -76,29 +70,29 @@ public sealed class OperandPlanningTests
     {
         var (grammar, interner, diags) = Parse("""
             @tokens { Main { A: A; } }
-            @ll { Start @start = Whole ; Whole @sealed = $A ; Plain = $A ; }
+            Start @start = Whole ; Whole @sealed = $A ; Plain = $A ;
             """);
 
         Assert.Empty(diags.Items);
-        var rules = grammar.Blocks.OfType<AstLLBlock>().Single().Rules;
+        var rules = grammar.Blocks.OfType<AstRuleDecl>().ToList();
         Assert.Contains(rules.Single(rule => interner.Get(rule.Name.TextId) == "Whole").Attrs, attr => attr.Name == AstAttrName.Sealed);
         Assert.DoesNotContain(rules.Single(rule => interner.Get(rule.Name.TextId) == "Plain").Attrs, attr => attr.Name == AstAttrName.Sealed);
     }
 
     private const string Operators = """
         @tokens { Main { A: A; B: B; "(": LeftParen; ")": RightParen; "+": Plus; EndOfInput: EndOfInput; } }
-        @ll {
-          Start @start = ( Guarded | Expr ), $EndOfInput ;
-          Guarded @guard { @try(Expr, $B) } = Expr, $B ;
-          Expr @op @first($A, "(") = ;
+        Start @start = ( Guarded | Expr ), $EndOfInput ;
+        Guarded @guard { @try(Expr, $B) } = Expr, $B ;
+        Expr @op(Expr) @first($A, "(") = Atom ;
+        @operators Expr
+        {
+          @level p10 { @left: "+"; }
+          @level p30 { @suffix: "(" -> Call; }
         }
-        @op Expr {
-          @left 10: "+";
-          @suffix 30: "(" -> Call;
-          Atom @atom = $A | Whole ;
-          Whole WHOLE = "(", $A, ")" ;
-          Call = "(", ")" ;
-        }
+
+        Atom = $A | Whole ;
+        Whole WHOLE = "(", $A, ")" ;
+        Call = "(", ")" ;
         """;
 
     // spec: RDPG-ANALYSIS-019(1), RDPG-ANALYSIS-019(2), RDPG-CONTRACT-013(4)
@@ -109,7 +103,7 @@ public sealed class OperandPlanningTests
         Assert.DoesNotContain("Seal", plain);
 
         var sealedText = TestPipelineHelpers.GenerateParserProgramCSharp(Operators.Replace(" WHOLE", " @sealed", StringComparison.Ordinal));
-        Assert.Contains("Seal();", Function(sealedText, "Parse_Expr_Whole"));
+        Assert.Contains("Seal();", Function(sealedText, "Parse_Whole"));
         Assert.Contains("if (Sealed) break;", sealedText);
         Assert.Contains("if (GuardSealed) break;", sealedText);
         Assert.Contains("GuardSeal();", sealedText);
@@ -117,7 +111,7 @@ public sealed class OperandPlanningTests
         // Nothing else differs: the plain grammar's parser, with the tests added.
         var stripped = string.Join('\n', sealedText.Split('\n').Where(line =>
             !line.Contains("Seal", StringComparison.Ordinal) && !line.Contains("_sealed", StringComparison.Ordinal)));
-        Assert.Contains("private void Parse_Expr_Whole()", stripped);
+        Assert.Contains("public void Parse_Whole()", stripped);
     }
 
     // spec: RDPG-CONTRACT-013(5), RDPG-RECOVERY-021(1)
@@ -137,12 +131,10 @@ public sealed class OperandPlanningTests
     public void AGuardThatOnlyReadsWhereItStandsIsNotKept()
     {
         var text = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll {
-              Start @start = ( Looked | Sequenced | Plain ), $EndOfInput ;
-              Looked @guard { @any($A) && !@newline } = $A, "+" ;
-              Sequenced @guard { @sequence($A, "(") } = $A, "(", ")" ;
-              Plain = $A ;
-            }
+            Start @start = ( Looked | Sequenced | Plain ), $EndOfInput ;
+            Looked @guard { @any($A) && !@newline } = $A, "+" ;
+            Sequenced @guard { @sequence($A, "(") } = $A, "(", ")" ;
+            Plain = $A ;
             """);
 
         Assert.DoesNotContain("GuardKey", text);
@@ -157,17 +149,17 @@ public sealed class OperandPlanningTests
     {
         var text = TestPipelineHelpers.GenerateParserProgramCSharp("""
             @tokens { Main { A: A; B: B; "(": LeftParen; ")": RightParen; "+": Plus; EndOfInput: EndOfInput; } }
-            @ll {
-              Start @start = Expr, $EndOfInput ;
-              Expr @op @first($A, "(") = ;
+            Start @start = Expr, $EndOfInput ;
+            Expr @op(Expr) @first($A, "(") = Atom ;
+            @operators Expr
+            {
+              @level p10 { @left: "+"; }
+              @level p30 { @suffix: Pair @virtual @guard { @sequence("(", ")") }; }
             }
-            @op Expr {
-              @left 10: "+";
-              @suffix 30: Pair @virtual @guard { @sequence("(", ")") };
-              Atom @atom = $A | Whole ;
-              Whole @sealed = "(", $A, ")" ;
-              Pair = "(", ")" ;
-            }
+
+            Atom = $A | Whole ;
+            Whole @sealed = "(", $A, ")" ;
+            Pair = "(", ")" ;
             """);
 
         var plan = Function(text, "GuardPlan_0");
@@ -181,12 +173,10 @@ public sealed class OperandPlanningTests
     public void ASplitBelowAGuardsRootScopesOnlyWhatItWraps()
     {
         var text = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll {
-              Start @start = $A, ( Typed | Shift ), $EndOfInput ;
-              Typed @guard { @any("<<") && @split(open, @try(List, "(")) } = @split(open, List), "(", ")" ;
-              Shift = "<<", $A ;
-              List = "<", "<", $A, ">", ">" ;
-            }
+            Start @start = $A, ( Typed | Shift ), $EndOfInput ;
+            Typed @guard { @any("<<") && @split(open, @try(List, "(")) } = @split(open, List), "(", ")" ;
+            Shift = "<<", $A ;
+            List = "<", "<", $A, ">", ">" ;
             """);
 
         var plan = Function(text, "GuardPlan_0_ask");
@@ -195,12 +185,10 @@ public sealed class OperandPlanningTests
 
         // A split that is the whole guard is still the plan's own scope.
         var root = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll {
-              Start @start = $A, ( Typed | Shift ), $EndOfInput ;
-              Typed @guard { @split(open, @try(List, "(")) } = @split(open, List), "(", ")" ;
-              Shift = "+", $A ;
-              List = "<", "<", $A, ">", ">" ;
-            }
+            Start @start = $A, ( Typed | Shift ), $EndOfInput ;
+            Typed @guard { @split(open, @try(List, "(")) } = @split(open, List), "(", ")" ;
+            Shift = "+", $A ;
+            List = "<", "<", $A, ">", ">" ;
             """);
         Assert.Contains("using var _split = SplitOn(Split_Open);", Function(root, "GuardPlan_0_ask"));
         Assert.DoesNotContain("GuardInSplit", root);
@@ -211,10 +199,8 @@ public sealed class OperandPlanningTests
     public void AGuardedPartIsARuleOfRdpgsOwnWithItsGuard()
     {
         var text = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll {
-              Start @start = $A, [ @when(@limit(4) { @sequence("<", $A) }, List) ], [ "<", "+" ], $EndOfInput ;
-              List = "<", $A, ">" ;
-            }
+            Start @start = $A, [ @when(@limit(4) { @sequence("<", $A) }, List) ], [ "<", "+" ], $EndOfInput ;
+            List = "<", $A, ">" ;
             """);
 
         // The decision asks the guard; no node kind is named for the guarded part.
@@ -231,11 +217,11 @@ public sealed class OperandPlanningTests
         var plain = TestPipelineHelpers.GenerateParserProgramCSharp(Operators.Replace(" WHOLE", "", StringComparison.Ordinal));
         Assert.DoesNotContain("level", plain);
 
-        var leveled = TestPipelineHelpers.GenerateParserProgramCSharp(Operators.Replace(" WHOLE", "", StringComparison.Ordinal).Replace("Expr @op @first", "Expr @op @leveled @first", StringComparison.Ordinal));
+        var leveled = TestPipelineHelpers.GenerateParserProgramCSharp(Operators.Replace(" WHOLE", "", StringComparison.Ordinal).Replace("@operators Expr", "@operators Expr @leveled", StringComparison.Ordinal));
         Assert.Contains("var level = int.MaxValue;", leveled);
         Assert.Contains("&& bp <= level)", leveled);
         Assert.Contains("level = bp;", leveled);
-        Assert.Contains("130 <= level && ", leveled.Replace("30 <= level", "130 <= level", StringComparison.Ordinal));
+        Assert.Contains(" 20 <= level && ", leveled);
     }
 
     // The text of the generated function `name`, from its header to its end.

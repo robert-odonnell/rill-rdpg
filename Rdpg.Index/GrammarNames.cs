@@ -27,8 +27,8 @@ internal static class GrammarNames
     /// (<c>"&gt;&gt;"</c>, <c>"&gt;="</c>, <c>"&gt;&gt;="</c>), so mode alone collapses all three
     /// onto one symbol key.
     ///
-    /// The composite is used as the discriminator rather than a source-order ordinal (the scheme
-    /// <see cref="PrecLevel"/> uses) because it is stable: inserting a new `angle:` line above an
+    /// The composite is used as the discriminator rather than a source-order ordinal because it
+    /// is stable: inserting a new `angle:` line above an
     /// existing one would renumber ordinals and rekey the later declarations, dropping their edges
     /// and staling their rule links - exactly the churn that hashing the qualified name rather
     /// than the content exists to avoid.
@@ -37,27 +37,11 @@ internal static class GrammarNames
         $"{grammarStem}.@split.{mode}.{RefDiscriminator(composite, interner)}";
 
     /// <summary>
-    /// A precedence level is identified by (target rule, fixity, precedence). The real Rill.ebnf
-    /// declares `@suffix 120:` twice, so a repeated triple takes a source-order ordinal; the first
-    /// occurrence keeps the bare name. Unlike a split declaration there is no natural
-    /// discriminator available - the operator list is the only difference, and keying on it would
-    /// be keying on content.
-    ///
-    /// <paramref name="seen"/> carries the per-@op-block occurrence counts, so callers must walk a
-    /// block's items in source order.
+    /// A precedence level is identified by its table and its name, which the grammar declares
+    /// once (`@operators Expressions { @level additive { ... } }`).
     /// </summary>
-    public static string PrecLevel(
-        string grammarStem, string targetRule, AstOPPrecDecl decl, Dictionary<string, int> seen)
-    {
-        var fixity = Fixity(decl);
-        var baseQualified = $"{grammarStem}.@op.{targetRule}.{fixity}.{decl.Precedence.Value}";
-
-        seen.TryGetValue(baseQualified, out var count);
-        seen[baseQualified] = count + 1;
-        return count == 0 ? baseQualified : $"{baseQualified}.{count + 1}";
-    }
-
-    public static string Fixity(AstOPPrecDecl decl) => decl.Fixity.ToString().ToLowerInvariant();
+    public static string Level(string grammarStem, string table, string level) =>
+        $"{grammarStem}.@operators.{table}.{level}";
 
     /// <summary>
     /// Display text for a reference, with a string literal's surrounding quotes removed so it

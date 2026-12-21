@@ -91,16 +91,16 @@ public class GrammarModel
 
     public ModelMap<int, RuleDiagnostic> RuleDiagnostics { get; }
 
-    // Operator rules declared `@leveled`: a postfix or suffix operator binds
-    // only to an operand at least as tight as itself (RDPG-ANALYSIS-020).
+    // Entries of an `@operators` table declared `@leveled`: a postfix or suffix
+    // operator binds only to an operand at least as tight as itself (RDPG-ANALYSIS-020).
     public ModelSet<int> LeveledRules { get; }
 
-    // The precedences operator tables name with `@level(name)`, by the name's
-    // text: the binding power each name stands for (RDPG-GRAMMAR-015(1)).
+    // The levels operator tables declare with `@level name { ... }`, by the name's
+    // text: the binding power each name stands for (RDPG-GRAMMAR-007(5)).
     public ModelMap<int, int> LevelNames { get; }
 
-    // `@attach(name)` on a `@leveled` table: the binding power an LL rule enters
-    // the table at (RDPG-GRAMMAR-015(3)).
+    // `@attach(name)` on an entry of a `@leveled` table: the binding power an LL
+    // rule enters the entry at (RDPG-GRAMMAR-015(3), RDPG-GRAMMAR-016(2)).
     public ModelMap<int, int> LeveledEntries { get; }
 
     // `@attach(name)` on any other rule: the binding level it stands at as an

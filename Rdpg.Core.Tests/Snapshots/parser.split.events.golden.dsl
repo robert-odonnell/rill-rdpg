@@ -16,9 +16,10 @@ section Names
   op-scope 0 Expr
 
 section TokenSets
-  set 0 = [1]
+  set 0 = [0]
   set 1 = [0]
-  set 2 = [5]
+  set 2 = [1]
+  set 3 = [5]
 
 section SplitPolicies
   mode 0 angle
@@ -43,7 +44,7 @@ section Recovery
 
 section Pratt
   spec rule=1 atom-rule=2
-    virtual-suffix rule=4 prec=95 guard=0 call=OPLocalRule:rule=4:scope=0
+    virtual-suffix rule=4 prec=10 guard=0 call=GlobalRule:rule=4:scope=-1
 
 section Units
   function kind=LLRule rule=0 self=GlobalRule:rule=0:scope=-1 decision=none
@@ -52,19 +53,19 @@ section Units
     end-node rule=0
     return
   pratt-unit spec=0
-  function kind=OPLocalRule rule=2 self=OPLocalRule:rule=2:scope=0 decision=none
+  function kind=LLRule rule=2 self=GlobalRule:rule=2:scope=-1 decision=none
     begin-node rule=2
     expect token=0
     end-node rule=2
     return
-  function kind=OPLocalRule rule=4 self=OPLocalRule:rule=4:scope=0 decision=none
+  function kind=LLRule rule=4 self=GlobalRule:rule=4:scope=-1 decision=none
     begin-node rule=4
-    call OPLocalRule:rule=3:scope=0
+    call GlobalRule:rule=3:scope=-1
     expect token=5
     expect token=6
     end-node rule=4
     return
-  function kind=OPLocalRule rule=3 self=OPLocalRule:rule=3:scope=0 decision=none
+  function kind=LLRule rule=3 self=GlobalRule:rule=3:scope=-1 decision=none
     begin-node rule=3
     expect token=1
     expect token=0

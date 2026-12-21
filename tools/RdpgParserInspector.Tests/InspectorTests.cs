@@ -38,7 +38,7 @@ public sealed class InspectorTests
                   Special { EndOfInput: EndOfInput; Error: Error; }
                   Words { Word: Word; }
                 }
-                @ll { Program @start = $Word, $EndOfInput ; }
+                Program @start = $Word, $EndOfInput ;
                 @lexer { @mode Default { $Word = 'x', { 'x' } @validate(Inspect) ; } }
                 """);
             File.WriteAllText(partialPath, """

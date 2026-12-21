@@ -13,9 +13,10 @@ section Names
   op-scope 0 Expr
 
 section TokenSets
-  set 0 = [1, 2, 3, 4]
+  set 0 = [0, 1]
   set 1 = [0, 1]
-  set 2 = [1]
+  set 2 = [1, 2, 3, 4]
+  set 3 = [1]
 
 section SplitPolicies
   <none>
@@ -37,13 +38,13 @@ section Decisions
     entry token=1 -> prod=1
 
 section Recovery
-  rule=2 follow=0 sync=0 expected=1
+  rule=2 follow=2 sync=2 expected=1
 
 section Pratt
   spec rule=1 atom-rule=2
     infix tok=3 prec=10 right=False
     infix tok=4 prec=20 right=False
-    virtual-suffix rule=3 prec=30 guard=-1 call=OPLocalRule:rule=3:scope=0
+    virtual-suffix rule=3 prec=30 guard=-1 call=GlobalRule:rule=3:scope=-1
 
 section Units
   function kind=LLRule rule=0 self=GlobalRule:rule=0:scope=-1 decision=none
@@ -51,7 +52,7 @@ section Units
     pratt-parse rule=1
     end-node rule=0
     return
-  function kind=OPLocalRule rule=2 self=OPLocalRule:rule=2:scope=0 decision=0
+  function kind=LLRule rule=2 self=GlobalRule:rule=2:scope=-1 decision=0
     begin-node rule=2
     begin-dispatch plan=0 no-match=[sync:2]
     begin-case-region prod=0
@@ -68,7 +69,7 @@ section Units
     end-node rule=2
     return
   pratt-unit spec=0
-  function kind=OPLocalRule rule=3 self=OPLocalRule:rule=3:scope=0 decision=none
+  function kind=LLRule rule=3 self=GlobalRule:rule=3:scope=-1 decision=none
     begin-node rule=3
     expect token=1
     expect token=2

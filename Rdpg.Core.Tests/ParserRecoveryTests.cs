@@ -26,10 +26,7 @@ public sealed class ParserRecoveryTests
               }
             }
 
-            @ll
-            {
-              Start = ;
-            }
+            Start = ;
             """;
 
         var result = Parse(source);
@@ -51,20 +48,16 @@ public sealed class ParserRecoveryTests
 
     // spec: RDPG-GRAMMAR-009(1), RDPG-CONFORM-006(3)
     [SnapshotGuardFact]
-    public void ParseLLBlock_RecoversToNextRuleDeclaration()
+    public void ParseRule_RecoversToNextRuleDeclaration()
     {
         const string source = """
-            @ll
-            {
-              Broken = (, ;
-              Good = ;
-              Next = ;
-            }
+            Broken = (, ;
+            Good = ;
+            Next = ;
             """;
 
         var result = Parse(source);
-        var llBlock = Assert.IsType<AstLLBlock>(result.Grammar.Blocks.Single(b => b.Kind == AstBlockKind.LL));
-        var ruleNames = llBlock.Rules.Select(rule => GetIdentifierText(result, rule.Name)).ToList();
+        var ruleNames = result.Grammar.Blocks.OfType<AstRuleDecl>().Select(rule => GetIdentifierText(result, rule.Name)).ToList();
 
         Assert.DoesNotContain("Broken", ruleNames);
         Assert.Contains("Good", ruleNames);
@@ -74,22 +67,23 @@ public sealed class ParserRecoveryTests
 
     // spec: RDPG-GRAMMAR-009(1), RDPG-GRAMMAR-009(2), RDPG-CONFORM-006(3)
     [SnapshotGuardFact]
-    public void ParseOPBlock_RecoversMalformedGuardAndParsesFollowingRules()
+    public void ParseOperatorsBlock_RecoversMalformedGuardAndParsesFollowingRules()
     {
         const string source = """
-            @op Expr
+            @operators Expr
             {
-              @left 10: $Plus @guard { @any() };
-              Good = ;
-              Better = ;
+              @level additive { @left: $Plus @guard { @any() }; }
             }
+
+            Good = ;
+            Better = ;
             """;
 
         var result = Parse(source);
-        var opBlock = Assert.IsType<AstOPBlock>(result.Grammar.Blocks.Single(b => b.Kind == AstBlockKind.OP));
-        var ruleNames = opBlock.Items
-            .OfType<AstOPRuleDeclItem>()
-            .Select(item => GetIdentifierText(result, item.RuleDecl.Name))
+        Assert.Single(result.Grammar.Blocks, b => b.Kind == AstBlockKind.Operators);
+        var ruleNames = result.Grammar.Blocks
+            .OfType<AstRuleDecl>()
+            .Select(rule => GetIdentifierText(result, rule.Name))
             .ToList();
 
         Assert.Contains("Good", ruleNames);

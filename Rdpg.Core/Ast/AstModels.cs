@@ -6,7 +6,7 @@ public abstract record AstNode(int NodeId, SourceSpan Span);
 
 public sealed record AstGrammar(int NodeId, SourceSpan Span, IReadOnlyList<AstBlock> Blocks) : AstNode(NodeId, Span);
 
-public enum AstBlockKind : byte { Tokens, Split, LL, OP, Nodes, Lexer }
+public enum AstBlockKind : byte { Tokens, Split, Rule, Operators, Nodes, Lexer }
 
 public abstract record AstBlock(int NodeId, SourceSpan Span) : AstNode(NodeId, Span)
 {
@@ -23,21 +23,21 @@ public sealed record AstSplitBlock(int NodeId, SourceSpan Span, IReadOnlyList<As
     public override AstBlockKind Kind => AstBlockKind.Split;
 }
 
-public sealed record AstLLBlock(int NodeId, SourceSpan Span, IReadOnlyList<AstRuleDecl> Rules) : AstBlock(NodeId, Span)
-{
-    public override AstBlockKind Kind => AstBlockKind.LL;
-}
-
 // The node kinds the grammar's host builds itself (RDPG-GRAMMAR-011).
 public sealed record AstNodesBlock(int NodeId, SourceSpan Span, IReadOnlyList<AstIdentifier> Names) : AstBlock(NodeId, Span)
 {
     public override AstBlockKind Kind => AstBlockKind.Nodes;
 }
 
-public sealed record AstOPBlock(int NodeId, SourceSpan Span, AstIdentifier TargetRuleName, IReadOnlyList<AstOPItem> Items) : AstBlock(NodeId, Span)
+// `@operators Name [@leveled] { @level name { ... } ... }`: an operator table whose
+// binding powers follow the order of its levels, loosest first (RDPG-GRAMMAR-007).
+public sealed record AstOperatorsBlock(int NodeId, SourceSpan Span, AstIdentifier Name, bool Leveled, IReadOnlyList<AstLevel> Levels) : AstBlock(NodeId, Span)
 {
-    public override AstBlockKind Kind => AstBlockKind.OP;
+    public override AstBlockKind Kind => AstBlockKind.Operators;
 }
+
+// One `@level name { ... }` block: its declarations tie.
+public sealed record AstLevel(int NodeId, SourceSpan Span, AstIdentifier Name, IReadOnlyList<AstOPPrecDecl> Decls) : AstNode(NodeId, Span);
 
 // SoftOf names the token a `@soft(...)` group's words stand in for wherever the
 // grammar expects that token.
@@ -63,13 +63,17 @@ public sealed record AstTokenStringKey(int NodeId, SourceSpan Span, AstStringLit
 public sealed record AstTokenDef(int NodeId, SourceSpan Span, AstTokenKey Key, AstIdentifier KindName) : AstNode(NodeId, Span);
 public sealed record AstSplitDecl(int NodeId, SourceSpan Span, AstIdentifier Mode, AstRef Composite, IReadOnlyList<AstRef> Parts) : AstNode(NodeId, Span);
 
-public sealed record AstRuleDecl(int NodeId, SourceSpan Span, AstIdentifier Name, IReadOnlyList<AstAttr> Attrs, AstLLExpr? RhsExpr, AstGuard? Guard = null) : AstNode(NodeId, Span);
+// A production, declared at the top level of the grammar.
+public sealed record AstRuleDecl(int NodeId, SourceSpan Span, AstIdentifier Name, IReadOnlyList<AstAttr> Attrs, AstLLExpr? RhsExpr, AstGuard? Guard = null) : AstBlock(NodeId, Span)
+{
+    public override AstBlockKind Kind => AstBlockKind.Rule;
+}
 
-public enum AstAttrName : byte { Start, OP, First, Recover, Pattern, Atom, LL, Split, Virtual, Sealed, Leveled, Expected, Reject, Attach }
+public enum AstAttrName : byte { Start, OP, First, Recover, Pattern, LL, Split, Virtual, Sealed, Expected, Reject, Attach, Below, Except, Suffix }
 
 public sealed record AstAttr(int NodeId, SourceSpan Span, AstAttrName Name, IReadOnlyList<AstAttrArg> Args) : AstNode(NodeId, Span);
 
-public enum AstAttrArgKind : byte { String, Int, Ref }
+public enum AstAttrArgKind : byte { String, Int, Ref, SuffixMap }
 
 public abstract record AstAttrArg(int NodeId, SourceSpan Span) : AstNode(NodeId, Span)
 {
@@ -89,6 +93,12 @@ public sealed record AstIntAttrArg(int NodeId, SourceSpan Span, int Value) : Ast
 public sealed record AstRefAttrArg(int NodeId, SourceSpan Span, AstRef Ref) : AstAttrArg(NodeId, Span)
 {
     public override AstAttrArgKind Kind => AstAttrArgKind.Ref;
+}
+
+// `"?" -> Rule` in an entry's `@suffix(...)`: the entry's own production for a token suffix.
+public sealed record AstSuffixMapAttrArg(int NodeId, SourceSpan Span, AstRef Token, AstRef Rule) : AstAttrArg(NodeId, Span)
+{
+    public override AstAttrArgKind Kind => AstAttrArgKind.SuffixMap;
 }
 
 public sealed record AstLLExpr(int NodeId, SourceSpan Span, IReadOnlyList<AstLLSeq> Alts) : AstNode(NodeId, Span);
@@ -134,28 +144,10 @@ public sealed record AstWhenPrimary(int NodeId, SourceSpan Span, AstGuard Guard,
     public override AstLLPrimaryKind Kind => AstLLPrimaryKind.When;
 }
 
-public enum AstOPItemKind : byte { PrecDecl, RuleDecl }
-
-public abstract record AstOPItem(int NodeId, SourceSpan Span) : AstNode(NodeId, Span)
-{
-    public abstract AstOPItemKind Kind { get; }
-}
-
-public sealed record AstOPPrecDeclItem(int NodeId, SourceSpan Span, AstOPPrecDecl PrecDecl) : AstOPItem(NodeId, Span)
-{
-    public override AstOPItemKind Kind => AstOPItemKind.PrecDecl;
-}
-
-public sealed record AstOPRuleDeclItem(int NodeId, SourceSpan Span, AstRuleDecl RuleDecl) : AstOPItem(NodeId, Span)
-{
-    public override AstOPItemKind Kind => AstOPItemKind.RuleDecl;
-}
-
 public enum AstOPFixity : byte { Prefix, Left, Right, Postfix, Suffix }
 
-// LevelName is the `@level(name)` that names the precedence, for `@attach` (RDPG-GRAMMAR-015(1)).
-public sealed record AstOPPrecDecl(int NodeId, SourceSpan Span, AstOPFixity Fixity, AstNumberLiteral Precedence, IReadOnlyList<AstOPOperator> Operators, int Over = 0,
-    AstIdentifier? LevelName = null)
+// Over names the level `@over(name)` holds a left operand to (RDPG-ANALYSIS-020(5)).
+public sealed record AstOPPrecDecl(int NodeId, SourceSpan Span, AstOPFixity Fixity, IReadOnlyList<AstOPOperator> Operators, AstIdentifier? Over = null)
     : AstNode(NodeId, Span);
 
 public sealed record AstOPOperator(int NodeId, SourceSpan Span, AstRef Ref, AstRef? SuffixRuleRef, bool IsVirtual, AstGuard? Guard)
@@ -237,4 +229,3 @@ public sealed record AstIdentifier(int NodeId, SourceSpan Span, int TextId) : As
 
 public sealed record AstStringLiteral(int NodeId, SourceSpan Span, int TextId) : AstNode(NodeId, Span);
 
-public sealed record AstNumberLiteral(int NodeId, SourceSpan Span, int TextId, long Value) : AstNode(NodeId, Span);

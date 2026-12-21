@@ -47,7 +47,7 @@ public sealed class EmissionClauseConformanceTests
     public void TheEmitterConsumesTheOrderedNeutralSectionsUnchanged()
     {
         var (_, _, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar(
-            "@tokens { Main { A: A; B: B; } } @ll { Start @start @recover($B) = $A | $B; }");
+            "@tokens { Main { A: A; B: B; } } Start @start @recover($B) = $A | $B;");
         var csObserved = new List<EmitSection>();
         TestPipelineHelpers.GenerateParserProgramCSharp(Observe(program, csObserved));
         Assert.Equal(program.ToArray(), csObserved);
@@ -92,7 +92,7 @@ public sealed class EmissionClauseConformanceTests
     public void TheEmitterRendersOneFilePerPartFromAnUnchangedNeutralProgram()
     {
         var (_, _, program, _) = TestPipelineHelpers.BuildParserProgramFromGrammar(
-            "@tokens { Main { A: A; } } @ll { Start @start = $A; }");
+            "@tokens { Main { A: A; } } Start @start = $A;");
         var files = CSharpCodeGenerator.Render(program, TestPipelineHelpers.ParserOnly);
         Assert.Null(files.Lexer);
         Assert.Equal(files.Parser, TestPipelineHelpers.GenerateParserProgramCSharp(program));

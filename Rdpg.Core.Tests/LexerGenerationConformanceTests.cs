@@ -18,7 +18,7 @@ public sealed class LexerGenerationConformanceTests
           Keyword { "let": Let; }
           Punctuation { "+": Plus; "++": PlusPlus; "{": LeftBrace; "}": RightBrace; }
         }
-        @ll { Program @start = { $Word | $Number | "let" | "+" | "++" | "{" | "}" | $Error }, $EndOfInput ; }
+        Program @start = { $Word | $Number | "let" | "+" | "++" | "{" | "}" | $Error }, $EndOfInput ;
 
         """;
 
@@ -216,8 +216,8 @@ public sealed class LexerGenerationConformanceTests
     public void ANewlineGuardNeedsNewlineDeclared()
     {
         var guarded = Valid.Replace(
-            "@ll { Program @start",
-            "@ll { Stop @virtual @guard { @newline } = ; Program @start",
+            "Program @start",
+            "Stop @virtual @guard { @newline } = ; Program @start",
             StringComparison.Ordinal);
         Assert.Contains("LEX_NEWLINE_UNDECLARED", Codes(guarded));
         Assert.DoesNotContain("LEX_NEWLINE_UNDECLARED", Codes(guarded.Replace("@lexer\n{\n", "@lexer\n{\n@newline ' ' ;\n", StringComparison.Ordinal)));
@@ -462,7 +462,7 @@ public sealed class LexerGenerationConformanceTests
               Special { EndOfInput: EndOfInput; Error: Error; }
               Literal { Word: Word; {{(number ? "Number: Number;" : "")}} }
             }
-            @ll { Program @start = { $Word | {{(number ? "$Number |" : "")}} $Error }, $EndOfInput ; }
+            Program @start = { $Word | {{(number ? "$Number |" : "")}} $Error }, $EndOfInput ;
 
             """;
         return tokens + "@lexer {" + Classes + declarations + " @mode Default { " + items + " } }";

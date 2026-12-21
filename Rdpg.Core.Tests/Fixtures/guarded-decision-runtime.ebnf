@@ -28,54 +28,53 @@
   }
 }
 
-@ll
+Program @start = { Statement }@loop, $EndOfInput ;
+
+Statement
+  = Labelled
+  | ReturnStatement
+  | Block
+  | ExpressionStatement
+  ;
+
+// Competes with ExpressionStatement on an identifier; two tokens decide.
+Labelled @ll(2) = $Identifier, ":", Statement ;
+
+ReturnStatement = "return", [ SameLineExpr ], Eos ;
+SameLineExpr @guard { !@newline } = Expr ;
+
+Block = "{", { Statement }@loop, "}" ;
+
+ExpressionStatement @guard { !@any("{") } = Expr, Eos ;
+
+// A statement ends at `;`, or at a line break, a `}`, or the end of input.
+Eos = ";" | ImplicitEos ;
+ImplicitEos @virtual @guard { @any($EndOfInput, "}") || @newline } = ;
+
+Expr @op(Expr) @first($Identifier, $Number, "(", "[", "fn") = Atom ;
+
+@operators Expr
 {
-  Program @start = { Statement }@loop, $EndOfInput ;
-
-  Statement
-    = Labelled
-    | ReturnStatement
-    | Block
-    | ExpressionStatement
-    ;
-
-  // Competes with ExpressionStatement on an identifier; two tokens decide.
-  Labelled @ll(2) = $Identifier, ":", Statement ;
-
-  ReturnStatement = "return", [ SameLineExpr ], Eos ;
-  SameLineExpr @guard { !@newline } = Expr ;
-
-  Block = "{", { Statement }@loop, "}" ;
-
-  ExpressionStatement @guard { !@any("{") } = Expr, Eos ;
-
-  // A statement ends at `;`, or at a line break, a `}`, or the end of input.
-  Eos = ";" | ImplicitEos ;
-  ImplicitEos @virtual @guard { @any($EndOfInput, "}") || @newline } = ;
-
-  Expr @op @first($Identifier, $Number, "(", "[", "fn") = ;
+  @level p10 { @left: "+"; }
+  @level p20
+  {
+    @suffix:
+      PostIncrement @virtual @guard { @any("++") && !@newline };
+  }
 }
 
-@op Expr
-{
-  @left 10: "+";
+// Callable takes "(" only through the guarded Arrow, so that guard decides
+// "(" here too.
+Atom = Callable | $Identifier | $Number | "(", Expr, ")" | List ;
 
-  @suffix 20:
-    PostIncrement @virtual @guard { @any("++") && !@newline };
+Callable = Arrow | "fn", $Identifier ;
 
-  // Callable takes "(" only through the guarded Arrow, so that guard decides
-  // "(" here too.
-  Atom @atom = Callable | $Identifier | $Number | "(", Expr, ")" | List ;
+Arrow @guard { @try(Params, ( "=>" | "->" )) } = Params, ( "=>" | "->" ), Expr ;
 
-  Callable = Arrow | "fn", $Identifier ;
+Params = "(", [ $Identifier, { ",", $Identifier }@loop ], ")" ;
 
-  Arrow @guard { @try(Params, ( "=>" | "->" )) } = Params, ( "=>" | "->" ), Expr ;
+// The separator is a choice, so only real two-token lookahead can leave a
+// trailing one for the optional after the loop.
+List = "[", [ Expr, { ( ";" | "," ), Expr }@loop, [ ";" | "," ] ], "]" ;
 
-  Params = "(", [ $Identifier, { ",", $Identifier }@loop ], ")" ;
-
-  // The separator is a choice, so only real two-token lookahead can leave a
-  // trailing one for the optional after the loop.
-  List = "[", [ Expr, { ( ";" | "," ), Expr }@loop, [ ";" | "," ] ], "]" ;
-
-  PostIncrement = "++" ;
-}
+PostIncrement = "++" ;

@@ -133,7 +133,7 @@ public sealed class DiagnosticTests
     {
         var run = GeneratorHarness.Run(
             "[Rdpg.Runtime.RdpgParser] partial class P { }",
-            ("/project/Left.ebnf", "@tokens { Main { A: A; } } @ll { Start @start = Start, $A | $A; }"));
+            ("/project/Left.ebnf", "@tokens { Main { A: A; } } Start @start = Start, $A | $A;"));
 
         Assert.Contains(run.Diagnostics, diagnostic => diagnostic.Id == "RDPG001" && diagnostic.GetMessage().StartsWith("LL_LEFT_RECURSION: ", StringComparison.Ordinal));
         Assert.DoesNotContain(run.Diagnostics, diagnostic => diagnostic.Id == "RDPG900");

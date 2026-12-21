@@ -4,8 +4,8 @@ using Rdpg.Core.Text;
 namespace Rdpg.Index;
 
 /// <summary>
-/// Projects an <see cref="AstGrammar"/> into flat <see cref="SymbolDump"/> rows. Token groups,
-/// token definitions, split declarations, and precedence levels are layered in by Task 4.
+/// Projects an <see cref="AstGrammar"/> into flat <see cref="SymbolDump"/> rows: productions, token
+/// groups, token definitions, split declarations, and the levels of operator tables.
 /// </summary>
 public static class GrammarSymbolExtractor
 {
@@ -33,29 +33,14 @@ public static class GrammarSymbolExtractor
                         symbols.Add(SplitSymbol(repository, grammarStem, decl, text, interner));
                     break;
 
-                case AstLLBlock ll:
-                    foreach (var rule in ll.Rules)
-                        symbols.Add(RuleSymbol(repository, grammarStem, rule, text, interner));
+                case AstRuleDecl rule:
+                    symbols.Add(RuleSymbol(repository, grammarStem, rule, text, interner));
                     break;
 
-                case AstOPBlock op:
-                    var seen = new Dictionary<string, int>(StringComparer.Ordinal);
-                    var target = interner.Get(op.TargetRuleName.TextId);
-                    foreach (var item in op.Items)
-                    {
-                        switch (item)
-                        {
-                            case AstOPRuleDeclItem ruleItem:
-                                symbols.Add(RuleSymbol(repository, grammarStem, ruleItem.RuleDecl, text, interner));
-                                break;
-
-                            case AstOPPrecDeclItem precItem:
-                                symbols.Add(PrecLevelSymbol(
-                                    repository, grammarStem, target, precItem.PrecDecl, seen, text));
-                                break;
-                        }
-                    }
-
+                case AstOperatorsBlock table:
+                    var tableName = interner.Get(table.Name.TextId);
+                    foreach (var level in table.Levels)
+                        symbols.Add(LevelSymbol(repository, grammarStem, tableName, level, text, interner));
                     break;
             }
         }
@@ -113,20 +98,17 @@ public static class GrammarSymbolExtractor
     }
 
     /// <summary>
-    /// See <see cref="GrammarNames.PrecLevel"/> for the identity and ordinal scheme.
+    /// One `@level name { ... }` block of an operator table. See <see cref="GrammarNames.Level"/>.
     /// </summary>
-    internal static SymbolDump PrecLevelSymbol(
-        string repository, string grammarStem, string targetRule, AstOPPrecDecl decl,
-        Dictionary<string, int> seen, SourceText text)
+    internal static SymbolDump LevelSymbol(
+        string repository, string grammarStem, string table, AstLevel level, SourceText text, IInterner interner)
     {
-        var fixity = GrammarNames.Fixity(decl);
-        var qualifiedName = GrammarNames.PrecLevel(grammarStem, targetRule, decl, seen);
-
-        var slice = text.Slice(decl.Span);
+        var name = interner.Get(level.Name.TextId);
+        var slice = text.Slice(level.Span);
         return Build(
-            repository, SymbolKinds.PrecLevel,
-            $"{targetRule}@{fixity}:{decl.Precedence.Value}", qualifiedName,
-            SourceText.NormalizeWhitespace(slice), decl.Span, text);
+            repository, SymbolKinds.PrecLevel, $"{table}@{name}",
+            GrammarNames.Level(grammarStem, table, name),
+            SourceText.NormalizeWhitespace(slice), level.Span, text);
     }
 
     /// <summary>

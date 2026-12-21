@@ -19,10 +19,7 @@ public sealed class PipelineBoundaryTests
           }
         }
 
-        @ll
-        {
-          Start @start = $A | $B;
-        }
+        Start @start = $A | $B;
         """;
 
     // spec: RDPG-CONFORM-001(2)

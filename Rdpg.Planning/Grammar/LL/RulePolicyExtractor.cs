@@ -73,22 +73,22 @@ public sealed class RulePolicyExtractor(
 
                     break;
 
-                // RDPG-GRAMMAR-014(1)
-                case AstAttrName.Leveled:
-                    if (attr.Args.Count != 0)
+                // RDPG-GRAMMAR-016: what an entry selects from its table.
+                case AstAttrName.Below:
+                case AstAttrName.Except:
+                case AstAttrName.Suffix:
+                    if (!ruleDecl.Attrs.Any(other => other.Name == AstAttrName.OP))
                     {
-                        diags.Error(attr.Span, "LEVELED_ARG_COUNT", "@leveled takes no argument.");
-                        break;
+                        diags.Error(attr.Span, "OP_ENTRY_ATTR", "@below, @except and @suffix select from an operator table, so only an @op(Table) entry takes them.");
                     }
 
-                    grammarModel.LeveledRules.Add(ruleId.Value);
                     break;
 
                 // RDPG-GRAMMAR-015(2), (3)
                 case AstAttrName.Attach:
                     if (attr.Args is not [AstRefAttrArg { Ref: AstRuleRef { Identifier: var name } }])
                     {
-                        diags.Error(attr.Span, "ATTACH_ARG", "@attach takes one argument: the name of a level an operator table gives with @level(name).");
+                        diags.Error(attr.Span, "ATTACH_ARG", "@attach takes one argument: the name of a @level an @operators table declares.");
                         break;
                     }
 
@@ -100,7 +100,7 @@ public sealed class RulePolicyExtractor(
 
                     if (!grammarModel.LevelNames.TryGetValue(name.TextId, out var power))
                     {
-                        diags.Error(name.Span, "ATTACH_UNKNOWN_LEVEL", "@attach names a level no operator table gives with @level(name).");
+                        diags.Error(name.Span, "ATTACH_UNKNOWN_LEVEL", "@attach names a level no @operators table declares.");
                         break;
                     }
 
@@ -138,7 +138,7 @@ public sealed class RulePolicyExtractor(
                 if (grammarModel.LeveledRules.Contains(ruleId.Value))
                     grammarModel.LeveledEntries.Set(ruleId.Value, attach.Power);
                 else
-                    diags.Error(attach.Span, "ATTACH_NOT_LEVELED", "An operator table is entered at a level only when it is @leveled.");
+                    diags.Error(attach.Span, "ATTACH_NOT_LEVELED", "An entry is entered at a level only when its @operators table is @leveled.");
             }
             else
             {

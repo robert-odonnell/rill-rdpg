@@ -9,8 +9,8 @@ public sealed class LLProcessor(GrammarPassContext ctx)
     private readonly SymbolResolver resolver = ctx.Resolver ?? throw new InvalidOperationException("Grammar resolver has not been initialized.");
     private readonly GrammarModel grammarModel = ctx.GrammarModel;
 
-    // Guards on `@ll` rules resolve against global rules only; no @op block owns
-    // them, and OPSpecId's default value is a real spec id.
+    // A rule's guard resolves against the grammar's rules; no operator entry owns
+    // it, and OPSpecId's default value is a real spec id.
     private static readonly OPSpecId GlobalGuardScope = new(-1);
 
     public void LowerLLBlocks()
@@ -25,79 +25,36 @@ public sealed class LLProcessor(GrammarPassContext ctx)
 
         foreach (var block in ast.Blocks)
         {
-            if (block is not AstLLBlock llBlock)
+            if (block is not AstRuleDecl ruleDecl)
             {
                 continue;
             }
 
-            foreach (var ruleDecl in llBlock.Rules)
-            {
-                var nameTextId = ruleDecl.Name.TextId;
-                if (!symbols.GlobalRuleByName.TryGetValue(nameTextId, out var ruleId))
-                {
-                    continue;
-                }
-
-                rulePolicyExtractor.Extract(ruleDecl, ruleId);
-                CompileRuleGuard(guardCompiler, ruleDecl, ruleId, GlobalGuardScope);
-                RecordVirtualRule(ruleDecl, ruleId);
-
-                if (ruleDecl.RhsExpr is null)
-                {
-                    LowerEmptyVirtualRule(ruleDecl, ruleId);
-                    continue;
-                }
-
-                ebnfToBnfLowerer.LowerRuleEbnf(ruleDecl, ruleId);
-            }
-        }
-    }
-
-    public void LowerOPLocalRules()
-    {
-        var syntheticRuleLowerer = new SyntheticRuleLowerer(grammarModel, ctx.Interner);
-        var guardCompiler = new GuardCompiler(ast, symbols, resolver, ctx.Interner, ctx.Diags, grammarModel);
-        var ebnfToBnfLowerer = new EbnfToBnfLowerer(grammarModel, resolver, ctx.Diags, syntheticRuleLowerer,
-            (guard, scope) => guardCompiler.RequestGuardPlan(guard, scope ?? GlobalGuardScope));
-        var rulePolicyExtractor = new RulePolicyExtractor(grammarModel, ctx.Diags, new AttributeTokenResolver(resolver, ctx.Diags));
-
-        foreach (var block in ast.Blocks)
-        {
-            if (block is not AstOPBlock opBlock)
+            var nameTextId = ruleDecl.Name.TextId;
+            if (!symbols.GlobalRuleByName.TryGetValue(nameTextId, out var ruleId)
+                || !ReferenceEquals(symbols.RuleDeclByName.GetValueOrDefault(nameTextId), ruleDecl))
             {
                 continue;
             }
 
-            var specId = symbols.OPSpecForBlock[opBlock.NodeId];
+            rulePolicyExtractor.Extract(ruleDecl, ruleId);
+            CompileRuleGuard(guardCompiler, ruleDecl, ruleId, GlobalGuardScope);
+            RecordVirtualRule(ruleDecl, ruleId);
 
-            foreach (var item in opBlock.Items)
+            // An operator entry's right-hand side names the rule its table reads
+            // operands with; the table, not an LL production, parses the entry.
+            if (symbols.OPSpecByTargetRuleName.ContainsKey(nameTextId))
             {
-                if (item is not AstOPRuleDeclItem ruleItem)
-                {
-                    continue;
-                }
-
-                var ruleDecl = ruleItem.RuleDecl;
-                var nameTextId = ruleDecl.Name.TextId;
-                if (!symbols.OPLocalRuleByName.TryGetValue((specId, nameTextId), out var ruleId))
-                {
-                    continue;
-                }
-
-                // An op-local rule's attributes (@ll, @recover, ...) mean what they
-                // do on an @ll rule.
-                rulePolicyExtractor.Extract(ruleDecl, ruleId);
-                CompileRuleGuard(guardCompiler, ruleDecl, ruleId, specId);
-                RecordVirtualRule(ruleDecl, ruleId);
-
-                if (ruleDecl.RhsExpr is null)
-                {
-                    LowerEmptyVirtualRule(ruleDecl, ruleId);
-                    continue;
-                }
-
-                ebnfToBnfLowerer.LowerRuleEbnf(ruleDecl, ruleId, specId);
+                continue;
             }
+
+            if (ruleDecl.RhsExpr is null)
+            {
+                LowerEmptyVirtualRule(ruleDecl, ruleId);
+                continue;
+            }
+
+            ebnfToBnfLowerer.LowerRuleEbnf(ruleDecl, ruleId);
         }
     }
 
@@ -142,9 +99,9 @@ public sealed class LLProcessor(GrammarPassContext ctx)
         grammarModel.VirtualRules.Add(ruleId.Value);
     }
 
-    // An empty rule body is otherwise a placeholder with no productions, as an
-    // @op target is; a @virtual rule's empty body is instead the empty string,
-    // matched whenever its guard holds.
+    // An empty rule body is otherwise a placeholder with no productions; a
+    // @virtual rule's empty body is instead the empty string, matched whenever
+    // its guard holds.
     private void LowerEmptyVirtualRule(AstRuleDecl ruleDecl, RuleId ruleId)
     {
         if (!grammarModel.VirtualRules.Contains(ruleId.Value))
@@ -158,8 +115,7 @@ public sealed class LLProcessor(GrammarPassContext ctx)
             ruleDecl.Span));
     }
 
-    // A rule-level `@guard` is resolved in the scope that owns the rule, so an
-    // op-local guard can name op-local rules while a global one cannot. A
+    // A rule-level `@guard` is resolved against the grammar's rules. An
     // `@attach` rule's guard also asks the level first (RDPG-ANALYSIS-021(1)).
     private void CompileRuleGuard(GuardCompiler guardCompiler, AstRuleDecl ruleDecl, RuleId ruleId, OPSpecId scope)
     {

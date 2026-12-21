@@ -39,7 +39,7 @@ public sealed class AnalysisClauseConformanceTests
     public void DisjointLookaheadSelectsTheSpecifiedDispatch(string rule, LLDecisionKind kind)
     {
         var (model, _, interner) = TestPipelineHelpers.ParseLowerAndAnalyze(
-            "@tokens { Main { A: A; B: B; C: C; } } @ll { " + rule + " }");
+            "@tokens { Main { A: A; B: B; C: C; } } " + rule);
         new ConflictPlanner(model, new DiagSink(), interner, emitDiagnostics: true).BuildDecisionPlans();
         var decision = Assert.Single(model.LLDecisionPlans);
         Assert.Equal(kind, decision.Kind);
@@ -55,7 +55,7 @@ public sealed class AnalysisClauseConformanceTests
     {
         var (model, analysis, interner) = TestPipelineHelpers.ParseLowerAndAnalyze("""
             @tokens { Main { A: A; B: B; } }
-            @ll { Start @start = Live; Live = $A; Dead = $B; }
+            Start @start = Live; Live = $A; Dead = $B;
             """);
         Assert.Equal(3, model.Rules.Count);
         Assert.Equal(3, analysis.RuleTokenSets.Length);
@@ -77,7 +77,7 @@ public sealed class AnalysisClauseConformanceTests
     {
         var (model, analysis, interner) = TestPipelineHelpers.ParseLowerAndAnalyze("""
             @tokens { Main { A: A; B: B; } }
-            @ll { First = $A; Second = $B; }
+            First = $A; Second = $B;
             """);
         Assert.Equal(2, analysis.ReachableRuleIds.Length);
         var plan = new PlanBuilder(model, analysis, interner, new DiagSink()).Build();
@@ -92,7 +92,7 @@ public sealed class AnalysisClauseConformanceTests
     {
         var interner = new StringInterner();
         var diagnostics = new DiagSink();
-        var source = ("@tokens { Main { A: A; } } @ll { " + rules + " }").AsMemory();
+        var source = ("@tokens { Main { A: A; } } " + rules).AsMemory();
         var parser = new Parser(new TokenStream(new Lexer(source, interner)), source, diagnostics, interner);
         var model = new GrammarPipeline(interner, diagnostics).Lower(parser.Parse());
         new AnalysisPipeline(interner, diagnostics).Analyze(model);

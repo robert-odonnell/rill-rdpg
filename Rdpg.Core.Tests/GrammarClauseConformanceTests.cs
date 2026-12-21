@@ -127,7 +127,7 @@ public sealed class GrammarClauseConformanceTests
     {
         var interner = new StringInterner();
         var diagnostics = new DiagSink();
-        const string source = "@tokens { Main { X: X; } } . @ll { S @start = $X ; } @";
+        const string source = "@tokens { Main { X: X; } } . S @start = $X ; @";
         var grammar = new Parser(new TokenStream(new Lexer(source.AsMemory(), interner), diagnostics), source.AsMemory(), diagnostics, interner).Parse();
 
         var errors = diagnostics.Items.Where(d => d.Code == "LEX").Select(d => source.Substring(d.Span.Start, d.Span.Length));
@@ -142,12 +142,12 @@ public sealed class GrammarClauseConformanceTests
     {
         var interner = new StringInterner();
         var diagnostics = new DiagSink();
-        const string source = "unexpected @ll { Good = ; }";
+        const string source = "} Good = ;";
         var parser = new Parser(new TokenStream(new Lexer(source.AsMemory(), interner)), source.AsMemory(), diagnostics, interner);
         var grammar = parser.Parse();
         Assert.Contains(diagnostics.Items, d => d.Code == "PARSE");
-        var block = Assert.IsType<AstLLBlock>(Assert.Single(grammar.Blocks));
-        Assert.Equal("Good", interner.Get(Assert.Single(block.Rules).Name.TextId));
+        var rule = Assert.IsType<AstRuleDecl>(Assert.Single(grammar.Blocks));
+        Assert.Equal("Good", interner.Get(rule.Name.TextId));
     }
 
     // spec: RDPG-GRAMMAR-009(3), RDPG-GRAMMAR-009(4)
@@ -181,12 +181,12 @@ public sealed class GrammarClauseConformanceTests
     // Each block loop meets an error after the cap; the parse must still end.
     // spec: RDPG-GRAMMAR-009(5)
     [Theory]
-    [InlineData("1 2 3 @ll { }")]
+    [InlineData("1 2 3 ")]
     [InlineData("@tokens { 1 2 }")]
     [InlineData("@tokens { Main { 1: A; 2: B; } }")]
     [InlineData("@split { 1; 2; }")]
-    [InlineData("@ll { A = ( ; B = ( ; }")]
-    [InlineData("@op E { @left x; @left y; }")]
+    [InlineData("A = ( ; B = ( ;")]
+    [InlineData("@operators E { @level a { @left x; @left y; } }")]
     public async Task ParsingEndsAfterTheNonThrowingCap(string source)
     {
         var diagnostics = new DiagSink(errorLimit: 0, throwOnLimit: false);

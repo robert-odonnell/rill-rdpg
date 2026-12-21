@@ -17,28 +17,18 @@ public sealed class GuardedProductionConformanceTests
 
     // `Start` picks between a guarded `G` and a plain `P`, both of which claim A.
     private const string GuardedChoice = Tokens + """
-        @ll {
-          Start @start = G | P ;
-          G @guard { @any($B) } = $A, $B ;
-          P = $A, $C ;
-        }
+        Start @start = G | P ;
+        G @guard { @any($B) } = $A, $B ;
+        P = $A, $C ;
         """;
 
     private static AstRuleDecl FindRule(AstGrammar grammar, string name, IInterner interner)
     {
-        foreach (var block in grammar.Blocks)
+        foreach (var rule in grammar.Blocks.OfType<AstRuleDecl>())
         {
-            if (block is not AstLLBlock llBlock)
+            if (interner.Get(rule.Name.TextId) == name)
             {
-                continue;
-            }
-
-            foreach (var rule in llBlock.Rules)
-            {
-                if (interner.Get(rule.Name.TextId) == name)
-                {
-                    return rule;
-                }
+                return rule;
             }
         }
 
@@ -59,10 +49,8 @@ public sealed class GuardedProductionConformanceTests
     public void ARuleDeclarationCarriesAtMostOneGuardClauseAmongItsAttributes()
     {
         var (grammar, interner, diags) = Parse(Tokens + """
-            @ll {
-              Start @start = G ;
-              G @recover($C) @guard @limit(4) { !@any($B) } @ll(2) = $A ;
-            }
+            Start @start = G ;
+            G @recover($C) @guard @limit(4) { !@any($B) } @ll(2) = $A ;
             """);
 
         Assert.DoesNotContain(diags.Items, d => d.Severity == DiagSeverity.Error);
@@ -77,10 +65,8 @@ public sealed class GuardedProductionConformanceTests
         Assert.Contains(rule.Attrs, a => a.Name == AstAttrName.LL);
 
         var (_, _, secondGuardDiags) = Parse(Tokens + """
-            @ll {
-              Start @start = G ;
-              G @guard { @any($A) } @guard { @any($B) } = $A ;
-            }
+            Start @start = G ;
+            G @guard { @any($A) } @guard { @any($B) } = $A ;
             """);
         Assert.Contains(secondGuardDiags.Items, d => d.Severity == DiagSeverity.Error && d.Code == "PARSE");
     }
@@ -112,10 +98,8 @@ public sealed class GuardedProductionConformanceTests
     public void AFailedGuardOverAnOptionalFallsBackToItsEpsilonProduction()
     {
         var (model, _, interner) = TestPipelineHelpers.ParseLowerAndAnalyze(Tokens + """
-            @ll {
-              Start @start = [ G ], $C ;
-              G @guard { @any($A) } = $A ;
-            }
+            Start @start = [ G ], $C ;
+            G @guard { @any($A) } = $A ;
             """);
         new ConflictPlanner(model, new DiagSink(), interner, emitDiagnostics: true).BuildDecisionPlans();
 
@@ -145,12 +129,10 @@ public sealed class GuardedProductionConformanceTests
 
         // Two unguarded productions claiming A still are.
         var conflicting = Tokens + """
-            @ll {
-              Start @start = G | P | Q ;
-              G @guard { @any($B) } = $A, $B ;
-              P = $A, $C ;
-              Q = $A, $A ;
-            }
+            Start @start = G | P | Q ;
+            G @guard { @any($B) } = $A, $B ;
+            P = $A, $C ;
+            Q = $A, $A ;
             """;
         var interner = new StringInterner();
         var diags = new DiagSink();
@@ -167,11 +149,9 @@ public sealed class GuardedProductionConformanceTests
     public void ANullableGuardedRuleCannotGateAnAlternative()
     {
         var source = Tokens + """
-            @ll {
-              Start @start = G | P ;
-              G @guard { @any($B) } = [ $A ] ;
-              P = $C ;
-            }
+            Start @start = G | P ;
+            G @guard { @any($B) } = [ $A ] ;
+            P = $C ;
             """;
         var interner = new StringInterner();
         var diags = new DiagSink();
@@ -201,13 +181,11 @@ public sealed class GuardedProductionConformanceTests
     public void AGuardOnARuleOnlyATrialParseReachesIsRetained()
     {
         const string grammar = Tokens + """
-            @ll {
-              Start @start = G | P ;
-              G @guard { @try($A, #End) } = $A, $B ;
-              P = $A, $C ;
-              End = Follow | $C ;
-              Follow @virtual @guard { @any($B) } = ;
-            }
+            Start @start = G | P ;
+            G @guard { @try($A, #End) } = $A, $B ;
+            P = $A, $C ;
+            End = Follow | $C ;
+            Follow @virtual @guard { @any($B) } = ;
             """;
         var (model, _, _) = TestPipelineHelpers.ParseLowerAndAnalyze(grammar);
 
@@ -231,17 +209,17 @@ public sealed class GuardedProductionConformanceTests
     public void AGuardReachingAnOperatorRuleGetsAGuardModeWalkOfItsOperatorTable()
     {
         var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll {
-              Start @start = G | P ;
-              G @guard { @try(#Wrapped) } = Wrapped ;
-              P = $A ;
-              Wrapped = $A, Expr, $C ;
-              Expr @op @first($A, $B) = ;
+            Start @start = G | P ;
+            G @guard { @try(#Wrapped) } = Wrapped ;
+            P = $A ;
+            Wrapped = $A, Expr, $C ;
+            Expr @op(Expr) @first($A, $B) = Atom ;
+            @operators Expr
+            {
+              @level p10 { @left: $B; }
             }
-            @op Expr {
-              @left 10: $B;
-              Atom @atom = $A ;
-            }
+
+            Atom = $A ;
             """);
 
         // The operator rule itself, its precedence-climbing walk, and the atom it

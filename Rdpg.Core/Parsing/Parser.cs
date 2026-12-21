@@ -26,14 +26,21 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
         var blocks = new List<AstBlock>();
         while (!EndOfFile())
         {
+            var isRule = IsPlainIdentifier(current);
+            var isBlock = IsBlockKeyword(current);
             try
             {
                 blocks.Add(ParseBlock());
             }
             catch (DiagRecoveryException ex)
             {
-                Recover(ex, () => SyncUntil(token =>
-                    TokenIs(token, "@tokens", "@split", "@ll", "@op", "@nodes", "@lexer") || EndOfFile()));
+                // A production ends at its `;`, and a block at the next block keyword. Input
+                // that begins neither is skipped to the next production or block.
+                Recover(ex, () => isRule
+                    ? SyncUntil(token => TokenIs(token, ";") || IsBlockKeyword(token) || EndOfFile(), consumeSemicolon: true)
+                    : isBlock
+                        ? SyncUntil(token => IsBlockKeyword(token) || EndOfFile())
+                        : SyncUntil(token => IsBlockKeyword(token) || IsPlainIdentifier(token) || EndOfFile()));
             }
         }
 
@@ -54,14 +61,9 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
             return ParseSplitBlock(start);
         }
 
-        if (Match("@ll"))
+        if (Match("@operators"))
         {
-            return ParseLLBlock(start);
-        }
-
-        if (Match("@op"))
-        {
-            return ParseOPBlock(start);
+            return ParseOperatorsBlock(start);
         }
 
         if (Match("@nodes"))
@@ -74,8 +76,15 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
             return ParseLexerBlock(start);
         }
 
-        throw new DiagRecoveryException("PARSE", "Expected @tokens, @split, @ll, @op, @nodes, or @lexer");
+        if (IsPlainIdentifier(current))
+        {
+            return ParseRuleDecl();
+        }
+
+        throw new DiagRecoveryException("PARSE", "Expected a production, @tokens, @split, @operators, @nodes, or @lexer");
     }
+
+    private bool IsBlockKeyword(Token token) => TokenIs(token, "@tokens", "@split", "@operators", "@nodes", "@lexer");
 
     private AstNodesBlock ParseNodesBlock(int start)
     {
@@ -237,39 +246,52 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
         throw new DiagRecoveryException("PARSE", "Expected split token reference ($name or \"literal\")");
     }
 
-    private AstLLBlock ParseLLBlock(int start)
+    // `@operators Name [@leveled] { @level name { decl... } ... }` (RDPG-GRAMMAR-007).
+    private AstOperatorsBlock ParseOperatorsBlock(int start)
     {
+        var name = AddIdentifier(ExpectPlainIdentifier());
+        var leveled = false;
+        while (Check("@leveled"))
+        {
+            if (leveled)
+                throw new DiagRecoveryException("PARSE", "@leveled is given once");
+            Match("@leveled");
+            if (Check("("))
+                throw new DiagRecoveryException("LEVELED_ARG_COUNT", "@leveled takes no argument.");
+            leveled = true;
+        }
+
         Expect("{");
-        var rules = new List<AstRuleDecl>();
+        var levels = new List<AstLevel>();
         while (!Check("}") && !EndOfFile())
         {
             try
             {
-                rules.Add(ParseRuleDecl());
+                levels.Add(ParseLevel());
             }
             catch (DiagRecoveryException ex)
             {
-                Recover(ex, SyncToRuleBoundary);
+                Recover(ex, SyncToLevelBoundary);
             }
         }
 
         Expect("}");
         var span = new SourceSpan(start, current.Span.Start - start);
-        return new(NextNodeId(), span, [.. rules]);
+        return new(NextNodeId(), span, name, leveled, [.. levels]);
     }
 
-    private AstOPBlock ParseOPBlock(int start)
+    private AstLevel ParseLevel()
     {
-        var nameToken = ExpectPlainIdentifier();
-        var targetRuleName = AddIdentifier(nameToken);
-
+        var start = current.Span.Start;
+        Expect("@level");
+        var name = AddIdentifier(ExpectPlainIdentifier());
         Expect("{");
-        var items = new List<AstOPItem>();
+        var decls = new List<AstOPPrecDecl>();
         while (!Check("}") && !EndOfFile())
         {
             try
             {
-                items.Add(ParseOPItem());
+                decls.Add(ParseOPPrecDecl(current.Span.Start));
             }
             catch (DiagRecoveryException ex)
             {
@@ -278,22 +300,10 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
         }
 
         Expect("}");
+        if (decls.Count == 0)
+            diags.Error(name.Span, "LEVEL_EMPTY", "A level declares at least one operator.");
         var span = new SourceSpan(start, current.Span.Start - start);
-        return new(NextNodeId(), span, targetRuleName, [.. items]);
-    }
-
-    private AstOPItem ParseOPItem()
-    {
-        var start = current.Span.Start;
-
-        if (Check("@prefix") || Check("@left") || Check("@right") || Check("@postfix") || Check("@suffix"))
-        {
-            var decl = ParseOPPrecDecl(start);
-            return new AstOPPrecDeclItem(NextNodeId(), decl.Span, decl);
-        }
-
-        var rule = ParseRuleDecl();
-        return new AstOPRuleDeclItem(NextNodeId(), rule.Span, rule);
+        return new(NextNodeId(), span, name, [.. decls]);
     }
 
     private AstOPPrecDecl ParseOPPrecDecl(int start)
@@ -305,41 +315,24 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
             "@right" => AstOPFixity.Right,
             "@postfix" => AstOPFixity.Postfix,
             "@suffix" => AstOPFixity.Suffix,
-            _ => throw new DiagRecoveryException("PARSE", "Expected fixity keyword")
+            _ => throw new DiagRecoveryException("PARSE", "Expected @prefix, @left, @right, @postfix or @suffix")
         };
 
         current = tokenStream.Next();
 
-        var precToken = Expect<NumberToken>();
-        var precedence = AddNumberLiteral(precToken, precToken.Value);
-
-        // `@over(N)`: in a leveled table, an infix operator that does not take a
-        // left operand bound tighter than itself and looser than N
-        // (RDPG-ANALYSIS-020(5)). `@level(name)`: the name `@attach` gives this
-        // precedence (RDPG-GRAMMAR-015(1)). Either order, each at most once.
-        var over = 0;
-        AstIdentifier? levelName = null;
-        while (Check("@over", "@level"))
+        // `@over(name)`: in a leveled table, an infix operator that does not take a
+        // left operand bound tighter than itself and looser than the named level
+        // (RDPG-ANALYSIS-020(5)).
+        AstIdentifier? over = null;
+        if (Match("@over"))
         {
-            if (Match("@over"))
-            {
-                if (fixity is not (AstOPFixity.Left or AstOPFixity.Right))
-                    throw new DiagRecoveryException("PARSE", "@over applies to @left and @right operators");
-                if (over != 0)
-                    throw new DiagRecoveryException("PARSE", "@over is given once");
-                Expect("(");
-                over = Expect<NumberToken>().Value;
-                Expect(")");
-                continue;
-            }
-
-            Match("@level");
-            if (levelName is not null)
-                throw new DiagRecoveryException("PARSE", "@level is given once");
+            if (fixity is not (AstOPFixity.Left or AstOPFixity.Right))
+                throw new DiagRecoveryException("PARSE", "@over applies to @left and @right operators");
             Expect("(");
-            var nameToken = Expect<IdentifierToken>();
-            levelName = new AstIdentifier(NextNodeId(), nameToken.Span, nameToken.TextId);
+            over = AddIdentifier(ExpectPlainIdentifier());
             Expect(")");
+            if (Check("@over"))
+                throw new DiagRecoveryException("PARSE", "@over is given once");
         }
 
         Expect(":");
@@ -351,7 +344,7 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
 
         Expect(";");
         var span = new SourceSpan(start, current.Span.Start - start);
-        return new(NextNodeId(), span, fixity, precedence, [.. operators], over, levelName);
+        return new(NextNodeId(), span, fixity, [.. operators], over);
     }
 
     private AstOPOperator ParseOPOperator(AstOPFixity fixity)
@@ -568,7 +561,7 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
 
         var attrs = new List<AstAttr>();
         AstGuard? guard = null;
-        while (Check("@start", "@op", "@first", "@recover", "@pattern", "@atom", "@ll", "@split", "@virtual", "@sealed", "@leveled", "@expected", "@reject", "@attach", "@guard"))
+        while (Check("@start", "@op", "@first", "@recover", "@pattern", "@ll", "@split", "@virtual", "@sealed", "@expected", "@reject", "@attach", "@below", "@except", "@suffix", "@guard"))
         {
             if (Check("@guard"))
             {
@@ -606,15 +599,16 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
             "@first" => AstAttrName.First,
             "@recover" => AstAttrName.Recover,
             "@pattern" => AstAttrName.Pattern,
-            "@atom" => AstAttrName.Atom,
             "@ll" => AstAttrName.LL,
             "@split" => AstAttrName.Split,
             "@virtual" => AstAttrName.Virtual,
             "@sealed" => AstAttrName.Sealed,
-            "@leveled" => AstAttrName.Leveled,
             "@expected" => AstAttrName.Expected,
             "@reject" => AstAttrName.Reject,
             "@attach" => AstAttrName.Attach,
+            "@below" => AstAttrName.Below,
+            "@except" => AstAttrName.Except,
+            "@suffix" => AstAttrName.Suffix,
             _ => throw new DiagRecoveryException("PARSE", "Expected attribute keyword")
         };
 
@@ -624,10 +618,10 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
         {
             if (!Check(")"))
             {
-                args.Add(ParseAttrArg());
+                args.Add(ParseAttrArg(name));
                 while (Match(","))
                 {
-                    args.Add(ParseAttrArg());
+                    args.Add(ParseAttrArg(name));
                 }
             }
 
@@ -638,9 +632,19 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
         return new(NextNodeId(), span, name, [.. args]);
     }
 
-    private AstAttrArg ParseAttrArg()
+    private AstAttrArg ParseAttrArg(AstAttrName attr)
     {
         var start = current.Span.Start;
+        // An entry's `@suffix("?" -> Rule)` names its own production for a token suffix.
+        if (attr == AstAttrName.Suffix)
+        {
+            var token = ParseRef();
+            Expect("->");
+            var rule = ParseRef();
+            var mapSpan = new SourceSpan(start, current.Span.Start - start);
+            return new AstSuffixMapAttrArg(NextNodeId(), mapSpan, token, rule);
+        }
+
         if (Match<StringToken>(out var strToken))
         {
             var literal = AddStringLiteral(strToken!);
@@ -655,6 +659,8 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
         }
 
         var reference = ParseRef();
+        if (Check("->"))
+            throw new DiagRecoveryException("PARSE", "A '->' mapping is written only in an entry's @suffix(...).");
         return new AstRefAttrArg(NextNodeId(), reference.Span, reference);
     }
 
@@ -970,9 +976,6 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
         return new AstStringLiteral(NextNodeId(), token.Span, token.TextId);
     }
 
-    private AstNumberLiteral AddNumberLiteral(Token token, long value)
-        => new(NextNodeId(), token.Span, token.TextId, value);
-
     private int NextNodeId() => nextNodeId++;
 
     private void Recover(DiagRecoveryException ex)
@@ -1021,7 +1024,12 @@ public sealed partial class Parser(ITokenStream tokenStream, ReadOnlyMemory<char
 
     private bool SyncToOpItemBoundary()
     {
-        return SyncUntil(token => TokenIs(token, "@prefix", "@left", "@right", "@postfix", "@suffix", "}") || IsPlainIdentifier(token) || EndOfFile(), consumeSemicolon: true);
+        return SyncUntil(token => TokenIs(token, "@prefix", "@left", "@right", "@postfix", "@suffix", "}") || EndOfFile(), consumeSemicolon: true);
+    }
+
+    private bool SyncToLevelBoundary()
+    {
+        return SyncUntil(token => TokenIs(token, "@level", "}") || EndOfFile());
     }
 
     private bool SyncToGuardExpressionBoundary()

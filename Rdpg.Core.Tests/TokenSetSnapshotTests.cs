@@ -16,11 +16,8 @@ public sealed class TokenSetSnapshotTests
           }
         }
 
-        @ll
-        {
-          Start @start = Item, [Item] ;
-          Item = $A | $B ;
-        }
+        Start @start = Item, [Item] ;
+        Item = $A | $B ;
         """;
 
     // spec: RDPG-CONFORM-007(1), RDPG-RECOVERY-002

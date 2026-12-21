@@ -13,7 +13,7 @@ public sealed class RemainingAnalysisConformanceTests
     [Fact]
     public void UnresolvedConflictIsAnErrorButRetainsTheFirstClaimingProduction()
     {
-        var (model, diagnostics, interner) = Lower("@ll { Start @start = $A, $B | $A, $C; }");
+        var (model, diagnostics, interner) = Lower("Start @start = $A, $B | $A, $C;");
         new AnalysisPipeline(interner, diagnostics).Analyze(model);
         var error = Assert.Single(diagnostics.Items, d => d.Code == "LL_CONFLICT");
         Assert.Equal(DiagSeverity.Error, error.Severity);
@@ -27,14 +27,15 @@ public sealed class RemainingAnalysisConformanceTests
 
     // spec: RDPG-ANALYSIS-006(1)
     [Theory]
-    [InlineData("@ll { Start @start = $A; } @op Missing { Atom @atom = $A; }", "OP_NO_TARGET")]
-    [InlineData("@ll { Start @start @op = ; } @op Start { Other = $A; }", "OP_NO_ATOM")]
-    [InlineData("@ll { Start @start @op = ; } @op Start { First @atom = $A; Second @atom = $B; }", "OP_MULTI_ATOM")]
-    public void InvalidOperatorBlocksReportTheirSpecificErrors(string grammar, string code)
+    [InlineData("Start @start @op(Missing) = Atom ; Atom = $A;", "OP_UNKNOWN_TABLE")]
+    [InlineData("Start @start @op(Ops) = $A | $B ; @operators Ops { @level additive { @left: $C; } }", "OP_ENTRY_ATOM")]
+    [InlineData("Start @start @op(Ops) = Atom ; Atom = $A; @operators Ops { @level additive { @left: $C; } } @operators Ops { @level plus { @left: $C; } }", "OP_DUP")]
+    public void InvalidOperatorEntriesReportTheirSpecificErrors(string grammar, string code)
     {
         var (model, diagnostics, _) = Lower(grammar);
         Assert.Contains(diagnostics.Items, d => d.Code == code && d.Severity == DiagSeverity.Error);
-        if (code == "OP_NO_TARGET") Assert.Empty(model.PrattPlans);
+        // An entry with no table or no operand is not planned.
+        if (code != "OP_DUP") Assert.Empty(model.PrattPlans);
     }
 
     // spec: RDPG-ANALYSIS-008(1)
@@ -43,20 +44,18 @@ public sealed class RemainingAnalysisConformanceTests
     {
         var (model, analysis, interner) = TestPipelineHelpers.ParseLowerAndAnalyze("""
             @tokens { Main { A: A; B: B; C: C; } }
-            @ll { Start @start = Expr; Expr @op = ; Dead @op = ; }
-            @op Expr {
-              Atom @atom = $A;
-              Tail = $B;
-              Pat @pattern = Nested;
-              Nested = $B;
-              @suffix 10: Tail @virtual @guard { @try(%Pat) };
-            }
-            @op Dead {
-              Atom @atom = $C;
-              Tail = $C;
-              Unused @pattern = $C;
-              @suffix 10: Tail @virtual @guard { @try(%Unused) };
-            }
+            Start @start = Expr;
+            Expr @op(Live) = Atom ;
+            Dead @op(Unreached) = DeadAtom ;
+            @operators Live { @level tail { @suffix: Tail @virtual @guard { @try(%Pat) }; } }
+            @operators Unreached { @level deadTail { @suffix: DeadTail @virtual @guard { @try(%Unused) }; } }
+            Atom = $A;
+            Tail = $B;
+            Pat @pattern = Nested;
+            Nested = $B;
+            DeadAtom = $C;
+            DeadTail = $C;
+            Unused @pattern = $C;
             """);
         var live = Assert.Single(model.Patterns, p => interner.Get(p.NameTextId) == "Pat");
         Assert.Equal([live.Id.Value], analysis.RequiredGuardPatternIds);

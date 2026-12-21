@@ -183,7 +183,7 @@ partial class RuntimeEventsParser : global::Rdpg.Runtime.Parser<TokenKind, NodeK
         Exit(NodeKind.ExprStatement);
     }
 
-    private void Parse_Expr_Atom()
+    public void Parse_Atom()
     {
         Enter(NodeKind.Atom);
         var choice = Choose_Atom();
@@ -232,7 +232,7 @@ partial class RuntimeEventsParser : global::Rdpg.Runtime.Parser<TokenKind, NodeK
         }
         else
         {
-            Parse_Expr_Atom();
+            Parse_Atom();
         }
 
         for (;;)

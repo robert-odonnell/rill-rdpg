@@ -74,6 +74,8 @@ public class LLSetComputer
             SplitEntry.AddComposites(grammarModel, ruleId, firstMap[ruleId]);
         }
 
+        AddOperatorEntryStarts(grammarModel, nullableMap, firstMap, maxRuleId);
+
         // Propagate: for BNF rules whose productions reference non-BNF rules
         // (e.g., ExprStmt -> Expr where Expr is a Pratt rule), union the injected
         // FIRST tokens from the non-BNF rule into the BNF rule's FIRST set.
@@ -81,6 +83,7 @@ public class LLSetComputer
         while (propagated)
         {
             propagated = false;
+
             for (var i = 0; i < grammarModel.BnfRules.Count; i++)
             {
                 var rule = grammarModel.BnfRules[i];
@@ -115,6 +118,89 @@ public class LLSetComputer
         var follow2Map = ComputeFollow2(grammarModel, followMap, firstMap, symbolMap);
 
         grammarModel.SetLLSets(nullableMap, firstMap, followMap, follow2Map);
+    }
+
+    // RDPG-GRAMMAR-016(5): an operator entry has no productions of its own. It
+    // begins with its operand's starting tokens and with each prefix operator it
+    // selects. A rule's starting tokens are the tokens its @first lists, where it
+    // declares one; otherwise what its productions begin with, read the same way.
+    private static void AddOperatorEntryStarts(GrammarModel grammarModel, BitSet nullableMap, BitSet[] firstMap, int maxRuleId)
+    {
+        if (grammarModel.PrattPlans.Count == 0)
+        {
+            return;
+        }
+
+        bool InRange(int ruleId) => ruleId >= 0 && ruleId < maxRuleId;
+        var starts = new BitSet[maxRuleId];
+        var declared = new BitSet(maxRuleId);
+        for (var i = 0; i < maxRuleId; i++)
+        {
+            starts[i] = new(grammarModel.Tokens.Count);
+        }
+
+        foreach (var policy in grammarModel.RulePolicies)
+        {
+            if (policy.FirstTokens.Count > 0 && InRange(policy.Rule.Value))
+            {
+                declared.Add(policy.Rule.Value);
+                foreach (var token in policy.FirstTokens)
+                    starts[policy.Rule.Value].Add(token.Token.Value);
+                SplitEntry.AddComposites(grammarModel, policy.Rule.Value, starts[policy.Rule.Value]);
+            }
+        }
+
+        var changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var rule in grammarModel.BnfRules)
+            {
+                var ruleId = rule.Rule.Value;
+                if (!InRange(ruleId) || declared.Contains(ruleId))
+                    continue;
+                foreach (var production in rule.Productions)
+                {
+                    foreach (var symbol in production.Symbols)
+                    {
+                        if (symbol.Kind == SymbolKind.Epsilon)
+                            continue;
+                        if (symbol.Kind == SymbolKind.Terminal)
+                        {
+                            changed |= starts[ruleId].Add(symbol.Id);
+                            break;
+                        }
+
+                        if (!InRange(symbol.Id))
+                            break;
+                        changed |= starts[ruleId].UnionWith(starts[symbol.Id]);
+                        if (!nullableMap.Contains(symbol.Id))
+                            break;
+                    }
+                }
+
+                changed |= SplitEntry.AddComposites(grammarModel, ruleId, starts[ruleId]);
+            }
+
+            foreach (var plan in grammarModel.PrattPlans)
+            {
+                var target = plan.TargetRule.Value;
+                if (!InRange(target) || declared.Contains(target))
+                    continue;
+                if (InRange(plan.AtomRule.Value))
+                    changed |= starts[target].UnionWith(starts[plan.AtomRule.Value]);
+                foreach (var op in plan.PrefixOps)
+                    changed |= starts[target].Add(op.Token.Value);
+            }
+        }
+
+        foreach (var plan in grammarModel.PrattPlans)
+        {
+            if (InRange(plan.TargetRule.Value))
+            {
+                firstMap[plan.TargetRule.Value].UnionWith(starts[plan.TargetRule.Value]);
+            }
+        }
     }
 
     // FOLLOW over BNF productions alone never reaches a rule that only an

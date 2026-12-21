@@ -16,10 +16,7 @@ public sealed class EmitProgramContractValidatorTests
           }
         }
 
-        @ll
-        {
-          Start @start = $A | $B;
-        }
+        Start @start = $A | $B;
         """;
 
     private const string GuardGrammar = """
@@ -34,19 +31,17 @@ public sealed class EmitProgramContractValidatorTests
           }
         }
 
-        @ll
+        Start @start = Expr;
+        Expr @op(Expr) = Atom ;
+
+        @operators Expr
         {
-          Start @start = Expr;
-          Expr @op = ;
+          @level p10 { @left: "+"; }
+          @level p30 { @suffix: CallSuffix @virtual @guard { @sequence("(", ")") }; }
         }
 
-        @op Expr
-        {
-          Atom @atom = $Number | "(", Expr, ")" ;
-          CallSuffix = "(", ")" ;
-          @left 10: "+";
-          @suffix 30: CallSuffix @virtual @guard { @sequence("(", ")") };
-        }
+        Atom = $Number | "(", Expr, ")" ;
+        CallSuffix = "(", ")" ;
         """;
 
     // spec: RDPG-CONFORM-004(1), RDPG-CONFORM-004(3), RDPG-CONTRACT-003(1), RDPG-CONTRACT-002

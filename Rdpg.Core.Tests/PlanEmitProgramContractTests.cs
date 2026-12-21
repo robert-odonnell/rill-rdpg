@@ -20,21 +20,19 @@ public sealed class PlanEmitProgramContractTests
           }
         }
 
-        @ll
+        Start @start = Dispatch, Expr ;
+        Dispatch = $A | $B ;
+        Expr @op(Expr) = Atom ;
+
+        @operators Expr
         {
-          Start @start = Dispatch, Expr ;
-          Dispatch = $A | $B ;
-          Expr @op = ;
+          @level p10 { @left: "+"; }
+          @level p20 { @left: "*"; }
+          @level p30 { @suffix: CallSuffix @virtual @guard { @sequence("(", ")") }; }
         }
 
-        @op Expr
-        {
-          Atom @atom = $Number | "(", Expr, ")" ;
-          CallSuffix = "(", ")" ;
-          @left 10: "+";
-          @left 20: "*";
-          @suffix 30: CallSuffix @virtual @guard { @sequence("(", ")") };
-        }
+        Atom = $Number | "(", Expr, ")" ;
+        CallSuffix = "(", ")" ;
         """;
 
     private const string OptionalGrammar = """
@@ -48,11 +46,8 @@ public sealed class PlanEmitProgramContractTests
           }
         }
 
-        @ll
-        {
-          Start @start = [$A], List ;
-          List = $B, { ",", $B } ;
-        }
+        Start @start = [$A], List ;
+        List = $B, { ",", $B } ;
         """;
 
     [SnapshotGuardFact]

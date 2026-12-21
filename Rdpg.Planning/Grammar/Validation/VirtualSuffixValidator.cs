@@ -17,10 +17,6 @@ public sealed class VirtualSuffixValidator : IGrammarValidator
                     {
                         diags.Error(suffix.Span, "OP_SUFFIX_RULE", "Token suffix is missing a valid suffix rule.");
                     }
-                    else if (grammarModel.Rules[suffix.SuffixRule.Value].Scope != RuleScope.OPLocal)
-                    {
-                        diags.Error(suffix.Span, "OP_SUFFIX_RULE", "Token suffix rule must be OP-local.");
-                    }
                 }
                 else if (suffix.Kind == SuffixKind.Virtual)
                 {

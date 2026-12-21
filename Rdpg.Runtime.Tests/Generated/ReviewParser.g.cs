@@ -744,7 +744,7 @@ partial class ReviewParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
         else
         {
-            Parse_Expr_Atom();
+            Parse_Atom();
         }
 
         for (;;)
@@ -781,7 +781,7 @@ partial class ReviewParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                     EnterAt(mark, NodeKind.Expr);
                     switch (suffixIndex)
                     {
-                        case 0: Parse_Expr_Call(); break;
+                        case 0: Parse_Call(); break;
                         default: break;
                     }
                     Exit(NodeKind.Expr);
@@ -813,14 +813,14 @@ partial class ReviewParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         }
     }
 
-    private void Parse_Expr_Atom()
+    public void Parse_Atom()
     {
         Enter(NodeKind.Atom);
         Expect(TokenKind.A);
         Exit(NodeKind.Atom);
     }
 
-    private void Parse_Expr_Call()
+    public void Parse_Call()
     {
         Enter(NodeKind.Call);
         Expect(TokenKind.LeftParen);

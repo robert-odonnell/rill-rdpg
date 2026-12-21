@@ -105,12 +105,9 @@ public sealed class ControlFlowEmissionTests
               }
             }
 
-            @ll
-            {
-              Start @start @recover($EndOfInput)
-                = { Item }@loop, $EndOfInput;
-              Item @recover("b", $EndOfInput) = "a";
-            }
+            Start @start @recover($EndOfInput)
+              = { Item }@loop, $EndOfInput;
+            Item @recover("b", $EndOfInput) = "a";
             """;
 
         var parser = TestPipelineHelpers.GenerateParserProgramCSharp(grammar);
@@ -141,11 +138,8 @@ public sealed class ControlFlowEmissionTests
               }
             }
 
-            @ll
-            {
-              Start @start = "{", { Item }@loop, "}", $EndOfInput;
-              Item @recover("}") = "a";
-            }
+            Start @start = "{", { Item }@loop, "}", $EndOfInput;
+            Item @recover("}") = "a";
             """;
 
         var (model, plan, _, interner) =

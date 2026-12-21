@@ -89,8 +89,13 @@ public class ReachabilityOptimizer
                     for (var i = 0; i < plan.SuffixOps.Count; i++)
                     {
                         var suffix = plan.SuffixOps[i];
-                        if (suffix.Kind != SuffixKind.Virtual)
+                        if (suffix.Kind == SuffixKind.Token)
                         {
+                            // A token suffix's rule is a shared top-level rule that only the plan calls.
+                            if (suffix.SuffixRule.Value >= 0 && suffix.SuffixRule.Value < grammarModel.Rules.Count)
+                            {
+                                queue.Enqueue(suffix.SuffixRule.Value);
+                            }
                             continue;
                         }
 

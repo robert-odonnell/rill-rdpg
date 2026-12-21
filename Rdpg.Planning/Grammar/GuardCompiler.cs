@@ -286,6 +286,17 @@ public sealed class GuardCompiler
             }
 
             var internedTextId = compiler.interner.Intern(text);
+            // A `@pattern` rule becomes a pattern of the entry whose guard names it.
+            if (!compiler.sym.PatternByName.ContainsKey((specId, internedTextId))
+                && compiler.sym.RuleDeclByName.TryGetValue(internedTextId, out var decl)
+                && decl.Attrs.Any(attr => attr.Name == AstAttrName.Pattern)
+                && compiler.sym.GlobalRuleByName.TryGetValue(internedTextId, out var ruleId))
+            {
+                var created = new PatternId(compiler.grammarModel.Patterns.Count);
+                compiler.grammarModel.Patterns.Add(new(created, internedTextId, specId, ruleId, decl.Span));
+                compiler.sym.PatternByName[(specId, internedTextId)] = created;
+            }
+
             var pid = compiler.resolver.ResolvePattern(specId, internedTextId, patternRef.Span);
             args.Add(new(GuardArgKind.Pattern, pid.Value));
         }

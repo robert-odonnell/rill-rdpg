@@ -7,7 +7,4 @@
   }
 }
 
-@ll
-{
-  Start @start = "a", ["b"];
-}
+Start @start = "a", ["b"];

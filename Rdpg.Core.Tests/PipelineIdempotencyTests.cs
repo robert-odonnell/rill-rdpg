@@ -18,10 +18,7 @@ public sealed class PipelineIdempotencyTests
           }
         }
 
-        @ll
-        {
-          Start @start = $A | $B;
-        }
+        Start @start = $A | $B;
         """;
 
     // spec: RDPG-ANALYSIS-002(2), RDPG-CONFORM-002(1), RDPG-CONFORM-002(3)

@@ -12,17 +12,15 @@ public sealed class GrammarDiagnosticTests
           Words { Word: Word; }
           Marks { "!": Bang; "?": Query; "+": Plus; "-": Minus; }
         }
-        @ll {
-          Program @start = Action, $EndOfInput ;
-          Action = Probe | Bad | "?", Required | "+", Separator, $Word | "-", Choice ;
-          Probe @guard { @try(Trial) } = $Word ;
-          Trial @reject(101, "Only in a probe") = $Word ;
-          Bad @reject(102, "Unexpected {0}.") = "!", $Word ;
-          Required @expected(103, "Word expected.") = $Word ;
-          Separator = "-" | Missing ;
-          Missing @virtual @reject(104, "'-' expected.") @guard { @any($Word) } = ;
-          Choice @expected(105, "Sign expected.") = "+" | "-" ;
-        }
+        Program @start = Action, $EndOfInput ;
+        Action = Probe | Bad | "?", Required | "+", Separator, $Word | "-", Choice ;
+        Probe @guard { @try(Trial) } = $Word ;
+        Trial @reject(101, "Only in a probe") = $Word ;
+        Bad @reject(102, "Unexpected {0}.") = "!", $Word ;
+        Required @expected(103, "Word expected.") = $Word ;
+        Separator = "-" | Missing ;
+        Missing @virtual @reject(104, "'-' expected.") @guard { @any($Word) } = ;
+        Choice @expected(105, "Sign expected.") = "+" | "-" ;
         @lexer {
           @mode Default {
             @trivia { Blank = ' ', { ' ' } ; }

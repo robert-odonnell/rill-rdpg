@@ -20,19 +20,19 @@ public sealed class GrammarExtensionConformanceTests
     public void TrialPrattClassifiesBeforeThresholdAndKeepsVirtualDeclarationOrder()
     {
         var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll {
-              Start @start = Tried | $D;
-              Tried @guard { @try(Wrapped) } = Wrapped;
-              Wrapped = $A, Expr;
-              Expr @op @first($B) = ;
+            Start @start = Tried | $D;
+            Tried @guard { @try(Wrapped) } = Wrapped;
+            Wrapped = $A, Expr;
+            Expr @op(Expr) @first($B) = Atom ;
+            @operators Expr
+            {
+              @level p10 { @suffix: First @virtual @guard { @any($C) }; }
+              @level p20 { @suffix: Second @virtual @guard { @any($C) }; }
             }
-            @op Expr {
-              @suffix 10: First @virtual @guard { @any($C) };
-              @suffix 20: Second @virtual @guard { @any($C) };
-              Atom @atom = $B;
-              First @pattern = $C;
-              Second @pattern = $C;
-            }
+
+            Atom = $B;
+            First @pattern = $C;
+            Second @pattern = $C;
             """);
         var trial = csharp[csharp.IndexOf("private bool GuardParse_Expr_bp", StringComparison.Ordinal)..];
         var first = trial.IndexOf("step = 2; bp = 10;", StringComparison.Ordinal);
@@ -47,12 +47,9 @@ public sealed class GrammarExtensionConformanceTests
     public void ASoftTokenIsTakenWhereverItsBaseTokenIs()
     {
         var (model, diagnostics, interner) = Analyze("""
-            @ll
-            {
-              Start @start = Alias | Name ;
-              Alias @ll(2) = "type", $A ;
-              Name = $Identifier, $B ;
-            }
+            Start @start = Alias | Name ;
+            Alias @ll(2) = "type", $A ;
+            Name = $Identifier, $B ;
             """);
 
         Assert.DoesNotContain(diagnostics.Items, d => d.Severity == DiagSeverity.Error);
@@ -76,11 +73,8 @@ public sealed class GrammarExtensionConformanceTests
     {
         // `type: B` is a Name, `type A` an Alias: only the second token tells.
         var (model, diagnostics, interner) = Analyze("""
-            @ll
-            {
-              Start @start = Choice ;
-              Choice @ll(2) = $Identifier, ":", $B | "type", $A ;
-            }
+            Start @start = Choice ;
+            Choice @ll(2) = $Identifier, ":", $B | "type", $A ;
             """,
             "@tokens { Special { EndOfInput: EndOfInput; } Main { Identifier: Identifier; A: A; B: B; \":\": Colon; } Words @soft($Identifier) { \"type\": TypeWord; } } ");
 
@@ -98,7 +92,7 @@ public sealed class GrammarExtensionConformanceTests
     public void ASoftGroupMustNameAToken()
     {
         var (_, diagnostics, _) = Analyze(
-            "@ll { Start @start = $A ; }",
+            "Start @start = $A ;",
             "@tokens { Special { EndOfInput: EndOfInput; } Main { A: A; } Words @soft(Start) { \"type\": TypeWord; } } ");
         Assert.Contains(diagnostics.Items, d => d.Code == "SOFT_BAD_ARG" && d.Severity == DiagSeverity.Error);
     }
@@ -108,12 +102,9 @@ public sealed class GrammarExtensionConformanceTests
     public void AGuardsTrialParseDecidesAsTheParserWould()
     {
         var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll
-            {
-              Start @start = Tried | $A, $D ;
-              Tried @guard { @try(Pair) } = Pair ;
-              Pair @ll(2) = $A, $B | $A, $C ;
-            }
+            Start @start = Tried | $A, $D ;
+            Tried @guard { @try(Pair) } = Pair ;
+            Pair @ll(2) = $A, $B | $A, $C ;
             """);
 
         // The trial copy of Pair's decision reads the second token from the
@@ -128,12 +119,9 @@ public sealed class GrammarExtensionConformanceTests
     public void AGuardReadsTokensThroughCursorsOnlyTheRuntimeMoves()
     {
         var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll
-            {
-              Start @start = Tried | $A, $D ;
-              Tried @guard @limit(8) { @try(Pair) } = Pair ;
-              Pair @ll(2) = $A, $B | $A, $C ;
-            }
+            Start @start = Tried | $A, $D ;
+            Tried @guard @limit(8) { @try(Pair) } = Pair ;
+            Pair @ll(2) = $A, $B | $A, $C ;
             """);
 
         Assert.Contains("var limitPos = global::System.Math.Min(outerLimit, GuardLimit(basePos, 8));", csharp, StringComparison.Ordinal);
@@ -146,10 +134,7 @@ public sealed class GrammarExtensionConformanceTests
     public void EveryLoopIterationMustConsumeInput()
     {
         var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
-            @ll
-            {
-              Start @start = { $A }@loop, { $B }@loop, $C ;
-            }
+            Start @start = { $A }@loop, { $B }@loop, $C ;
             """);
 
         // Each loop has its own mark, checked from the second iteration on.
@@ -164,17 +149,16 @@ public sealed class GrammarExtensionConformanceTests
     public void ARuleInsideAnOperatorBlockCanDeclareLookahead()
     {
         var (model, diagnostics, interner) = Analyze("""
-            @ll
+            Start @start = Expr ;
+            Expr @op(Expr) @first($A) = Atom ;
+
+            @operators Expr
             {
-              Start @start = Expr ;
-              Expr @op @first($A) = ;
+              @level p10 { @left: $D; }
             }
 
-            @op Expr
-            {
-              Atom @atom = Pair ;
-              Pair @ll(2) = $A, $B | $A, $C ;
-            }
+            Atom = Pair ;
+            Pair @ll(2) = $A, $B | $A, $C ;
             """);
 
         Assert.DoesNotContain(diagnostics.Items, d => d.Severity == DiagSeverity.Error);
@@ -186,19 +170,17 @@ public sealed class GrammarExtensionConformanceTests
     public void WhatFollowsAnOperatorRuleFollowsTheRulesItsTableCalls()
     {
         var (model, diagnostics, interner) = Analyze("""
-            @ll
+            Start @start = Expr, $D ;
+            Expr @op(Expr) @first($A) = Atom ;
+
+            @operators Expr
             {
-              Start @start = Expr, $D ;
-              Expr @op @first($A) = ;
+              @level p10 { @left: $B ; }
+              @level p20 { @suffix: $C -> Tail ; }
             }
 
-            @op Expr
-            {
-              @left 10: $B ;
-              @suffix 20: $C -> Tail ;
-              Atom @atom = $A ;
-              Tail = $C, $A ;
-            }
+            Atom = $A ;
+            Tail = $C, $A ;
             """);
 
         Assert.DoesNotContain(diagnostics.Items, d => d.Severity == DiagSeverity.Error);
@@ -219,7 +201,7 @@ public sealed class GrammarExtensionConformanceTests
     [InlineData("@reject(1, \"Bad.\") @expected(2, \"Expected.\")", "RULE_DIAGNOSTIC_DUPLICATE")]
     public void DiagnosticAttributesRequireOneCodeAndMessage(string attributes, string error)
     {
-        var (_, diagnostics, _) = Analyze($"@ll {{ Start @start {attributes} = $A ; }}");
+        var (_, diagnostics, _) = Analyze($"Start @start {attributes} = $A ;");
         Assert.Contains(diagnostics.Items, diagnostic => diagnostic.Code == error);
     }
 

@@ -19,10 +19,7 @@ public sealed class AnalysisHydrationTests
           }
         }
 
-        @ll
-        {
-          Start @start = $A, [$B];
-        }
+        Start @start = $A, [$B];
         """;
 
     // spec: RDPG-ANALYSIS-002(1), RDPG-ANALYSIS-002(2), RDPG-CONFORM-002(2)

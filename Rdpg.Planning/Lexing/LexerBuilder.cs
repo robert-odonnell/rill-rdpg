@@ -451,22 +451,12 @@ public sealed class LexerBuilder(IInterner interner, DiagSink diags)
         {
             switch (block)
             {
-                case AstLLBlock ll:
-                    guards.AddRange(ll.Rules.Select(rule => rule.Guard).OfType<AstGuard>());
+                case AstRuleDecl { Guard: { } ruleGuard }:
+                    guards.Add(ruleGuard);
                     break;
-                case AstOPBlock op:
-                    foreach (var item in op.Items)
-                    {
-                        if (item is AstOPRuleDeclItem { RuleDecl.Guard: { } ruleGuard })
-                        {
-                            guards.Add(ruleGuard);
-                        }
-                        else if (item is AstOPPrecDeclItem prec)
-                        {
-                            guards.AddRange(prec.PrecDecl.Operators.Select(op => op.Guard).OfType<AstGuard>());
-                        }
-                    }
-
+                case AstOperatorsBlock table:
+                    guards.AddRange(table.Levels.SelectMany(level => level.Decls)
+                        .SelectMany(decl => decl.Operators).Select(op => op.Guard).OfType<AstGuard>());
                     break;
             }
         }

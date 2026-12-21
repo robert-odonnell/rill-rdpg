@@ -14,67 +14,71 @@ public sealed class PrattProcessor(
 {
     private readonly GuardCompiler guardCompiler = new(ast, sym, resolver, interner, diags, grammarModel);
 
-    public void LowerOPBlocks()
+    // RDPG-GRAMMAR-016: each `@op(Table)` entry is planned as a Pratt table of its
+    // own: the levels it selects, at the binding powers the table gives them,
+    // less what it excepts, with its own productions for the suffixes it names.
+    public void LowerOperatorEntries()
     {
-        foreach (var block in ast.Blocks)
+        foreach (var (specId, (entry, table)) in sym.EntryBySpec.OrderBy(pair => pair.Key.Value))
         {
-            if (block is not AstOPBlock ob)
+            if (!sym.GlobalRuleByName.TryGetValue(entry.Name.TextId, out var targetRule) || table is null)
             {
                 continue;
             }
 
-            var specId = sym.OPSpecForBlock[ob.NodeId];
-            var targetNameTextId = ob.TargetRuleName.TextId;
-
-            if (!sym.GlobalRuleByName.TryGetValue(targetNameTextId, out var targetRule))
+            var atomRule = ResolveAtom(entry);
+            if (atomRule.Value < 0 || !TrySelectLevels(entry, table, out var low, out var high))
             {
-                diags.Error(ob.Span, "OP_NO_TARGET", $"@op target rule '{interner.Get(targetNameTextId)}' is not declared in @ll.");
                 continue;
             }
+
+            var excepted = ReadExcepted(entry);
+            var replaced = ReadSuffixProductions(entry);
 
             var prefixOps = new List<PrattOp>();
             var infixOps = new List<PrattOp>();
             var postfixOps = new List<PrattOp>();
             var suffixOps = new List<PrattSuffix>();
 
-            RuleId atomRule = default;
-            var hasAtom = false;
-
-            DiscoverPatternsAndAtomRule(ob, specId);
-
-            if (sym.AtomRuleByOPSpec.TryGetValue(specId, out var ar))
+            for (var levelIndex = low; levelIndex <= high; levelIndex++)
             {
-                atomRule = ar;
-                hasAtom = true;
-            }
-
-            foreach (var item in ob.Items)
-            {
-                if (item is not AstOPPrecDeclItem precItem)
+                var prec = OperatorTablesCollector.BindingPower(levelIndex);
+                foreach (var pd in table.Levels[levelIndex].Decls)
                 {
-                    continue;
-                }
-
-                var pd = precItem.PrecDecl;
-                var prec = (int)pd.Precedence.Value;
-
-                foreach (var op in pd.Operators)
-                {
-                    var infixBefore = infixOps.Count;
-                    LowerOneOperator(op, pd.Fixity, prec, specId, prefixOps, infixOps, postfixOps, suffixOps);
-                    if (pd.Over > 0)
+                    var over = ResolveOver(pd, table);
+                    foreach (var op in pd.Operators)
                     {
-                        for (var added = infixBefore; added < infixOps.Count; added++)
+                        if (IsExcepted(op, pd.Fixity, excepted))
                         {
-                            infixOps[added] = infixOps[added] with { Over = pd.Over };
+                            continue;
+                        }
+
+                        var infixBefore = infixOps.Count;
+                        LowerOneOperator(op, pd.Fixity, prec, specId, replaced, prefixOps, infixOps, postfixOps, suffixOps);
+                        if (over > 0)
+                        {
+                            for (var added = infixBefore; added < infixOps.Count; added++)
+                            {
+                                infixOps[added] = infixOps[added] with { Over = over };
+                            }
                         }
                     }
                 }
             }
 
-            if (!hasAtom)
+            foreach (var (arg, _) in excepted.Where(pair => !pair.Value.Used))
             {
-                diags.Error(ob.Span, "OP_NO_ATOM", $"@op '{interner.Get(targetNameTextId)}' is missing an Atom @atom rule.");
+                diags.Error(arg.Span, "OP_EXCEPT_UNKNOWN", "@except names no operator the entry selects from its table.");
+            }
+
+            foreach (var (_, map) in replaced.Where(pair => !pair.Value.Used))
+            {
+                diags.Error(map.Arg.Span, "OP_SUFFIX_UNKNOWN", "@suffix names a token that is no token suffix the entry selects from its table.");
+            }
+
+            if (prefixOps.Count + infixOps.Count + postfixOps.Count + suffixOps.Count == 0)
+            {
+                diags.Error(entry.Name.Span, "OP_EMPTY_SELECTION", "The entry selects no operator from its table.");
             }
 
             grammarModel.PrattPlans.Add(new(
@@ -89,59 +93,240 @@ public sealed class PrattProcessor(
         }
     }
 
-    private void DiscoverPatternsAndAtomRule(AstOPBlock ob, OPSpecId specId)
+    // The entry's right-hand side is one rule: the operand its table reads.
+    private RuleId ResolveAtom(AstRuleDecl entry)
     {
-        foreach (var item in ob.Items)
+        if (entry.RhsExpr is { Alts: [{ Items: [AstRefPrimary { Ref: AstRuleRef atomRef }] }] })
         {
-            if (item is not AstOPRuleDeclItem ruleItem)
+            // An unknown operand is reported by the resolver; the entry is then not planned.
+            var known = sym.GlobalRuleByName.ContainsKey(StripHash(atomRef.Identifier.TextId));
+            var atom = resolver.ResolveRuleGlobal(atomRef.Identifier.TextId, atomRef.Span);
+            return known ? atom : new(-1);
+        }
+
+        diags.Error(entry.Span, "OP_ENTRY_ATOM", $"The entry '{interner.Get(entry.Name.TextId)}' names one rule as its operand: Entry @op(Table) = Operand ;");
+        return new(-1);
+    }
+
+    private int StripHash(int textId)
+    {
+        var text = interner.Get(textId);
+        return text.StartsWith('#') ? interner.Intern(text[1..]) : textId;
+    }
+
+    // `@attach(level)` begins the selection at that level and `@below(level)` ends
+    // it before that level; otherwise the entry has the whole table.
+    private bool TrySelectLevels(AstRuleDecl entry, AstOperatorsBlock table, out int low, out int high)
+    {
+        low = 0;
+        high = table.Levels.Count - 1;
+        if (LevelArg(entry, AstAttrName.Attach, table) is { } attach)
+        {
+            low = attach;
+        }
+
+        if (LevelArg(entry, AstAttrName.Below, table) is { } below)
+        {
+            high = below - 1;
+        }
+
+        if (low > high)
+        {
+            diags.Error(entry.Name.Span, "BELOW_NOT_TIGHTER", "@below names a level no tighter than the one @attach names, so the entry selects no level.");
+            return false;
+        }
+
+        return true;
+    }
+
+    private int? LevelArg(AstRuleDecl entry, AstAttrName name, AstOperatorsBlock table)
+    {
+        var attrs = entry.Attrs.Where(attr => attr.Name == name).ToList();
+        if (attrs.Count == 0)
+        {
+            return null;
+        }
+
+        if (name == AstAttrName.Below && attrs.Count > 1)
+        {
+            diags.Error(attrs[1].Span, "BELOW_DUPLICATE", "An entry takes at most one @below.");
+        }
+
+        if (attrs[0].Args is not [AstRefAttrArg { Ref: AstRuleRef { Identifier: var level } }])
+        {
+            if (name == AstAttrName.Below)
             {
-                continue;
+                diags.Error(attrs[0].Span, "BELOW_ARG", "@below takes one argument: the name of a level of the entry's table.");
             }
 
-            var rd = ruleItem.RuleDecl;
-            var isPattern = HasAttr(rd, AstAttrName.Pattern);
-            var isAtom = HasAttr(rd, AstAttrName.Atom);
+            return null;
+        }
 
-            var nameTextId = rd.Name.TextId;
-
-            if (!sym.OPLocalRuleByName.TryGetValue((specId, nameTextId), out var ruleId))
+        if (!sym.LevelByName.TryGetValue(level.TextId, out var found))
+        {
+            if (name == AstAttrName.Below)
             {
-                continue;
+                diags.Error(level.Span, "LEVEL_UNKNOWN", $"No @operators table declares the level '{interner.Get(level.TextId)}'.");
             }
 
-            if (isPattern)
+            return null;
+        }
+
+        if (!ReferenceEquals(found.Table, table))
+        {
+            diags.Error(level.Span, "LEVEL_NOT_IN_TABLE", $"The level '{interner.Get(level.TextId)}' is not a level of the entry's table '{interner.Get(table.Name.TextId)}'.");
+            return null;
+        }
+
+        return found.Index;
+    }
+
+    private int ResolveOver(AstOPPrecDecl pd, AstOperatorsBlock table)
+    {
+        if (pd.Over is not { } over)
+        {
+            return 0;
+        }
+
+        if (sym.LevelByName.TryGetValue(over.TextId, out var found) && ReferenceEquals(found.Table, table))
+        {
+            return OperatorTablesCollector.BindingPower(found.Index);
+        }
+
+        diags.Error(over.Span, "LEVEL_NOT_IN_TABLE", $"@over names '{interner.Get(over.TextId)}', which is not a level of this table.");
+        return 0;
+    }
+
+    private sealed class Use(AstSuffixMapAttrArg? arg = null)
+    {
+        public bool Used { get; set; }
+        public AstSuffixMapAttrArg Arg { get; } = arg!;
+    }
+
+    // `@except(...)`: tokens and suffix rule names, each of which must name an
+    // operator the entry selects.
+    private Dictionary<AstAttrArg, Use> ReadExcepted(AstRuleDecl entry)
+    {
+        var excepted = new Dictionary<AstAttrArg, Use>();
+        foreach (var attr in entry.Attrs.Where(attr => attr.Name == AstAttrName.Except))
+        {
+            if (attr.Args.Count == 0)
             {
-                if (!sym.PatternByName.TryGetValue((specId, nameTextId), out var pid))
+                diags.Error(attr.Span, "EXCEPT_ARG", "@except names at least one operator token or suffix rule.");
+            }
+
+            foreach (var arg in attr.Args)
+            {
+                if (arg is AstRefAttrArg { Ref: AstTokenRef or AstStringRef or AstRuleRef } or AstStringAttrArg)
                 {
-                    pid = new(grammarModel.Patterns.Count);
-                    grammarModel.Patterns.Add(new(pid, nameTextId, specId, ruleId, rd.Span));
-                    sym.PatternByName[(specId, nameTextId)] = pid;
+                    excepted[arg] = new Use();
                 }
-                else if (pid.Value >= 0 && pid.Value < grammarModel.Patterns.Count)
+                else
                 {
-                    var existing = grammarModel.Patterns[pid.Value];
-                    if (existing.BackingRule.Value < 0)
-                    {
-                        grammarModel.Patterns.Set(pid.Value, existing with { BackingRule = ruleId });
-                    }
-                }
-            }
-
-            if (isAtom)
-            {
-                if (!sym.AtomRuleByOPSpec.TryAdd(specId, ruleId))
-                {
-                    diags.Error(rd.Span, "OP_MULTI_ATOM", "Multiple rules tagged @atom in the same @op block.");
+                    diags.Error(arg.Span, "EXCEPT_ARG", "@except names an operator token ($name or \"literal\") or a suffix rule.");
                 }
             }
         }
+
+        return excepted;
     }
+
+    private bool IsExcepted(AstOPOperator op, AstOPFixity fixity, Dictionary<AstAttrArg, Use> excepted)
+    {
+        var hit = false;
+        foreach (var (arg, use) in excepted)
+        {
+            var matches = arg switch
+            {
+                AstRefAttrArg { Ref: AstRuleRef rule } => fixity == AstOPFixity.Suffix && SameName(rule.Identifier.TextId, op.IsVirtual ? op.Ref : op.SuffixRuleRef),
+                AstRefAttrArg { Ref: var reference } => !(fixity == AstOPFixity.Suffix && op.IsVirtual) && SameToken(reference, op.Ref),
+                AstStringAttrArg literal => !(fixity == AstOPFixity.Suffix && op.IsVirtual) && op.Ref is AstStringRef opLiteral && opLiteral.Literal.TextId == literal.Value.TextId,
+                _ => false,
+            };
+            if (matches)
+            {
+                use.Used = true;
+                hit = true;
+            }
+        }
+
+        return hit;
+    }
+
+    // `@suffix("tok" -> Rule, ...)`: the entry's own production for a token suffix.
+    private Dictionary<TokenId, Use> ReadSuffixProductions(AstRuleDecl entry)
+    {
+        var replaced = new Dictionary<TokenId, Use>();
+        foreach (var attr in entry.Attrs.Where(attr => attr.Name == AstAttrName.Suffix))
+        {
+            if (attr.Args.Count == 0)
+            {
+                diags.Error(attr.Span, "SUFFIX_ARG", "@suffix maps at least one token suffix to a rule: @suffix(\"?\" -> Rule).");
+            }
+
+            foreach (var arg in attr.Args)
+            {
+                if (arg is not AstSuffixMapAttrArg { Rule: AstRuleRef } map)
+                {
+                    diags.Error(arg.Span, "SUFFIX_ARG", "@suffix maps a token to a rule: @suffix(\"?\" -> Rule).");
+                    continue;
+                }
+
+                var token = ResolveToken(map.Token);
+                if (token.Value < 0)
+                {
+                    continue;
+                }
+
+                if (!replaced.TryAdd(token, new Use(map)))
+                {
+                    diags.Error(map.Span, "SUFFIX_DUPLICATE", "@suffix gives one production for each token suffix.");
+                }
+            }
+        }
+
+        return replaced;
+    }
+
+    private TokenId ResolveToken(AstRef reference) => reference switch
+    {
+        AstTokenRef tokenRef => resolver.ResolveTokenByName(tokenRef.Identifier.TextId, tokenRef.Span),
+        AstStringRef stringRef => resolver.ResolveTokenByLiteral(stringRef.Literal.TextId, stringRef.Span),
+        _ => ReportBadToken(reference),
+    };
+
+    private TokenId ReportBadToken(AstRef reference)
+    {
+        diags.Error(reference.Span, "SUFFIX_ARG", "A token suffix is named by its token ($name or \"literal\").");
+        return new(-1);
+    }
+
+    private bool SameName(int textId, AstRef? reference) => reference switch
+    {
+        AstRuleRef rule => Stripped(rule.Identifier.TextId) == Stripped(textId),
+        AstPatternRef pattern => Stripped(pattern.Identifier.TextId) == Stripped(textId),
+        _ => false,
+    };
+
+    private string Stripped(int textId)
+    {
+        var text = interner.Get(textId);
+        return text.Length > 0 && text[0] is '$' or '#' or '%' ? text[1..] : text;
+    }
+
+    private bool SameToken(AstRef a, AstRef b) => (a, b) switch
+    {
+        (AstTokenRef x, AstTokenRef y) => x.Identifier.TextId == y.Identifier.TextId,
+        (AstStringRef x, AstStringRef y) => x.Literal.TextId == y.Literal.TextId,
+        _ => false,
+    };
 
     private void LowerOneOperator(
         AstOPOperator op,
         AstOPFixity fixity,
         int prec,
         OPSpecId specId,
+        Dictionary<TokenId, Use> replaced,
         List<PrattOp> prefixOps,
         List<PrattOp> infixOps,
         List<PrattOp> postfixOps,
@@ -231,7 +416,7 @@ public sealed class PrattProcessor(
         {
             if (op.SuffixRuleRef is null)
             {
-                diags.Error(op.Span, "OP_SUFFIX_RULE", "Token suffixes must map to an OP-local rule via 'tok -> Rule'.");
+                diags.Error(op.Span, "OP_SUFFIX_RULE", "A token suffix maps its token to a rule: 'tok -> Rule'.");
                 return;
             }
 
@@ -249,22 +434,23 @@ public sealed class PrattProcessor(
                     return;
             }
 
-            if (op.SuffixRuleRef is not AstRuleRef suffixRuleRef)
+            // The entry may give the suffix its own production (`@suffix(tok -> Rule)`).
+            var suffixRef = op.SuffixRuleRef;
+            if (suffixTok.Value >= 0 && replaced.TryGetValue(suffixTok, out var replacement))
             {
-                diags.Error(op.SuffixRuleRef.Span, "OP_SUFFIX_RULE", "Suffix rule references must be identifiers (rule names).");
+                replacement.Used = true;
+                suffixRef = replacement.Arg.Rule;
+            }
+
+            if (suffixRef is not AstRuleRef suffixRuleRef)
+            {
+                diags.Error(suffixRef.Span, "OP_SUFFIX_RULE", "Suffix rule references must be identifiers (rule names).");
                 return;
             }
 
-            var suffixNameTextId = suffixRuleRef.Identifier.TextId;
-            var suffixNameText = interner.Get(suffixNameTextId);
-            var stripped = suffixNameText.Length > 0 && (suffixNameText[0] == '$' || suffixNameText[0] == '#' || suffixNameText[0] == '%')
-                ? suffixNameText[1..]
-                : suffixNameText;
-            var strippedTextId = interner.Intern(stripped);
-
-            if (!sym.OPLocalRuleByName.TryGetValue((specId, strippedTextId), out var suffixRule))
+            var suffixRule = resolver.ResolveRuleGlobal(suffixRuleRef.Identifier.TextId, suffixRuleRef.Span);
+            if (suffixRule.Value < 0)
             {
-                diags.Error(suffixRuleRef.Span, "OP_SUFFIX_RULE", $"Unknown OP-local suffix rule '{stripped}'.");
                 return;
             }
 
@@ -305,22 +491,8 @@ public sealed class PrattProcessor(
 
     private RuleId TryResolvePatternRule(OPSpecId specId, int nameTextId)
     {
-        if (sym.OPLocalRuleByName.TryGetValue((specId, nameTextId), out var local))
-        {
-            return local;
-        }
-
-        var name = interner.Get(nameTextId);
-        if (name.EndsWith("Call", StringComparison.Ordinal))
-        {
-            var callSuffixId = interner.Intern("CallSuffix");
-            if (sym.OPLocalRuleByName.TryGetValue((specId, callSuffixId), out var callSuffix))
-            {
-                return callSuffix;
-            }
-        }
-
-        return new(-1);
+        // A virtual suffix is parsed by the rule of its name.
+        return sym.GlobalRuleByName.TryGetValue(nameTextId, out var rule) ? rule : new(-1);
     }
 
     private static bool HasAttr(in AstRuleDecl rd, AstAttrName name)

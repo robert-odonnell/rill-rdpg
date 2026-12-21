@@ -9,7 +9,6 @@ public class GrammarValidator
     [
         new RepeatBodyValidator(),
         new StartRuleValidator(),
-        new OPBlockValidator(),
         new VirtualSuffixValidator(),
         new LevelRuleValidator()
     ];

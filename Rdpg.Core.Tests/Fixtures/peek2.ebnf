@@ -10,11 +10,8 @@
     }
   }
 
-  @ll
-  {
-    Start @start = Expr ;
+  Start @start = Expr ;
     Expr @ll(2)
       = $Identifier, "(", ")"
       | $Identifier, "[", "]"
       ;
-  }

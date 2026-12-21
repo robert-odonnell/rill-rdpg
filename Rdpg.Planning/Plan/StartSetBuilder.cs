@@ -28,6 +28,32 @@ public sealed class StartSetBuilder
                 map[policy.Rule.Value] = tokens;
             }
         }
+        // An operator entry has no productions of its own: it begins with what
+        // its FIRST set holds, its operand's starts and the prefix operators it
+        // selects (RDPG-GRAMMAR-016(5)).
+        foreach (var plan in lp.PrattPlans)
+        {
+            var target = plan.TargetRule.Value;
+            if (map.ContainsKey(target) || target < 0 || target >= lp.First.Count)
+            {
+                continue;
+            }
+
+            var tokens = new List<TokenId>();
+            for (var token = 0; token < lp.Tokens.Count; token++)
+            {
+                if (lp.First[target].Contains(token))
+                {
+                    tokens.Add(new(token));
+                }
+            }
+
+            if (tokens.Count > 0)
+            {
+                map[target] = tokens;
+            }
+        }
+
         return map;
     }
 

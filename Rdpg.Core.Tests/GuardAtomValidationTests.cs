@@ -22,19 +22,17 @@ public sealed class GuardAtomValidationTests
               }
             }
 
-            @ll
+            Expr @op(Expr) = Atom ;
+            Start @start = Expr;
+
+            @operators Expr
             {
-              Expr @op = ;
-              Start @start = Expr;
+              @level p10 { @suffix: Call @virtual @guard { @any(%Pat) }; }
             }
 
-            @op Expr
-            {
-              @suffix 10: Call @virtual @guard { @any(%Pat) };
-              Call = $Plus;
-              Pat @pattern = ;
-              Atom @atom = ;
-            }
+            Call = $Plus;
+            Pat @pattern = ;
+            Atom = ;
             """;
 
         var diags = ParseAndLower(source);
@@ -55,19 +53,17 @@ public sealed class GuardAtomValidationTests
               }
             }
 
-            @ll
+            Expr @op(Expr) = Atom ;
+            Start @start = Expr;
+
+            @operators Expr
             {
-              Expr @op = ;
-              Start @start = Expr;
+              @level p10 { @suffix: Call @virtual @guard { @sequence(Pat) }; }
             }
 
-            @op Expr
-            {
-              @suffix 10: Call @virtual @guard { @sequence(Pat) };
-              Call = $Plus;
-              Pat @pattern = ;
-              Atom @atom = ;
-            }
+            Call = $Plus;
+            Pat @pattern = ;
+            Atom = ;
             """;
 
         var diags = ParseAndLower(source);
@@ -88,19 +84,17 @@ public sealed class GuardAtomValidationTests
               }
             }
 
-            @ll
+            Expr @op(Expr) = Atom ;
+            Start @start = Expr;
+
+            @operators Expr
             {
-              Expr @op = ;
-              Start @start = Expr;
+              @level p10 { @suffix: Call @virtual @guard { @try(%Pat, $A) }; }
             }
 
-            @op Expr
-            {
-              @suffix 10: Call @virtual @guard { @try(%Pat, $A) };
-              Call = $Plus;
-              Pat @pattern = ;
-              Atom @atom = ;
-            }
+            Call = $Plus;
+            Pat @pattern = ;
+            Atom = ;
             """;
 
         var diags = ParseAndLower(source);
@@ -124,18 +118,16 @@ public sealed class GuardAtomValidationTests
               }
             }
 
-            @ll
+            Expr @op(Expr) = Atom ;
+            Start @start = Expr;
+
+            @operators Expr
             {
-              Expr @op = ;
-              Start @start = Expr;
+              @level p10 { @suffix: Call @virtual @guard { @any($A, "b") && @sequence($A, $B) }; }
             }
 
-            @op Expr
-            {
-              @suffix 10: Call @virtual @guard { @any($A, "b") && @sequence($A, $B) };
-              Call = $Plus;
-              Atom @atom = ;
-            }
+            Call = $Plus;
+            Atom = ;
             """;
 
         var diags = ParseAndLower(source);
@@ -157,17 +149,15 @@ public sealed class GuardAtomValidationTests
               }
             }
 
-            @ll
+            Expr @op(Expr) = Atom ;
+            Start @start = Expr;
+
+            @operators Expr
             {
-              Expr @op = ;
-              Start @start = Expr;
+              @level p10 { @left: $Plus @guard { @any($A) }; }
             }
 
-            @op Expr
-            {
-              @left 10: $Plus @guard { @any($A) };
-              Atom @atom = $A;
-            }
+            Atom = $A;
             """;
 
         var diags = ParseAndLower(source);
@@ -188,18 +178,16 @@ public sealed class GuardAtomValidationTests
               }
             }
 
-            @ll
+            Expr @op(Expr) = Atom ;
+            Start @start = Expr;
+
+            @operators Expr
             {
-              Expr @op = ;
-              Start @start = Expr;
+              @level p10 { @suffix: Call @virtual @guard { @split(unknown, @any($Lt)) }; }
             }
 
-            @op Expr
-            {
-              @suffix 10: Call @virtual @guard { @split(unknown, @any($Lt)) };
-              Call = $Plus;
-              Atom @atom = ;
-            }
+            Call = $Plus;
+            Atom = ;
             """;
 
         var diags = ParseAndLower(source);

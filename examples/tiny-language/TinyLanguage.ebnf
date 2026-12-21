@@ -36,25 +36,20 @@
   }
 }
 
-@ll
+Program @start = { Statement }, $EndOfInput ;
+Statement = Let | Print ;
+Let = "let", $Name, "=", Expr, ";" ;
+Print = "print", Expr, ";" ;
+Expr @op(Expr) = Atom ;
+
+@operators Expr
 {
-  Program @start = { Statement }, $EndOfInput ;
-  Statement = Let | Print ;
-  Let = "let", $Name, "=", Expr, ";" ;
-  Print = "print", Expr, ";" ;
-  Expr @op = ;
+  @level p10 { @left: "+"; @left: "-"; }
+  @level p20 { @left: "*"; @left: "/"; }
+  @level p30 { @prefix: "-"; }
 }
 
-@op Expr
-{
-  @left 10: "+";
-  @left 10: "-";
-  @left 20: "*";
-  @left 20: "/";
-  @prefix 30: "-";
-
-  Atom @atom = $Number | $Name | "(", Expr, ")" ;
-}
+Atom = $Number | $Name | "(", Expr, ")" ;
 
 @lexer
 {

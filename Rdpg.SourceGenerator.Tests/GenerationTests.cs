@@ -74,7 +74,8 @@ public sealed class GenerationTests
         var api = parser.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Select(method => method.Name)
             .Order(StringComparer.Ordinal);
-        Assert.Equal(["Parse", "Parse_Expr", "Parse_Let", "Parse_Print", "Parse_Program", "Parse_Statement"], api);
+        // Every rule is a grammar rule, the operand of an operator entry included.
+        Assert.Equal(["Parse", "Parse_Atom", "Parse_Expr", "Parse_Let", "Parse_Print", "Parse_Program", "Parse_Statement"], api);
     }
 
     // spec: RDPG-CONTRACT-010(7)

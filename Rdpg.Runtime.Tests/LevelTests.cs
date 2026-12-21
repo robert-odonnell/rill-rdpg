@@ -4,8 +4,8 @@ using Xunit;
 namespace Rdpg.Runtime.Tests;
 
 // level-runtime.ebnf: rules attached to a named binding level (`@attach`), the
-// rule that reports where one is passed over (`@reject`), and a table entered at
-// a level of its own (`@leveled @attach(name)`).
+// rule that reports where one is passed over (`@reject`), and an entry of a
+// leveled table entered at a level of its own (`@op(Table) @attach(name)`).
 public sealed class LevelTests
 {
     // ---- where a level rule stands ----------------------------------------
@@ -29,7 +29,7 @@ public sealed class LevelTests
     [InlineData("Fn LeftBrace RightBrace", "(Start (Statement (Atom (Lift Fn LeftBrace RightBrace))) EndOfInput)")]
     // A table that is the whole operand of another reads it at the other's floor.
     [InlineData("LeftBracket YieldWord A RightBracket",
-        "(Start (Statement (Atom LeftBracket (WrapAtom (UnaryAtom (Primary (Atom (Yield YieldWord (Atom A)))))) RightBracket)) EndOfInput)")]
+        "(Start (Statement (Atom LeftBracket (Primary (Atom (Yield YieldWord (Atom A)))) RightBracket)) EndOfInput)")]
     public void ALevelRuleStandsWhereItsOperandIsReadNoTighterThanItsLevel(string input, string tree)
     {
         var run = Parse(input);
@@ -46,7 +46,7 @@ public sealed class LevelTests
     [InlineData("A Star Fn LeftBrace RightBrace", "(Start (Statement (Expr (Atom A) Star (Atom Fn))) !LeftBrace !RightBrace EndOfInput)", 6)]
     [InlineData("Minus Fn LeftBrace RightBrace", "(Start (Statement (Expr Minus (Atom Fn))) !LeftBrace !RightBrace EndOfInput)", 4)]
     [InlineData("Hash Fn LeftBrace RightBrace",
-        "(Start (Statement (UnaryCase Hash (UnaryAtom (Primary (Atom Fn))))) !LeftBrace !RightBrace EndOfInput)", 4)]
+        "(Start (Statement (UnaryCase Hash (Primary (Atom Fn)))) !LeftBrace !RightBrace EndOfInput)", 4)]
     public void ALevelRuleIsPassedOverWhereItsOperandIsReadTighter(string input, string tree, int at)
     {
         var run = Parse(input);
@@ -76,7 +76,7 @@ public sealed class LevelTests
     // the word, which is reported there, and the form is read as written.
     [InlineData("A Plus AwaitWord A", 4, "(Start (Statement (Expr (Atom A) Plus (Atom (Waiting (Await AwaitWord (Atom A)))))) EndOfInput)")]
     [InlineData("Minus AwaitWord A", 2, "(Start (Statement (Expr Minus (Atom (Waiting (Await AwaitWord (Atom A)))))) EndOfInput)")]
-    [InlineData("Hash AwaitWord", 2, "(Start (Statement (UnaryCase Hash (UnaryAtom (Primary (Atom (Waiting (Await AwaitWord))))))) EndOfInput)")]
+    [InlineData("Hash AwaitWord", 2, "(Start (Statement (UnaryCase Hash (Primary (Atom (Waiting (Await AwaitWord)))))) EndOfInput)")]
     // A trial checks it as the parse does: `Ended` is not chosen, and the parse reports the word.
     [InlineData("TryMarker A Plus AwaitWord A Tilde", 6, null)]
     public void ALevelRuleNoDecisionAsksAboutChecksItsLevelWhereItBegins(string input, int at, string? tree)
@@ -101,7 +101,7 @@ public sealed class LevelTests
     [InlineData("A Plus YieldWord A", 4, "(Start (Statement (Expr (Atom A) Plus (Atom (MisplacedYield YieldWord)))) !A EndOfInput)")]
     [InlineData("A Star YieldWord A", 4, "(Start (Statement (Expr (Atom A) Star (Atom (MisplacedYield YieldWord)))) !A EndOfInput)")]
     [InlineData("Minus YieldWord A", 2, "(Start (Statement (Expr Minus (Atom (MisplacedYield YieldWord)))) !A EndOfInput)")]
-    [InlineData("Hash YieldWord A", 2, "(Start (Statement (UnaryCase Hash (UnaryAtom (Primary (Atom (MisplacedYield YieldWord)))))) !A EndOfInput)")]
+    [InlineData("Hash YieldWord A", 2, "(Start (Statement (UnaryCase Hash (Primary (Atom (MisplacedYield YieldWord))))) !A EndOfInput)")]
     // A table that is another's operand: its prefix, and the right operand of the outer table's operator.
     [InlineData("LeftBracket Minus YieldWord A RightBracket", 4, null)]
     [InlineData("LeftBracket A Plus YieldWord A RightBracket", 6, null)]
@@ -128,7 +128,7 @@ public sealed class LevelTests
     [InlineData("Fn LeftBrace RightBrace Question A Colon A",
         "(Start (Statement (Expr (Atom (Lift Fn LeftBrace RightBrace)) (Conditional Question (Atom A) Colon (Atom A)))) EndOfInput)")]
     [InlineData("LeftBracket Fn LeftBrace RightBrace Plus A RightBracket",
-        "(Start (Statement (Atom LeftBracket (Wrap (WrapAtom (UnaryAtom (Primary (Atom (Lift Fn LeftBrace RightBrace))))) Plus (WrapAtom (UnaryAtom (Primary (Atom A))))) RightBracket)) EndOfInput)")]
+        "(Start (Statement (Atom LeftBracket (Wrap (Primary (Atom (Lift Fn LeftBrace RightBrace))) Plus (Primary (Atom A))) RightBracket)) EndOfInput)")]
     public void AnOperatorNoTighterThanTheLevelContinuesTheOperand(string input, string tree)
     {
         var run = Parse(input);
@@ -186,11 +186,11 @@ public sealed class LevelTests
 
     // spec: RDPG-RECOVERY-021(1), RDPG-ANALYSIS-021(4)
     [Theory]
-    // A guard reads the operand in a table entered at 20 first and fails; the
+    // A guard reads the operand through an entry at the unary level first and fails; the
     // parse then reads the same operand at the top of Expr, where the level rule stands.
     [InlineData("Fn LeftBrace RightBrace Plus A", "(Start (Statement (Expr (Atom (Lift Fn LeftBrace RightBrace)) Plus (Atom A))) EndOfInput)")]
     [InlineData("YieldWord A", "(Start (Statement (Atom (Yield YieldWord (Atom A)))) EndOfInput)")]
-    [InlineData("A Tilde", "(Start (Statement (Peeked (UnaryAtom (Primary (Atom A))) Tilde)) EndOfInput)")]
+    [InlineData("A Tilde", "(Start (Statement (Peeked (Primary (Atom A)) Tilde)) EndOfInput)")]
     public void AGuardAnsweredAtOneFloorIsNotTheAnswerAtAnother(string input, string tree)
     {
         var run = Parse(input);
@@ -204,13 +204,13 @@ public sealed class LevelTests
     // reads it at the operand's floor, as the parse would. At the top of Expr Give
     // stands and Boxed is chosen; as the right operand of `+` it does not, so the
     // trial fails and Plain reads the words.
-    [InlineData("GiveWord A Percent", "(Start (Statement (Atom (Boxed (InnerAtom (Give GiveWord A)) Percent))) EndOfInput)")]
-    [InlineData("A Assign GiveWord A Percent", "(Start (Statement (Expr (Atom A) Assign (Atom (Boxed (InnerAtom (Give GiveWord A)) Percent)))) EndOfInput)")]
+    [InlineData("GiveWord A Percent", "(Start (Statement (Atom (Boxed (Give GiveWord A) Percent))) EndOfInput)")]
+    [InlineData("A Assign GiveWord A Percent", "(Start (Statement (Expr (Atom A) Assign (Atom (Boxed (Give GiveWord A) Percent)))) EndOfInput)")]
     [InlineData("A Plus GiveWord A Percent", "(Start (Statement (Expr (Atom A) Plus (Atom (Plain GiveWord A Percent)))) EndOfInput)")]
     [InlineData("Minus GiveWord A Percent", "(Start (Statement (Expr Minus (Atom (Plain GiveWord A Percent)))) EndOfInput)")]
     // Each place keeps its own answer: the memo is keyed by the operand's floor.
     [InlineData("A Plus GiveWord A Percent Semi GiveWord A Percent",
-        "(Start (Statement (Expr (Atom A) Plus (Atom (Plain GiveWord A Percent)))) Semi (Statement (Atom (Boxed (InnerAtom (Give GiveWord A)) Percent))) EndOfInput)")]
+        "(Start (Statement (Expr (Atom A) Plus (Atom (Plain GiveWord A Percent)))) Semi (Statement (Atom (Boxed (Give GiveWord A) Percent))) EndOfInput)")]
     public void AGuardAskedWhereAnOperandBeginsReadsItAtTheOperandsFloor(string input, string tree)
     {
         var run = Parse(input);

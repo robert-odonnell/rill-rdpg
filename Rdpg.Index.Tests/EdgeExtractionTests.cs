@@ -51,7 +51,7 @@ public sealed class EdgeExtractionTests
 
         Assert.Contains(edges, e =>
             e.Kind == "calls"
-            && e.SourceKey == Key("prec-level", "sample.@op.Expr.suffix.20")
+            && e.SourceKey == Key("prec-level", "sample.@operators.Expressions.postfix")
             && e.TargetKey == Key("grammar-rule", "sample.CallSuffix"));
     }
 

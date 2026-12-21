@@ -45,24 +45,23 @@ public sealed class TokenAndOperatorSymbolTests
     }
 
     [Fact]
-    public void Precedence_levels_become_symbols_named_by_target_fixity_and_level()
+    public void Levels_become_symbols_named_by_table_and_level()
     {
-        var left = Assert.Single(Symbols(), s => s.Kind == "prec-level" && s.Name == "Expr@left:10");
-        Assert.Equal("sample.@op.Expr.left.10", left.QualifiedName);
+        var additive = Assert.Single(Symbols(), s => s.Kind == "prec-level" && s.Name == "Expressions@additive");
+        Assert.Equal("sample.@operators.Expressions.additive", additive.QualifiedName);
     }
 
     [Fact]
-    public void Repeated_fixity_and_precedence_pairs_get_a_source_order_ordinal()
+    public void A_level_with_several_declarations_is_one_symbol()
     {
-        // The real Rill.ebnf declares `@suffix 120:` twice; without an ordinal both would
-        // collapse onto one qualified name and one symbol key.
-        var suffixes = Symbols()
-            .Where(s => s.Kind == "prec-level" && s.QualifiedName.Contains(".suffix.20"))
+        // Level names are unique in a grammar, so each level has one qualified name.
+        var levels = Symbols()
+            .Where(s => s.Kind == "prec-level")
             .Select(s => s.QualifiedName)
             .OrderBy(q => q, StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(["sample.@op.Expr.suffix.20", "sample.@op.Expr.suffix.20.2"], suffixes);
+        Assert.Equal(["sample.@operators.Expressions.additive", "sample.@operators.Expressions.postfix"], levels);
     }
 
     [Fact]
