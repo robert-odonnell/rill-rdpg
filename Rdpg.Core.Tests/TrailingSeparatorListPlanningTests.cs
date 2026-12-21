@@ -39,7 +39,7 @@ public sealed class TrailingSeparatorListPlanningTests
 
     // spec: RDPG-ANALYSIS-005(1), RDPG-ANALYSIS-005(2), RDPG-CONFORM-007(2), RDPG-ANALYSIS-003(1), RDPG-ANALYSIS-004(2)
     [Fact]
-    public void PrattLocalSeparatedRepeatUsesTwoTokenBoundaryPlan()
+    public void ASeparatedListOfEntriesLooksTwoTokensPastEachSeparator()
     {
         var (model, plan, _, interner) = TestPipelineHelpers.BuildParserProgramFromGrammar(Grammar);
         var comma = FindToken(model, interner, "Comma");
