@@ -36,6 +36,37 @@ public sealed class DecisionTests
         Assert.NotEmpty(sink.Problems);
     }
 
+    // spec: RDPG-ANALYSIS-005(1)
+    [Theory]
+    [InlineData("[ ]", true)]
+    [InlineData("[ a ]", true)]
+    [InlineData("[ a , ]", true)]
+    [InlineData("[ a , a , a ]", true)]
+    [InlineData("[ a , a , ]", true)]
+    [InlineData("[ a , , ]", false)]
+    [InlineData("[ a , a , , ]", false)]
+    [InlineData("[ , ]", false)]
+    public void ASeparatedListTakesAtMostOneTrailingSeparator(string input, bool accepted)
+    {
+        var sink = ParseLookahead([.. input.Split(' ').Select(LookaheadKind)]);
+
+        Assert.Equal(accepted, sink.Problems.Count == 0);
+    }
+
+    // spec: RDPG-ANALYSIS-005(1), RDPG-ANALYSIS-005(2)
+    [Fact]
+    public void ALongSeparatedListIsOneLoop()
+    {
+        string[] items = [.. Enumerable.Range(0, 1024).SelectMany(_ => new[] { "a", "," })];
+        var sink = ParseLookahead([.. new[] { "[" }.Concat(items).Append("]").Select(LookaheadKind)]);
+
+        Assert.Empty(sink.Problems);
+        Assert.Equal(2048, sink.Consumed.Count(token => (Lookahead.TokenKind)token.Kind is Lookahead.TokenKind.A or Lookahead.TokenKind.Comma));
+        // One Items node holds every item: the repeat is a loop, not a rule that calls itself.
+        Assert.Single(sink.Finished, node => node.Kind == Lookahead.NodeKind.Items);
+        Assert.All(sink.Finished, node => Assert.True(node.Kind is Lookahead.NodeKind.Items or Lookahead.NodeKind.Start, node.Kind.ToString()));
+    }
+
     // spec: RDPG-GRAMMAR-008(4), RDPG-GRAMMAR-010(2), RDPG-ANALYSIS-005(3), RDPG-ANALYSIS-013(5), RDPG-ANALYSIS-013(6), RDPG-ANALYSIS-015(1), RDPG-ANALYSIS-015(2), RDPG-RECOVERY-013(4)
     [Theory]
     [InlineData("a line break ends a statement", true, "Identifier", "\nIdentifier")]
@@ -85,6 +116,9 @@ public sealed class DecisionTests
         "f" => Lookahead.TokenKind.FourMarker,
         "t" => Lookahead.TokenKind.TailMarker,
         ";" => Lookahead.TokenKind.Semicolon,
+        "[" => Lookahead.TokenKind.LeftBracket,
+        "]" => Lookahead.TokenKind.RightBracket,
+        "," => Lookahead.TokenKind.Comma,
         _ => throw new ArgumentException(spelling, nameof(spelling))
     };
 

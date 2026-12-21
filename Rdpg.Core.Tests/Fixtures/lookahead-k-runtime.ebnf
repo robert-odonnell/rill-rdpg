@@ -15,6 +15,9 @@
     "f": FourMarker;
     "t": TailMarker;
     ";": Semicolon;
+    "[": LeftBracket;
+    "]": RightBracket;
+    ",": Comma;
   }
 }
 
@@ -22,6 +25,7 @@ Start @start
   = Three, ";", $EndOfInput
   | "f", Four, ";", $EndOfInput
   | "t", Tail
+  | "[", [ Items ], "]", $EndOfInput
   ;
 
 Three @ll(3)
@@ -38,3 +42,7 @@ Four @ll(4)
 
 // Input may end after the "a", which only the first production allows.
 Tail @ll(2) = "a" | "a", "b" ;
+
+// A list with at most one trailing separator: after a ",", the next token says
+// whether another item follows (RDPG-ANALYSIS-005).
+Items = "a", { ",", "a" }@loop, [ "," ] ;

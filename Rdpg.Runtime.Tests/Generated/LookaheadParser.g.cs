@@ -17,6 +17,9 @@ internal enum TokenKind : ushort
     FourMarker = 6,
     TailMarker = 7,
     Semicolon = 8,
+    LeftBracket = 9,
+    RightBracket = 10,
+    Comma = 11,
 }
 
 internal enum NodeKind : ushort
@@ -25,20 +28,30 @@ internal enum NodeKind : ushort
     Three = 1,
     Four = 2,
     Tail = 3,
+    Items = 4,
+    __syn_Start_opt_0 = 5,
+    __syn_Items_rep_1 = 6,
+    __syn_Items_opt_2 = 7,
 }
 
 partial class LookaheadParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
 {
     public static readonly ParserTables Tables = ContractV1.Tables(
         (ushort)TokenKind.EndOfInput,
-        9,
+        12,
         [],
         []);
 
-    private static readonly TokenKind[] kTokSet_0 = [TokenKind.A, TokenKind.B, TokenKind.FourMarker, TokenKind.TailMarker];
-    private static readonly TokenKind[] kTokSet_1 = [TokenKind.Semicolon];
-    private static readonly TokenKind[] kTokSet_2 = [TokenKind.A, TokenKind.B];
-    private static readonly TokenKind[] kTokSet_3 = [TokenKind.A];
+    private static readonly TokenKind[] kTokSet_0 = [TokenKind.A];
+    private static readonly TokenKind[] kTokSet_1 = [TokenKind.Comma];
+    private static readonly TokenKind[] kTokSet_2 = [TokenKind.RightBracket];
+    private static readonly TokenKind[] kTokSet_3 = [TokenKind.A, TokenKind.RightBracket];
+    private static readonly TokenKind[] kTokSet_4 = [TokenKind.A, TokenKind.B, TokenKind.FourMarker, TokenKind.TailMarker, TokenKind.LeftBracket];
+    private static readonly TokenKind[] kTokSet_5 = [TokenKind.Semicolon];
+    private static readonly TokenKind[] kTokSet_6 = [TokenKind.A, TokenKind.B];
+    private static readonly TokenKind[] kTokSet_7 = [TokenKind.A];
+    private static readonly TokenKind[] kTokSet_8 = [TokenKind.RightBracket, TokenKind.Comma];
+    private static readonly TokenKind[] kTokSet_9 = [TokenKind.Comma, TokenKind.RightBracket];
 
     public LookaheadParser(TokenBuffer tokens, IParseSink sink)
         : base(tokens, sink, Tables)
@@ -58,6 +71,8 @@ partial class LookaheadParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 return 1;
             case TokenKind.TailMarker:
                 return 2;
+            case TokenKind.LeftBracket:
+                return 3;
             default: return -1;
         }
     }
@@ -132,31 +147,31 @@ partial class LookaheadParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
 
     private void Sync_Four()
     {
-        Recover(kTokSet_1, kTokSet_1);
+        Recover(kTokSet_5, kTokSet_5);
     }
 
-    private TokenKind[] Expected_Four() => kTokSet_3;
+    private TokenKind[] Expected_Four() => kTokSet_7;
 
     private void Sync_Start()
     {
         Recover(global::System.Array.Empty<TokenKind>(), global::System.Array.Empty<TokenKind>());
     }
 
-    private TokenKind[] Expected_Start() => kTokSet_0;
+    private TokenKind[] Expected_Start() => kTokSet_4;
 
     private void Sync_Tail()
     {
         Recover(global::System.Array.Empty<TokenKind>(), global::System.Array.Empty<TokenKind>());
     }
 
-    private TokenKind[] Expected_Tail() => kTokSet_3;
+    private TokenKind[] Expected_Tail() => kTokSet_7;
 
     private void Sync_Three()
     {
-        Recover(kTokSet_1, kTokSet_1);
+        Recover(kTokSet_5, kTokSet_5);
     }
 
-    private TokenKind[] Expected_Three() => kTokSet_2;
+    private TokenKind[] Expected_Three() => kTokSet_6;
 
     public void Parse_Start()
     {
@@ -178,6 +193,15 @@ partial class LookaheadParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             case 2:
                 Expect(TokenKind.TailMarker);
                 Parse_Tail();
+                break;
+            case 3:
+                Expect(TokenKind.LeftBracket);
+                if (InSet(PeekKind(0), kTokSet_0))
+                {
+                    Parse_Items();
+                }
+                Expect(TokenKind.RightBracket);
+                Expect(TokenKind.EndOfInput);
                 break;
             default:
                 SetExpected(Expected_Start());
@@ -263,6 +287,36 @@ partial class LookaheadParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 break;
         }
         Exit(NodeKind.Tail);
+    }
+
+    public void Parse_Items()
+    {
+        Enter(NodeKind.Items);
+        Expect(TokenKind.A);
+        var loopMark0 = CaptureRecoveryPosition();
+        var loopEntered0 = false;
+        for (;;)
+        {
+            if (loopEntered0) EnsureRecoveryProgress(loopMark0);
+            loopEntered0 = true;
+            loopMark0 = CaptureRecoveryPosition();
+            if ((PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.A))
+            {
+                Expect(TokenKind.Comma);
+                Expect(TokenKind.A);
+                continue;
+            }
+            if ((PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.RightBracket) || (PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.Comma))
+            {
+                break;
+            }
+            break;
+        }
+        if (InSet(PeekKind(0), kTokSet_1))
+        {
+            Expect(TokenKind.Comma);
+        }
+        Exit(NodeKind.Items);
     }
 
 }
