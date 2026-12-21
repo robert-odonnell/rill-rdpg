@@ -162,8 +162,10 @@ public sealed class EbnfToBnfLowerer(
                 outSyms.Add(new(SymbolKind.NonTerminal, rid.Value, ruleRef.Span));
                 break;
 
+            // Only an operator entry's guard names patterns (RDPG-GRAMMAR-016(5)).
             case AstPatternRef patternRef:
-                diags.Error(patternRef.Span, "LL_BAD_REF", "Pattern references (%name) are not allowed in @ll grammar.");
+                diags.Error(patternRef.Span, "LL_BAD_REF",
+                    "A pattern reference (%name) belongs in an operator entry's guard; a production names the @pattern rule as a rule, without '%'.");
                 break;
         }
     }

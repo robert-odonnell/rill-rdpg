@@ -174,6 +174,17 @@ public sealed class OperatorEntryGrammarTests
             Assert.DoesNotContain(diags.Items, d => d.Severity == DiagSeverity.Error);
     }
 
+    // spec: RDPG-GRAMMAR-016(5)
+    [Fact]
+    public void APatternReferenceInAProductionIsRefused()
+    {
+        var source = Grammar("Probe @op(Expressions) = Atom ;") + "\nPat @pattern = \"as\" ;\nUser = %Pat ;";
+        var (_, _, _, _, diags) = TestPipelineHelpers.RunFrontEnd(source);
+        var error = Assert.Single(diags.Items, d => d.Code == "LL_BAD_REF");
+        Assert.Equal(DiagSeverity.Error, error.Severity);
+        Assert.Contains("operator entry's guard", error.Message, StringComparison.Ordinal);
+    }
+
     // spec: RDPG-GRAMMAR-016(6)
     [Theory]
     [InlineData("@below(unary)")]
