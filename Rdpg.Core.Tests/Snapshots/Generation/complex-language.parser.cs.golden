@@ -1030,7 +1030,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                     Parse_Decl();
                     continue;
                 default:
-                    if (InSet(PeekKind(0), kTokSet_1))
+                    if (PeekKind(0) == TokenKind.EndOfInput)
                     {
                         break;
                     }
@@ -1188,12 +1188,12 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.FuncBody);
         Expect(TokenKind.Identifier);
-        if (InSet(PeekKind(0), kTokSet_2))
+        if (PeekKind(0) == TokenKind.Less)
         {
             Parse_GenericParams();
         }
         Expect(TokenKind.LeftParenthesis);
-        if (InSet(PeekKind(0), kTokSet_3))
+        if (PeekKind(0) == TokenKind.Identifier)
         {
             Parse_Param();
             while (Match(TokenKind.Comma))
@@ -1202,7 +1202,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             }
         }
         Expect(TokenKind.RightParenthesis);
-        if (InSet(PeekKind(0), kTokSet_4))
+        if (PeekKind(0) == TokenKind.Arrow)
         {
             Expect(TokenKind.Arrow);
             Parse_Type();
@@ -1215,12 +1215,12 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.IntrinsicFuncBody);
         Expect(TokenKind.Identifier);
-        if (InSet(PeekKind(0), kTokSet_2))
+        if (PeekKind(0) == TokenKind.Less)
         {
             Parse_GenericParams();
         }
         Expect(TokenKind.LeftParenthesis);
-        if (InSet(PeekKind(0), kTokSet_3))
+        if (PeekKind(0) == TokenKind.Identifier)
         {
             Parse_Param();
             while (Match(TokenKind.Comma))
@@ -1229,7 +1229,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             }
         }
         Expect(TokenKind.RightParenthesis);
-        if (InSet(PeekKind(0), kTokSet_4))
+        if (PeekKind(0) == TokenKind.Arrow)
         {
             Expect(TokenKind.Arrow);
             Parse_Type();
@@ -1267,16 +1267,16 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.ClassBody);
         Expect(TokenKind.Identifier);
-        if (InSet(PeekKind(0), kTokSet_2))
+        if (PeekKind(0) == TokenKind.Less)
         {
             Parse_GenericParams();
         }
-        if (InSet(PeekKind(0), kTokSet_7))
+        if (PeekKind(0) == TokenKind.Colon)
         {
             Expect(TokenKind.Colon);
             Parse_Type();
         }
-        if (InSet(PeekKind(0), kTokSet_9))
+        if (PeekKind(0) == TokenKind.Implements)
         {
             Expect(TokenKind.Implements);
             Parse_Type();
@@ -1332,7 +1332,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         {
             case 0:
                 Expect(TokenKind.Static);
-                if (InSet(PeekKind(0), kTokSet_11))
+                if (PeekKind(0) == TokenKind.Async)
                 {
                     Expect(TokenKind.Async);
                 }
@@ -1363,12 +1363,12 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.MethodRest);
         Expect(TokenKind.Identifier);
-        if (InSet(PeekKind(0), kTokSet_2))
+        if (PeekKind(0) == TokenKind.Less)
         {
             Parse_GenericParams();
         }
         Expect(TokenKind.LeftParenthesis);
-        if (InSet(PeekKind(0), kTokSet_3))
+        if (PeekKind(0) == TokenKind.Identifier)
         {
             Parse_Param();
             while (Match(TokenKind.Comma))
@@ -1377,7 +1377,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             }
         }
         Expect(TokenKind.RightParenthesis);
-        if (InSet(PeekKind(0), kTokSet_4))
+        if (PeekKind(0) == TokenKind.Arrow)
         {
             Expect(TokenKind.Arrow);
             Parse_Type();
@@ -1416,12 +1416,12 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.RecordBody);
         Expect(TokenKind.Identifier);
-        if (InSet(PeekKind(0), kTokSet_2))
+        if (PeekKind(0) == TokenKind.Less)
         {
             Parse_GenericParams();
         }
         Expect(TokenKind.LeftParenthesis);
-        if (InSet(PeekKind(0), kTokSet_3))
+        if (PeekKind(0) == TokenKind.Identifier)
         {
             Parse_RecordParam();
             while (Match(TokenKind.Comma))
@@ -1430,7 +1430,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             }
         }
         Expect(TokenKind.RightParenthesis);
-        if (InSet(PeekKind(0), kTokSet_8))
+        if (PeekKind(0) == TokenKind.LeftBrace)
         {
             Expect(TokenKind.LeftBrace);
             var loopMark5 = CaptureRecoveryPosition();
@@ -1479,7 +1479,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.InterfaceBody);
         Expect(TokenKind.Identifier);
-        if (InSet(PeekKind(0), kTokSet_2))
+        if (PeekKind(0) == TokenKind.Less)
         {
             Parse_GenericParams();
         }
@@ -1547,12 +1547,12 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.IfaceMethodRest);
         Expect(TokenKind.Identifier);
-        if (InSet(PeekKind(0), kTokSet_2))
+        if (PeekKind(0) == TokenKind.Less)
         {
             Parse_GenericParams();
         }
         Expect(TokenKind.LeftParenthesis);
-        if (InSet(PeekKind(0), kTokSet_3))
+        if (PeekKind(0) == TokenKind.Identifier)
         {
             Parse_Param();
             while (Match(TokenKind.Comma))
@@ -1561,7 +1561,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             }
         }
         Expect(TokenKind.RightParenthesis);
-        if (InSet(PeekKind(0), kTokSet_4))
+        if (PeekKind(0) == TokenKind.Arrow)
         {
             Expect(TokenKind.Arrow);
             Parse_Type();
@@ -1625,7 +1625,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Enter(NodeKind.EnumBody);
         Expect(TokenKind.Identifier);
         Expect(TokenKind.LeftBrace);
-        if (InSet(PeekKind(0), kTokSet_3))
+        if (PeekKind(0) == TokenKind.Identifier)
         {
             Expect(TokenKind.Identifier);
             var loopMark8 = CaptureRecoveryPosition();
@@ -1724,17 +1724,17 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         {
             case 0:
                 Expect(TokenKind.Let);
-                if (InSet(PeekKind(0), kTokSet_16))
+                if (PeekKind(0) == TokenKind.Mut)
                 {
                     Expect(TokenKind.Mut);
                 }
                 Expect(TokenKind.Identifier);
-                if (InSet(PeekKind(0), kTokSet_7))
+                if (PeekKind(0) == TokenKind.Colon)
                 {
                     Expect(TokenKind.Colon);
                     Parse_Type();
                 }
-                if (InSet(PeekKind(0), kTokSet_17))
+                if (PeekKind(0) == TokenKind.Equal)
                 {
                     Expect(TokenKind.Equal);
                     Parse_Expr();
@@ -1743,7 +1743,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 break;
             case 1:
                 Expect(TokenKind.Return);
-                if (InSet(PeekKind(0), kTokSet_0))
+                if (IsAny_0(PeekKind(0)))
                 {
                     Parse_Expr();
                 }
@@ -1781,7 +1781,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 break;
             case 8:
                 Expect(TokenKind.Throw);
-                if (InSet(PeekKind(0), kTokSet_3))
+                if (PeekKind(0) == TokenKind.Identifier)
                 {
                     Expect(TokenKind.Identifier);
                 }
@@ -1855,7 +1855,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                     Parse_Stmt();
                     continue;
                 default:
-                    if (InSet(PeekKind(0), kTokSet_18))
+                    if (IsAny_1(PeekKind(0)))
                     {
                         break;
                     }
@@ -1878,7 +1878,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Parse_Expr();
         Expect(TokenKind.RightParenthesis);
         Parse_Body();
-        if (InSet(PeekKind(0), kTokSet_19))
+        if (PeekKind(0) == TokenKind.Else)
         {
             Expect(TokenKind.Else);
             Parse_Body();
@@ -1908,7 +1908,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             }
             break;
         }
-        if (InSet(PeekKind(0), kTokSet_21))
+        if (PeekKind(0) == TokenKind.Finally)
         {
             Expect(TokenKind.Finally);
             Parse_Body();
@@ -1932,7 +1932,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Enter(NodeKind.WithStmt);
         Expect(TokenKind.With);
         Parse_Expr();
-        if (InSet(PeekKind(0), kTokSet_22))
+        if (PeekKind(0) == TokenKind.As)
         {
             Expect(TokenKind.As);
             Expect(TokenKind.Identifier);
@@ -1994,7 +1994,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.ArrayLiteral);
         Expect(TokenKind.LeftBracket);
-        if (InSet(PeekKind(0), kTokSet_0))
+        if (IsAny_0(PeekKind(0)))
         {
             Parse_Expr();
             while (Match(TokenKind.Comma))
@@ -2011,10 +2011,10 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Enter(NodeKind.NewExpr);
         Expect(TokenKind.New);
         Parse_Type();
-        if (InSet(PeekKind(0), kTokSet_24))
+        if (PeekKind(0) == TokenKind.LeftParenthesis)
         {
             Expect(TokenKind.LeftParenthesis);
-            if (InSet(PeekKind(0), kTokSet_0))
+            if (IsAny_0(PeekKind(0)))
             {
                 Parse_Expr();
                 while (Match(TokenKind.Comma))
@@ -2039,7 +2039,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.ParamLambda);
         Expect(TokenKind.Pipe);
-        if (InSet(PeekKind(0), kTokSet_3))
+        if (PeekKind(0) == TokenKind.Identifier)
         {
             Parse_Param();
             while (Match(TokenKind.Comma))
@@ -2076,7 +2076,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.CallSuffix);
         Expect(TokenKind.LeftParenthesis);
-        if (InSet(PeekKind(0), kTokSet_0))
+        if (IsAny_0(PeekKind(0)))
         {
             Parse_Expr();
             while (Match(TokenKind.Comma))
@@ -2101,7 +2101,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.InitSuffix);
         Expect(TokenKind.LeftBrace);
-        if (InSet(PeekKind(0), kTokSet_3))
+        if (PeekKind(0) == TokenKind.Identifier)
         {
             Parse_FieldInit();
             while (Match(TokenKind.Comma))
@@ -2118,7 +2118,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Enter(NodeKind.TypeArgsCallSuffix);
         Parse_TypeArgs();
         Expect(TokenKind.LeftParenthesis);
-        if (InSet(PeekKind(0), kTokSet_0))
+        if (IsAny_0(PeekKind(0)))
         {
             Parse_Expr();
             while (Match(TokenKind.Comma))
@@ -2254,7 +2254,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.Param);
         Expect(TokenKind.Identifier);
-        if (InSet(PeekKind(0), kTokSet_7))
+        if (PeekKind(0) == TokenKind.Colon)
         {
             Expect(TokenKind.Colon);
             Parse_Type();
@@ -2270,7 +2270,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         {
             case 0:
                 Expect(TokenKind.LeftParenthesis);
-                if (InSet(PeekKind(0), kTokSet_13))
+                if (IsAny_2(PeekKind(0)))
                 {
                     Parse_Type();
                     while (Match(TokenKind.Comma))
@@ -2314,7 +2314,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.TypeAtom);
         Parse_QualifiedIdent();
-        if (InSet(PeekKind(0), kTokSet_2))
+        if (PeekKind(0) == TokenKind.Less)
         {
             Parse_TypeArgs();
         }
@@ -2367,15 +2367,11 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             if (loopEntered14) EnsureRecoveryProgress(loopMark14);
             loopEntered14 = true;
             loopMark14 = CaptureRecoveryPosition();
-            if ((PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Identifier))
+            if (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Identifier)
             {
                 Expect(TokenKind.Dot);
                 Expect(TokenKind.Identifier);
                 continue;
-            }
-            if ((PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Implements) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.As) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.LeftParenthesis) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.RightParenthesis) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.LeftBracket) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.RightBracket) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.LeftBrace) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.RightBrace) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Comma) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Semicolon) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Dot) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Equal) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Pipe) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Ampersand) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Plus) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Minus) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Star) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Slash) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Percent) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.EqualEqual) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.BangEqual) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Less) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.LessEqual) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.Greater) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.GreaterEqual) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.ShiftLeft) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.ShiftRight) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.AndAnd) || (PeekKind(0) == TokenKind.Dot && PeekKind(1) == TokenKind.OrOr))
-            {
-                break;
             }
             break;
         }
@@ -2396,6 +2392,56 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Expect(TokenKind.Dot);
         Expect(TokenKind.Identifier);
         Exit(NodeKind.MemberSuffix);
+    }
+
+    private static bool IsAny_0(TokenKind kind)
+    {
+        switch (kind)
+        {
+            case TokenKind.Identifier:
+            case TokenKind.IntegerLiteral:
+            case TokenKind.StringLiteral:
+            case TokenKind.True:
+            case TokenKind.False:
+            case TokenKind.Null:
+            case TokenKind.Await:
+            case TokenKind.Spawn:
+            case TokenKind.Join:
+            case TokenKind.New:
+            case TokenKind.LeftParenthesis:
+            case TokenKind.LeftBracket:
+            case TokenKind.Pipe:
+            case TokenKind.Minus:
+            case TokenKind.Bang:
+            case TokenKind.OrOr:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool IsAny_1(TokenKind kind)
+    {
+        switch (kind)
+        {
+            case TokenKind.EndOfInput:
+            case TokenKind.RightBrace:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool IsAny_2(TokenKind kind)
+    {
+        switch (kind)
+        {
+            case TokenKind.Identifier:
+            case TokenKind.LeftParenthesis:
+                return true;
+            default:
+                return false;
+        }
     }
 
 }

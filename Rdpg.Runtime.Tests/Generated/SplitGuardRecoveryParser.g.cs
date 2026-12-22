@@ -485,7 +485,7 @@ partial class SplitGuardRecoveryParser : global::Rdpg.Runtime.Parser<TokenKind, 
                     Parse_RecoveringItem();
                     continue;
                 default:
-                    if (InSet(PeekKind(0), kTokSet_1))
+                    if (IsAny_0(PeekKind(0)))
                     {
                         break;
                     }
@@ -620,7 +620,7 @@ partial class SplitGuardRecoveryParser : global::Rdpg.Runtime.Parser<TokenKind, 
         Enter(NodeKind.TypeArgsCall);
         Parse_TypeArgs();
         Expect(TokenKind.LeftParenthesis);
-        if (InSet(PeekKind(0), kTokSet_3))
+        if (PeekKind(0) == TokenKind.GreaterEqual)
         {
             Expect(TokenKind.GreaterEqual);
         }
@@ -632,7 +632,7 @@ partial class SplitGuardRecoveryParser : global::Rdpg.Runtime.Parser<TokenKind, 
     {
         Enter(NodeKind.TypeRef);
         Expect(TokenKind.Identifier);
-        if (InSet(PeekKind(0), kTokSet_2))
+        if (PeekKind(0) == TokenKind.Less)
         {
             Parse_TypeArgs();
         }
@@ -647,6 +647,18 @@ partial class SplitGuardRecoveryParser : global::Rdpg.Runtime.Parser<TokenKind, 
         Parse_TypeRef();
         Expect(TokenKind.Greater);
         Exit(NodeKind.TypeArgs);
+    }
+
+    private static bool IsAny_0(TokenKind kind)
+    {
+        switch (kind)
+        {
+            case TokenKind.EndOfInput:
+            case TokenKind.RightBracket:
+                return true;
+            default:
+                return false;
+        }
     }
 
 }

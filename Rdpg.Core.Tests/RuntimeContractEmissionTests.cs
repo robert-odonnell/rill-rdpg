@@ -48,7 +48,7 @@ public sealed class RuntimeContractEmissionTests
     public void KindsWithSoftTokensAreTestedThroughTheRuntime()
     {
         // A trailing-separator list decides its exit on two tokens, and a guard
-        // trial parse copies that decision; neither expands soft tokens itself.
+        // trial parse copies that decision; each names the soft tokens beside their base.
         var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(Tokens + """
             Start @start = ( Guarded | List ), $EndOfInput ;
             Guarded @guard { @try(List, "+") } = List, "+" ;
@@ -56,7 +56,8 @@ public sealed class RuntimeContractEmissionTests
             """);
 
         Assert.DoesNotContain("== TokenKind.Identifier", csharp, StringComparison.Ordinal);
-        Assert.Contains("Accepts(TokenKind.Identifier, PeekKind(1))", csharp, StringComparison.Ordinal);
+        var test = System.Text.RegularExpressions.Regex.Match(csharp, @"PeekKind\(0\) == TokenKind\.Comma && (IsAny_\d+)\(PeekKind\(1\)\)").Groups[1].Value;
+        Assert.Equal(["Identifier", "Type"], TestPipelineHelpers.KindTestTokens(csharp, test).Order());
         Assert.Contains(
             "switch (GuardPeekAhead(pos, 1, limitPos))\n                {\n                    case TokenKind.Identifier:\n                    case TokenKind.Type:\n",
             csharp,

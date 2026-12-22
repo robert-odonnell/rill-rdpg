@@ -294,7 +294,8 @@ internal sealed class ParserDslRenderer
                 }
             }
 
-            if (loop.ExitLookaheadEntries.Count > 0)
+            // Where nothing else follows, the loop leaves on every other token too.
+            if (loop.ExitLookaheadEntries.Count > 0 && (loop.Entries.Count > 0 || loop.RecoveryCall is not null))
             {
                 using (dialect.Writer.If(LookaheadCondition(loop.ExitLookaheadEntries, dialect)))
                     dialect.EmitBreak();
@@ -330,13 +331,26 @@ internal sealed class ParserDslRenderer
     private string LookaheadCondition(
         IEnumerable<EmitDecisionLookaheadEntry> entries,
         CSharpDialect dialect) =>
-        string.Join(
-            " || ",
-            entries.Select(entry =>
-                "(" + string.Join(
-                    " && ",
-                    entry.LookaheadTokenIds.Select((tokenId, depth) =>
-                        dialect.KindIs(PeekKindAt(depth, dialect), tokenId))) + ")"));
+        SequenceCondition([.. entries.Select(entry => entry.LookaheadTokenIds)], 0, 0, dialect);
+
+    // Whether the tokens from `ahead` on begin one of the sequences, each read
+    // from `depth` on. Sequences that agree on what may follow their token share
+    // one test of it, and what follows is read only where that test holds.
+    private string SequenceCondition(IReadOnlyList<IReadOnlyList<int>> sequences, int depth, int ahead, CSharpDialect dialect)
+    {
+        var groups = sequences
+            .GroupBy(sequence => sequence[depth])
+            .Select(group => (
+                Token: group.Key,
+                After: group.Any(sequence => sequence.Count == depth + 1)
+                    ? ""
+                    : SequenceCondition([.. group], depth + 1, ahead + 1, dialect)))
+            .GroupBy(item => item.After, item => item.Token, StringComparer.Ordinal)
+            .OrderBy(group => group.Min())
+            .Select(group => dialect.KindIsAny(PeekKindAt(ahead, dialect), group) + (group.Key.Length == 0 ? "" : $" && {group.Key}"))
+            .ToList();
+        return groups.Count == 1 ? groups[0] : "(" + string.Join(" || ", groups.Select(group => $"({group})")) + ")";
+    }
 
     // True while rendering a guard's trial copy of a decision, which reads the
     // trial position `pos` and evaluates guards there.
@@ -1312,13 +1326,7 @@ internal sealed class ParserDslRenderer
 
     // The tokens after the switched-on one begin one of the continuations.
     private string ContinuationCondition(IReadOnlyList<IReadOnlyList<int>> continuations, CSharpDialect dialect) =>
-        string.Join(
-            " || ",
-            continuations.Select(continuation =>
-                "(" + string.Join(
-                    " && ",
-                    continuation.Select((tokenId, index) =>
-                        dialect.KindIs(PeekKindAt(index + 1, dialect), tokenId))) + ")"));
+        SequenceCondition(continuations, 0, 1, dialect);
 
     private void EmitGuardedDispatch(IReadOnlyList<EmitDecisionEntry> entries, int defaultProd, int coverageSetId, CSharpDialect dialect)
     {

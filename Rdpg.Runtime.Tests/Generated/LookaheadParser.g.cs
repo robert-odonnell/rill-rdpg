@@ -196,7 +196,7 @@ partial class LookaheadParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 break;
             case 3:
                 Expect(TokenKind.LeftBracket);
-                if (InSet(PeekKind(0), kTokSet_0))
+                if (PeekKind(0) == TokenKind.A)
                 {
                     Parse_Items();
                 }
@@ -300,19 +300,15 @@ partial class LookaheadParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
             if (loopEntered0) EnsureRecoveryProgress(loopMark0);
             loopEntered0 = true;
             loopMark0 = CaptureRecoveryPosition();
-            if ((PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.A))
+            if (PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.A)
             {
                 Expect(TokenKind.Comma);
                 Expect(TokenKind.A);
                 continue;
             }
-            if ((PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.RightBracket) || (PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.Comma))
-            {
-                break;
-            }
             break;
         }
-        if (InSet(PeekKind(0), kTokSet_1))
+        if (PeekKind(0) == TokenKind.Comma)
         {
             Expect(TokenKind.Comma);
         }

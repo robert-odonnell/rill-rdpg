@@ -40,7 +40,7 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.Start);
         Expect(TokenKind.A);
-        if (InSet(PeekKind(0), kTokSet_0))
+        if (PeekKind(0) == TokenKind.B)
         {
             Expect(TokenKind.B);
         }

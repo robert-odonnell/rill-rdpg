@@ -967,7 +967,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.Start);
         Parse___syn_Start_grp_0();
-        if (InSet(PeekKind(0), kTokSet_2))
+        if (IsAny_0(PeekKind(0)))
         {
             Parse_Tail();
         }
@@ -1064,7 +1064,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.Plain);
         Expect(TokenKind.A);
-        if (InSet(PeekKind(0), kTokSet_4))
+        if (PeekKind(0) == TokenKind.Less)
         {
             Parse_List();
         }
@@ -1076,7 +1076,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Enter(NodeKind.RuleCase);
         Expect(TokenKind.RuleMarker);
         Expect(TokenKind.A);
-        if (InSet(PeekKind(0), kTokSet_3))
+        if (IsAny_1(PeekKind(0)))
         {
             Parse_Pair();
         }
@@ -1194,12 +1194,12 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Enter(NodeKind.Shift);
         Expect(TokenKind.ShiftLeft);
         Expect(TokenKind.A);
-        if (InSet(PeekKind(0), kTokSet_5))
+        if (PeekKind(0) == TokenKind.Greater)
         {
             Expect(TokenKind.Greater);
             Expect(TokenKind.B);
         }
-        if (InSet(PeekKind(0), kTokSet_5))
+        if (PeekKind(0) == TokenKind.Greater)
         {
             Expect(TokenKind.Greater);
             Expect(TokenKind.A);
@@ -1226,7 +1226,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
                 case TokenKind.LeftParen:
                 case TokenKind.Minus:
                 case TokenKind.Semi:
-                    if (InSet(PeekKind(0), kTokSet_6))
+                    if (PeekKind(0) == TokenKind.Semi)
                     {
                         Expect(TokenKind.Semi);
                     }
@@ -1333,7 +1333,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Expect(TokenKind.WhenMarker);
         Expect(TokenKind.A);
         Parse___syn_WhenCase_opt_17();
-        if (InSet(PeekKind(0), kTokSet_4))
+        if (PeekKind(0) == TokenKind.Less)
         {
             Expect(TokenKind.Less);
             Expect(TokenKind.B);
@@ -1422,7 +1422,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.Ref);
         Expect(TokenKind.A);
-        if (InSet(PeekKind(0), kTokSet_3))
+        if (IsAny_1(PeekKind(0)))
         {
             Parse___syn_Ref_grp_4();
         }
@@ -1538,7 +1538,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Enter(NodeKind.Block);
         Expect(TokenKind.Fn);
         Expect(TokenKind.LeftBrace);
-        if (InSet(PeekKind(0), kTokSet_0))
+        if (IsAny_2(PeekKind(0)))
         {
             Parse_Expr();
         }
@@ -1551,7 +1551,7 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     {
         Enter(NodeKind.Call);
         Expect(TokenKind.LeftParen);
-        if (InSet(PeekKind(0), kTokSet_0))
+        if (IsAny_2(PeekKind(0)))
         {
             Parse_Expr();
         }
@@ -1783,6 +1783,44 @@ partial class OperandParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         Expect(TokenKind.LeftParen);
         Expect(TokenKind.RightParen);
         Exit(NodeKind.Tight);
+    }
+
+    private static bool IsAny_0(TokenKind kind)
+    {
+        switch (kind)
+        {
+            case TokenKind.ShiftLeft:
+            case TokenKind.ShiftRight:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool IsAny_1(TokenKind kind)
+    {
+        switch (kind)
+        {
+            case TokenKind.Less:
+            case TokenKind.ShiftLeft:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool IsAny_2(TokenKind kind)
+    {
+        switch (kind)
+        {
+            case TokenKind.A:
+            case TokenKind.Fn:
+            case TokenKind.LeftParen:
+            case TokenKind.Minus:
+                return true;
+            default:
+                return false;
+        }
     }
 
 }

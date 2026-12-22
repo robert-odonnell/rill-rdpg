@@ -44,7 +44,9 @@ public sealed class OperandPlanningTests
         var taken = Function(text, "Parse_Taken");
         var kept = Function(text, "Parse_Kept");
         Assert.Contains("[TokenKind.Less, TokenKind.ShiftLeft]", text);
-        Assert.NotEqual(TokenSetOf(taken), TokenSetOf(kept));
+        var takenTest = System.Text.RegularExpressions.Regex.Match(taken, @"if \((IsAny_\d+)\(PeekKind\(0\)\)\)").Groups[1].Value;
+        Assert.Equal(["Less", "ShiftLeft"], TestPipelineHelpers.KindTestTokens(text, takenTest));
+        Assert.Contains("if (PeekKind(0) == TokenKind.Less)", kept);
         Assert.Contains("[TokenKind.Less]", text);
 
         // `>>` belongs to another mode and begins nothing here.
@@ -231,15 +233,6 @@ public sealed class OperandPlanningTests
         Assert.True(header.Success, name + " is not generated.");
         var end = text.IndexOf("\n    }", header.Index, StringComparison.Ordinal);
         return text[header.Index..end];
-    }
-
-    private static string TokenSetOf(string function)
-    {
-        var at = function.IndexOf("kTokSet_", StringComparison.Ordinal);
-        Assert.True(at >= 0);
-        var end = at + "kTokSet_".Length;
-        while (char.IsDigit(function[end])) end++;
-        return function[at..end];
     }
 
     private static (AstGrammar Grammar, IInterner Interner, DiagSink Diags) Parse(string source)

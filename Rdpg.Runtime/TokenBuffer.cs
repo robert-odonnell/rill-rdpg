@@ -39,5 +39,5 @@ public sealed class TokenBuffer
     public LexToken this[int index] => tokens[index];
 
     internal ref readonly LexToken At(int index) =>
-        ref tokens[Math.Clamp(index, 0, tokens.Length - 1)];
+        ref tokens[(uint)index < (uint)tokens.Length ? index : index < 0 ? 0 : tokens.Length - 1];
 }

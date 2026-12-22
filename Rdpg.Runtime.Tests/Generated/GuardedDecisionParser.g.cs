@@ -276,7 +276,7 @@ partial class GuardedDecisionParser : global::Rdpg.Runtime.Parser<TokenKind, Nod
             case TokenKind.LeftBrace:
                 return 2;
             case TokenKind.Identifier:
-                if ((PeekKind(1) == TokenKind.Colon)) return 0;
+                if (PeekKind(1) == TokenKind.Colon) return 0;
                 if (GuardPlan_1()) return 3;
                 return -1;
             case TokenKind.Number:
@@ -638,7 +638,7 @@ partial class GuardedDecisionParser : global::Rdpg.Runtime.Parser<TokenKind, Nod
     {
         Enter(NodeKind.List);
         Expect(TokenKind.LeftBracket);
-        if (InSet(PeekKind(0), kTokSet_0))
+        if (IsAny_0(PeekKind(0)))
         {
             Parse_Expr();
             var loopMark2 = CaptureRecoveryPosition();
@@ -648,19 +648,15 @@ partial class GuardedDecisionParser : global::Rdpg.Runtime.Parser<TokenKind, Nod
                 if (loopEntered2) EnsureRecoveryProgress(loopMark2);
                 loopEntered2 = true;
                 loopMark2 = CaptureRecoveryPosition();
-                if ((PeekKind(0) == TokenKind.Semicolon && PeekKind(1) == TokenKind.Identifier) || (PeekKind(0) == TokenKind.Semicolon && PeekKind(1) == TokenKind.Number) || (PeekKind(0) == TokenKind.Semicolon && PeekKind(1) == TokenKind.Fn) || (PeekKind(0) == TokenKind.Semicolon && PeekKind(1) == TokenKind.LeftParen) || (PeekKind(0) == TokenKind.Semicolon && PeekKind(1) == TokenKind.LeftBracket) || (PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.Identifier) || (PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.Number) || (PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.Fn) || (PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.LeftParen) || (PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.LeftBracket))
+                if (IsAny_1(PeekKind(0)) && IsAny_0(PeekKind(1)))
                 {
                     Parse___syn_List_grp_8();
                     Parse_Expr();
                     continue;
                 }
-                if ((PeekKind(0) == TokenKind.Semicolon && PeekKind(1) == TokenKind.RightBracket) || (PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.RightBracket) || (PeekKind(0) == TokenKind.RightBracket))
-                {
-                    break;
-                }
                 break;
             }
-            if (InSet(PeekKind(0), kTokSet_5))
+            if (IsAny_1(PeekKind(0)))
             {
                 switch (PeekKind(0))
                 {
@@ -748,7 +744,7 @@ partial class GuardedDecisionParser : global::Rdpg.Runtime.Parser<TokenKind, Nod
     {
         Enter(NodeKind.Params);
         Expect(TokenKind.LeftParen);
-        if (InSet(PeekKind(0), kTokSet_4))
+        if (PeekKind(0) == TokenKind.Identifier)
         {
             Expect(TokenKind.Identifier);
             var loopMark3 = CaptureRecoveryPosition();
@@ -799,6 +795,33 @@ partial class GuardedDecisionParser : global::Rdpg.Runtime.Parser<TokenKind, Nod
         Enter(NodeKind.PostIncrement);
         Expect(TokenKind.PlusPlus);
         Exit(NodeKind.PostIncrement);
+    }
+
+    private static bool IsAny_0(TokenKind kind)
+    {
+        switch (kind)
+        {
+            case TokenKind.Identifier:
+            case TokenKind.Number:
+            case TokenKind.Fn:
+            case TokenKind.LeftParen:
+            case TokenKind.LeftBracket:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool IsAny_1(TokenKind kind)
+    {
+        switch (kind)
+        {
+            case TokenKind.Semicolon:
+            case TokenKind.Comma:
+                return true;
+            default:
+                return false;
+        }
     }
 
 }

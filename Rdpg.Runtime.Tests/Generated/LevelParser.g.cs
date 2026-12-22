@@ -1155,7 +1155,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         RequireLevel(10);
         Enter(NodeKind.Yield);
         Expect(TokenKind.YieldWord);
-        if (InSet(PeekKind(0), kTokSet_0))
+        if (IsAny_0(PeekKind(0)))
         {
             Parse_Expr();
         }
@@ -1175,7 +1175,7 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         RequireLevel(10);
         Enter(NodeKind.Await);
         Expect(TokenKind.AwaitWord);
-        if (InSet(PeekKind(0), kTokSet_0))
+        if (IsAny_0(PeekKind(0)))
         {
             Parse_Expr();
         }
@@ -1446,12 +1446,30 @@ partial class LevelParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
         RequireLevel(10);
         Enter(NodeKind.Give);
         Expect(TokenKind.GiveWord);
-        if (InSet(PeekKind(0), kTokSet_3))
+        if (PeekKind(0) == TokenKind.A)
         {
             Expect(TokenKind.A);
         }
         Exit(NodeKind.Give);
         SealAt(10);
+    }
+
+    private static bool IsAny_0(TokenKind kind)
+    {
+        switch (kind)
+        {
+            case TokenKind.A:
+            case TokenKind.YieldWord:
+            case TokenKind.Fn:
+            case TokenKind.LeftParen:
+            case TokenKind.LeftBracket:
+            case TokenKind.Minus:
+            case TokenKind.AwaitWord:
+            case TokenKind.GiveWord:
+                return true;
+            default:
+                return false;
+        }
     }
 
 }

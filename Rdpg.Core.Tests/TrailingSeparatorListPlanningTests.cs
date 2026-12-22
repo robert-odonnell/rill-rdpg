@@ -63,14 +63,13 @@ public sealed class TrailingSeparatorListPlanningTests
     {
         var parser = TestPipelineHelpers.GenerateParserProgramCSharp(Grammar);
 
-        Assert.Contains(
-            "PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.Integer",
-            parser,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "PeekKind(0) == TokenKind.Comma && PeekKind(1) == TokenKind.RightBracket",
-            parser,
-            StringComparison.Ordinal);
+        // The separator is read once, then every token that begins an element at once.
+        var test = System.Text.RegularExpressions.Regex.Match(
+            parser, @"if \(PeekKind\(0\) == TokenKind\.Comma && (IsAny_\d+)\(PeekKind\(1\)\)\)").Groups[1].Value;
+        Assert.Equal(["Integer", "LeftBracket"], TestPipelineHelpers.KindTestTokens(parser, test).Order());
+        // A separator that ends the list leaves the loop as every other token does,
+        // so nothing tests for it.
+        Assert.DoesNotContain("PeekKind(1) == TokenKind.RightBracket", parser, StringComparison.Ordinal);
         Assert.DoesNotContain("break;\n            break;", parser, StringComparison.Ordinal);
     }
 

@@ -112,7 +112,8 @@ public sealed class ControlFlowEmissionTests
 
         var parser = TestPipelineHelpers.GenerateParserProgramCSharp(grammar);
 
-        Assert.Contains("if (InSet(PeekKind(0),", parser, StringComparison.Ordinal);
+        // The stop set is Item's follow set and the end of the input: one token here.
+        Assert.Contains("if (PeekKind(0) == TokenKind.EndOfInput)", parser, StringComparison.Ordinal);
         Assert.Contains("var recoveryCheckpoint = CaptureRecoveryPosition();", parser, StringComparison.Ordinal);
         Assert.Contains("Parse_Item();", parser, StringComparison.Ordinal);
         Assert.Contains("EnsureRecoveryProgress(recoveryCheckpoint);", parser, StringComparison.Ordinal);

@@ -89,6 +89,13 @@ public static class TestPipelineHelpers
     }
 
     public static string Normalize(string value) => value.Replace("\r\n", "\n").Trim();
+
+    // The tokens a generated kind test accepts, as its switch names them.
+    internal static string[] KindTestTokens(string csharp, string name)
+    {
+        var body = System.Text.RegularExpressions.Regex.Match(
+            csharp, @"private static bool " + name + @"\(TokenKind kind\)\s+\{\s+switch \(kind\)\s+\{\s+(?:case TokenKind\.(\w+):\s+)+return true;");
+        Xunit.Assert.True(body.Success, name + " is not generated.");
+        return [.. body.Groups[1].Captures.Select(capture => capture.Value)];
+    }
 }
-
-

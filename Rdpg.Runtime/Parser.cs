@@ -22,7 +22,8 @@ public abstract class Parser<TToken, TNode>
     private readonly TokenBuffer tokens;
     private readonly IParseSink sink;
     private readonly ParserTables tables;
-    private readonly List<OpenNode> open = [];
+    private OpenNode[] open = new OpenNode[32];
+    private int openCount;
     private readonly List<ushort> splitModes = [];
     private int rootChildren;
     private int nextNode = 1;
@@ -58,6 +59,11 @@ public abstract class Parser<TToken, TNode>
     private int position;
     private SplitMapping? pending;
     private int partIndex;
+
+    // Whether every token reads as itself: no split is in force, and none has
+    // begun to present the current token in parts. Nearly every read is one of
+    // these, and needs no view.
+    private bool Whole => pending is null && splitModes.Count == 0;
 
     protected Parser(TokenBuffer tokens, IParseSink sink, ParserTables tables)
     {
@@ -140,7 +146,8 @@ public abstract class Parser<TToken, TNode>
 
     // ---- token views (RDPG-RECOVERY-012) --------------------------------
 
-    protected TToken PeekKind(int lookahead = 0) => AsToken(Peek(lookahead).Kind);
+    protected TToken PeekKind(int lookahead = 0) =>
+        AsToken(Whole ? tokens.At(position + lookahead).Kind : Peek(lookahead).Kind);
 
     protected bool Accepts(TToken expected, TToken actual) => Accepts(Raw(expected), Raw(actual));
 
@@ -152,16 +159,16 @@ public abstract class Parser<TToken, TNode>
     {
         Charge();
         CheckDepth();
-        var start = Peek(0).Start;
+        var start = CurrentStart;
         AddChild();
-        open.Add(new OpenNode(Raw(kind), start, 0, nextNode++));
+        Open(Raw(kind), start, 0);
         sink.StartNode(Raw(kind), start);
     }
 
     protected NodeMark Mark() =>
-        open.Count == 0
-            ? new NodeMark(0, rootChildren, Peek(0).Start)
-            : new NodeMark(open[^1].Id, open[^1].Children, Peek(0).Start);
+        openCount == 0
+            ? new NodeMark(0, rootChildren, CurrentStart)
+            : new NodeMark(open[openCount - 1].Id, open[openCount - 1].Children, CurrentStart);
 
     // Opens a node over the children the open node gained since `mark`: the
     // left operand an operator has just bound.
@@ -169,12 +176,15 @@ public abstract class Parser<TToken, TNode>
     {
         Charge();
         CheckDepth();
-        var (node, children) = open.Count == 0 ? (0, rootChildren) : (open[^1].Id, open[^1].Children);
+        var (node, children) = openCount == 0 ? (0, rootChildren) : (open[openCount - 1].Id, open[openCount - 1].Children);
         if (mark.Node != node || mark.FirstChild > children)
             throw new InvalidOperationException("A node mark was used outside the node it was taken in.");
 
-        SetChildren(mark.FirstChild + 1);
-        open.Add(new OpenNode(Raw(kind), mark.Start, children - mark.FirstChild, nextNode++));
+        if (openCount == 0)
+            rootChildren = mark.FirstChild + 1;
+        else
+            open[openCount - 1].Children = mark.FirstChild + 1;
+        Open(Raw(kind), mark.Start, children - mark.FirstChild);
         sink.StartNodeAt(mark.FirstChild, Raw(kind), mark.Start);
     }
 
@@ -183,7 +193,7 @@ public abstract class Parser<TToken, TNode>
     protected void SetDiagnostic(int code, string message, bool reject)
     {
         var view = Peek(0);
-        open[^1] = open[^1] with { Diagnostic = new(code, message, reject, Event(view, view.Kind), failures) };
+        open[openCount - 1].Diagnostic = new(code, message, reject, Event(view, view.Kind), failures);
     }
 
     // Preserve the expected token or set even when a grammar supplies the
@@ -191,18 +201,17 @@ public abstract class Parser<TToken, TNode>
     private void ReportFailure(ParseProblem problem)
     {
         failures++;
-        if (open.Count > 0 && open[^1].Diagnostic is { Reject: false } diagnostic)
+        if (openCount > 0 && open[openCount - 1].Diagnostic is { Reject: false } diagnostic)
             problem = problem with { Code = diagnostic.Code, Message = diagnostic.Message };
         sink.Problem(problem);
     }
 
     protected void Exit(TNode kind)
     {
-        if (open.Count == 0 || open[^1].Kind != Raw(kind))
+        if (openCount == 0 || open[openCount - 1].Kind != Raw(kind))
             throw new InvalidOperationException($"The parser exited node kind {Raw(kind)} without entering it.");
 
-        var node = open[^1];
-        open.RemoveAt(open.Count - 1);
+        ref readonly var node = ref open[--openCount];
         // A rule that needed recovery did not match the rejected form.
         if (node.Diagnostic is { Reject: true } diagnostic && diagnostic.FailuresAtEntry == failures)
         {
@@ -222,14 +231,11 @@ public abstract class Parser<TToken, TNode>
 
     protected void Expect(TToken kind)
     {
+        if (Match(kind))
+            return;
+
         var expected = Raw(kind);
         var view = Peek(0);
-        if (Accepts(expected, view.Kind))
-        {
-            Consume(view, expected);
-            return;
-        }
-
         ReportFailure(new ParseProblem(ProblemKind.ExpectedToken, [expected], Event(view, view.Kind)));
         if (expected == EndOfInput)
         {
@@ -253,6 +259,16 @@ public abstract class Parser<TToken, TNode>
     protected bool Match(TToken kind)
     {
         var expected = Raw(kind);
+        if (Whole)
+        {
+            ref readonly var token = ref tokens.At(position);
+            if (!Accepts(expected, token.Kind))
+                return false;
+
+            Consume(new View(token.Kind, position, -1, token.Start, token.End, token.NewlineBefore, null), expected);
+            return true;
+        }
+
         var view = Peek(0);
         if (!Accepts(expected, view.Kind))
             return false;
@@ -521,7 +537,7 @@ public abstract class Parser<TToken, TNode>
     // ---- guard cursors (RDPG-RECOVERY-013): never consume, never report ----
 
     protected TToken GuardPeek(int cursor, int limitCursor) =>
-        AsToken(cursor >= limitCursor ? EndOfInput : GuardView(cursor).Kind);
+        AsToken(cursor >= limitCursor ? EndOfInput : GuardKind(cursor));
 
     protected TToken GuardPeekAhead(int cursor, int ahead, int limitCursor)
     {
@@ -533,7 +549,7 @@ public abstract class Parser<TToken, TNode>
     protected bool GuardExpect(ref int cursor, int limitCursor, TToken kind)
     {
         Charge();
-        if (cursor >= limitCursor || !Accepts(Raw(kind), GuardView(cursor).Kind))
+        if (cursor >= limitCursor || !Accepts(Raw(kind), GuardKind(cursor)))
             return false;
 
         guardSealedAt = Unsealed;
@@ -549,8 +565,17 @@ public abstract class Parser<TToken, TNode>
         return CursorAfter(cursor);
     }
 
+    // Whether the cursor stands at a whole token that no split presents.
+    private bool WholeAt(int cursor) => (cursor & ((1 << CursorPartBits) - 1)) == 0 && Whole;
+
+    private ushort GuardKind(int cursor) =>
+        WholeAt(cursor) ? tokens.At(position + (cursor >> CursorPartBits)).Kind : GuardView(cursor).Kind;
+
     private int CursorAfter(int cursor)
     {
+        if (WholeAt(cursor))
+            return cursor + (1 << CursorPartBits);
+
         var (at, mapping, part) = GuardState(cursor);
         Advance(ref at, ref mapping, ref part, Create(at, mapping, part));
         var offset = at - position;
@@ -707,7 +732,7 @@ public abstract class Parser<TToken, TNode>
 
     private void CheckDepth()
     {
-        if (open.Count + guardDepth < NestingLimit)
+        if (openCount + guardDepth < NestingLimit)
             return;
 
         var view = Peek(0);
@@ -742,17 +767,22 @@ public abstract class Parser<TToken, TNode>
 
     private bool workLimitReported;
 
-    private void AddChild() => SetChildren((open.Count == 0 ? rootChildren : open[^1].Children) + 1);
+    // Where the token the parser stands at begins.
+    private int CurrentStart => Whole ? tokens.At(position).Start : Peek(0).Start;
 
-    private void SetChildren(int count)
+    private void AddChild()
     {
-        if (open.Count == 0)
-        {
-            rootChildren = count;
-            return;
-        }
+        if (openCount == 0)
+            rootChildren++;
+        else
+            open[openCount - 1].Children++;
+    }
 
-        open[^1] = open[^1] with { Children = count };
+    private void Open(ushort kind, int start, int children)
+    {
+        if (openCount == open.Length)
+            Array.Resize(ref open, openCount * 2);
+        open[openCount++] = new OpenNode { Kind = kind, Start = start, Children = children, Id = nextNode++ };
     }
 
     private static TokenEvent Event(in View view, ushort accepted) =>
@@ -779,8 +809,12 @@ public abstract class Parser<TToken, TNode>
 
     private sealed record RuleDiagnostic(int Code, string Message, bool Reject, TokenEvent First, int FailuresAtEntry);
 
-    private readonly record struct OpenNode(ushort Kind, int Start, int Children, int Id)
+    private struct OpenNode
     {
-        public RuleDiagnostic? Diagnostic { get; init; }
+        public ushort Kind;
+        public int Start;
+        public int Children;
+        public int Id;
+        public RuleDiagnostic? Diagnostic;
     }
 }

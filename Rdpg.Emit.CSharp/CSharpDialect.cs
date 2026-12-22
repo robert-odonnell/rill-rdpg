@@ -30,6 +30,7 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
     private IReadOnlyList<string> hostNodes = [];
     private EmitLexer? lexer;
     private int startRule = -1;
+    private readonly Dictionary<string, (int Id, IReadOnlyList<int> Accepted)> kindTests = new(StringComparer.Ordinal);
     private Dictionary<int, List<int>> softTokensOfBase = [];
 
     public CSharpCodeWriter Writer => w;
@@ -50,6 +51,7 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
 
     public void BeginProgram(ParserDslProgram view)
     {
+        kindTests.Clear();
         tokens = view.Tokens;
         rules = view.Rules;
         tokenSets = view.TokenSets;
@@ -162,6 +164,7 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
 
     public void EndParserBody()
     {
+        EmitKindTests();
         parserScope?.Dispose();
         parserScope = null;
         WriteLine("}");
@@ -194,9 +197,49 @@ internal sealed partial class CSharpDialect(CSharpEmitOptions options)
 
     public string PeekKindExpression(int lookahead = 0) => $"PeekKind({lookahead})";
 
-    public string InSetCondition(int setId) => $"InSet({PeekKindExpression()}, {SetSpanExpr(setId)})";
+    public string InSetCondition(int setId) => InSetExpression(PeekKindExpression(), setId);
 
-    public string InSetExpression(string kindExpression, int setId) => $"InSet({kindExpression}, {SetSpanExpr(setId)})";
+    public string InSetExpression(string kindExpression, int setId) =>
+        KindIsAny(kindExpression, tokenSets.FirstOrDefault(set => set.Id == setId)?.Tokens ?? []);
+
+    // Whether a kind is any of `tokenIds` or a soft token of one. The kind is
+    // read once: a parser asks this after nearly every rule, so a test of a kind
+    // against each token in turn is most of what parsing costs.
+    public string KindIsAny(string kindExpression, IEnumerable<int> tokenIds)
+    {
+        var accepted = tokenIds.SelectMany(id => SoftTokensOf(id).Prepend(id)).Distinct().OrderBy(id => id).ToList();
+        if (accepted.Count == 0)
+            return "false";
+        if (accepted.Count == 1)
+            return $"{kindExpression} == {TokenEnumRef(accepted[0])}";
+
+        var key = string.Join(",", accepted);
+        if (!kindTests.TryGetValue(key, out var test))
+            kindTests.Add(key, test = (kindTests.Count, accepted));
+        return $"IsAny_{test.Id}({kindExpression})";
+    }
+
+    // The kind tests the parser's body asks, each a switch that names every
+    // token it accepts, soft tokens included (RDPG-CONTRACT-012(2)).
+    private void EmitKindTests()
+    {
+        foreach (var (id, accepted) in kindTests.Values.OrderBy(test => test.Id))
+        {
+            using (Block($"private static bool IsAny_{id}({TokenEnum} kind)"))
+            using (Block("switch (kind)"))
+            {
+                foreach (var tokenId in accepted)
+                    WriteLine($"case {TokenEnumRef(tokenId)}:");
+                using (Indent())
+                    WriteLine("return true;");
+                WriteLine("default:");
+                using (Indent())
+                    WriteLine("return false;");
+            }
+
+            WriteLine();
+        }
+    }
 
     public string SetSpanExpr(int setId)
     {

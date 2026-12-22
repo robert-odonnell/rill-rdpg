@@ -225,13 +225,10 @@ public sealed class GuardedDecisionConformanceTests
             Decl @guard { @any($B) } = $B, $A ;
             """);
 
-        var test = csharp.IndexOf("Expect(TokenKind.C);", StringComparison.Ordinal);
-        var startSet = csharp[test..].Split('\n')[1];
-        Assert.Matches(@"if \(InSet\(PeekKind\(0\), kTokSet_\d+\)\)", startSet);
-        var setName = System.Text.RegularExpressions.Regex.Match(startSet, @"kTokSet_\d+").Value;
-        var set = csharp.Split('\n').Single(line => line.Contains($"TokenKind[] {setName} =", StringComparison.Ordinal));
-        Assert.Contains("TokenKind.A", set, StringComparison.Ordinal);
-        Assert.Contains("TokenKind.B", set, StringComparison.Ordinal);
+        var at = csharp.IndexOf("Expect(TokenKind.C);", StringComparison.Ordinal);
+        var startSet = csharp[at..].Split('\n')[1];
+        var test = System.Text.RegularExpressions.Regex.Match(startSet, @"if \((IsAny_\d+)\(PeekKind\(0\)\)\)").Groups[1].Value;
+        Assert.Equal(["A", "B"], TestPipelineHelpers.KindTestTokens(csharp, test).Order());
     }
 
     // spec: RDPG-ANALYSIS-005(3)

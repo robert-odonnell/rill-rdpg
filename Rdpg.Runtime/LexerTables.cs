@@ -97,7 +97,7 @@ public sealed class LexerTables
             throw new ArgumentException("The transition table must hold one row of classes per state.", nameof(transitions));
 
         StateCount = transitions.Length / classCount;
-        if (transitions.Any(state => state >= StateCount))
+        if (!AllBelow(transitions, StateCount))
             throw new ArgumentException("A transition names a state the table does not have.", nameof(transitions));
         if (acceptOffsets.Length != StateCount + 1 || acceptOffsets[^1] != accepts.Length)
             throw new ArgumentException("Accept offsets must bound every state's accept list.", nameof(acceptOffsets));
@@ -215,6 +215,22 @@ public sealed class LexerTables
         alternative.Ahead < 0 &&
         alternative.After < 0 &&
         (alternative.Conditions & (LexConditions.DepthZero | LexConditions.Bof)) == 0;
+
+    // The transition table is by far the largest, and every process checks it once.
+    private static bool AllBelow(ushort[] values, int limit)
+    {
+#if NET
+        return limit > ushort.MaxValue || !values.AsSpan().ContainsAnyInRange((ushort)limit, ushort.MaxValue);
+#else
+        foreach (var value in values)
+        {
+            if (value >= limit)
+                return false;
+        }
+
+        return true;
+#endif
+    }
 
     private static bool[] Membership(ushort[] members, int size)
     {
