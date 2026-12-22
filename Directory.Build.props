@@ -8,7 +8,7 @@
 
   <!-- NuGet. Only Rdpg.Runtime and Rdpg.SourceGenerator are packages; CI sets Version from the tag. -->
   <PropertyGroup>
-    <VersionPrefix>1.0.0</VersionPrefix>
+    <VersionPrefix>2.0.0</VersionPrefix>
     <IsPackable>false</IsPackable>
     <Authors>Robert O'Donnell</Authors>
     <Copyright>Copyright (c) 2026 Robert O'Donnell</Copyright>
@@ -18,5 +18,6 @@
     <RepositoryType>git</RepositoryType>
     <PackageTags>parser-generator;lexer;recursive-descent;pratt;source-generator;roslyn;ebnf</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>2.0 changes the grammar language: grammars written for 1.0 must be migrated. Productions are top-level, and operators live in named @operators tables with named levels. Update Rdpg.SourceGenerator and Rdpg.Runtime together. Migration guide and full notes: https://github.com/robert-odonnell/rill-rdpg/releases/tag/v2.0.0</PackageReleaseNotes>
   </PropertyGroup>
 </Project>

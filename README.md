@@ -1,6 +1,6 @@
 # Rdpg
 
-[NuGet: Rdpg.SourceGenerator](https://nuget.org) · [NuGet: Rdpg.Runtime](https://nuget.org) · [License: MIT](LICENSE)
+[NuGet: Rdpg.SourceGenerator](https://www.nuget.org/packages/Rdpg.SourceGenerator) · [NuGet: Rdpg.Runtime](https://www.nuget.org/packages/Rdpg.Runtime) · [Release notes](https://github.com/robert-odonnell/rill-rdpg/releases) · [License: MIT](LICENSE)
 
 Rdpg is a deterministic lexer and parser generator for C#, run as a Roslyn
 incremental source generator. It supports LL parsing, Pratt expressions,
@@ -28,7 +28,7 @@ public sealed partial class Parser
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Rdpg.SourceGenerator" Version="1.0.0" />
+  <PackageReference Include="Rdpg.SourceGenerator" Version="2.0.0" />
   <AdditionalFiles Include="Grammar.ebnf" />
 </ItemGroup>
 ```
