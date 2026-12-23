@@ -239,7 +239,7 @@ A <code>@nodes</code> name is a node kind the host builds; no parse function ope
 <ol>
 <li id="RDPG-CONTRACT-012(1)" data-kind="clause">
 <p>Generated code must never compare a token against a kind that has soft tokens with <code>==</code>.
-It asks the runtime's <code>Accepts(expected, actual)</code>, which holds for the kind itself and each of its soft tokens.</p>
+It asks the runtime's <code>Accepts(expected, actual)</code>, which holds for the kind itself and each of its soft tokens, or a generated switch that names the kind and each of them.</p>
 </li>
 <li id="RDPG-CONTRACT-012(2)" data-kind="clause">
 <p>A switch that has a case for a token with soft tokens must also route each of those soft tokens to that case, unless another case of the same switch names it.</p>
