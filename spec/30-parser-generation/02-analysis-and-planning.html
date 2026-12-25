@@ -131,6 +131,7 @@ So a rule an operator entry calls recovers toward the tokens that can really com
 </li>
 <li id="RDPG-ANALYSIS-004(2)" data-kind="clause">
 <p>An ambiguous two-production epsilon/body repeat rule first tries to split its ambiguous tokens into a distinct continue-loop/exit-loop peek-2 pair; any other ambiguous two-production epsilon/body rule (or a repeat rule whose split attempts fail) instead falls back to a guarded-optional dispatch that routes each ambiguous token to the body production over the epsilon production.
+In that pair a soft token continues the loop wherever its base token would, though what follows the repeat may name the same word.
 A rule with one epsilon production and several others, as <code>[ A | B ]</code> lowers to, is dispatched the same way when those others claim no token in common: each ambiguous token goes to whichever of them claims it.</p>
 </li>
 <li id="RDPG-ANALYSIS-004(3)" data-kind="clause">
@@ -311,6 +312,7 @@ A token with two or more such productions is still an <code>LL_CONFLICT</code>, 
 <p>When a guard trial-parses a rule with more than one production, it chooses the production with a trial copy of the rule's own decision.
 That copy reads the same lookahead depth, consults the same guards and conditional candidates, and reads its tokens from the trial position rather than the parser's. The trial does not take the first production that happens to parse.
 A rule with an epsilon production matches nothing when its decision chooses none.
+A trial parse goes round a repeat as the parser's loop does, so the items of a list are not nested in one another, however many there are.
 Guard evaluation receives the trial cursor and limit as specified by <code>RDPG-RECOVERY-018</code>.</p>
 </li>
 <li id="RDPG-ANALYSIS-016(2)" data-kind="clause">

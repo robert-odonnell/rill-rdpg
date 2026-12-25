@@ -251,6 +251,24 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Equal(["A D", "C D", "D"], loop.ExitLookaheadEntries.Select(Names).Order());
     }
 
+    // spec: RDPG-ANALYSIS-004(2), RDPG-ANALYSIS-016(1)
+    // `.get` goes on with a dotted name, though what follows the name can be a dot and the word `get` too. The parser's
+    // loop asks whether an identifier follows the dot, and a guard's trial parse reads this plan.
+    [Fact]
+    public void ARepeatGoesOnWithASoftTokenWhereItGoesOnWithItsBase()
+    {
+        const string tokens = "@tokens { Special { EndOfInput: EndOfInput; } Main { Identifier: Identifier; Dot: Dot; A: A; } Words @soft($Identifier) { Get: Get; Of: Of; } } ";
+        var (model, _, _, interner) = TestPipelineHelpers.BuildParserProgramFromGrammar(tokens + """
+            Start @start = Name, [ $Dot ], ( $Get | $A ) ;
+            Name = $Identifier, { $Dot, $Identifier }@loop ;
+            """);
+
+        var plan = Assert.Single(model.LLDecisionPlans, plan => plan.Kind == LLDecisionKind.PeekK);
+        int Chosen(string second) => Assert.Single(plan.LookaheadEntries, entry => TokenName(model, interner, entry.Lookahead[0]) == "Dot" && TokenName(model, interner, entry.Lookahead[1]) == second).ProdIndex;
+        Assert.Equal(Chosen("Identifier"), Chosen("Get"));
+        Assert.NotEqual(Chosen("Identifier"), Chosen("A"));
+    }
+
     private static IEnumerable<GuardAtomPlan> FindAtoms(GuardExpr expr) => expr switch
     {
         GuardAtomExpr atom => [atom.Atom],

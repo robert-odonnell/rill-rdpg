@@ -434,13 +434,19 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     private bool GuardParse___syn_QualifiedIdent_rep_3(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        switch (GuardChoose___syn_QualifiedIdent_rep_3(pos, limitPos))
+        for (;;)
         {
-            case 0:
-                return GuardExpect(ref pos, limitPos, TokenKind.Dot) && GuardExpect(ref pos, limitPos, TokenKind.Identifier) && GuardParse___syn_QualifiedIdent_rep_3(ref pos, limitPos);
-            case 1:
-                return true;
-            default: return true;
+            var start = pos;
+            switch (GuardChoose___syn_QualifiedIdent_rep_3(pos, limitPos))
+            {
+                case 0:
+                    if (!(GuardExpect(ref pos, limitPos, TokenKind.Dot) && GuardExpect(ref pos, limitPos, TokenKind.Identifier))) return false;
+                    if (pos == start) return true;
+                    continue;
+                case 1:
+                    return true;
+                default: return true;
+            }
         }
     }
 
@@ -512,13 +518,19 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     private bool GuardParse___syn_Type_rep_36(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        switch (GuardChoose___syn_Type_rep_36(pos, limitPos))
+        for (;;)
         {
-            case 0:
-                return GuardParse_ArraySuffix(ref pos, limitPos) && GuardParse___syn_Type_rep_36(ref pos, limitPos);
-            case 1:
-                return true;
-            default: return true;
+            var start = pos;
+            switch (GuardChoose___syn_Type_rep_36(pos, limitPos))
+            {
+                case 0:
+                    if (!(GuardParse_ArraySuffix(ref pos, limitPos))) return false;
+                    if (pos == start) return true;
+                    continue;
+                case 1:
+                    return true;
+                default: return true;
+            }
         }
     }
 
@@ -590,13 +602,19 @@ partial class GeneratedParser : global::Rdpg.Runtime.Parser<TokenKind, NodeKind>
     private bool GuardParse___syn_TypeList_rep_38(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        switch (GuardChoose___syn_TypeList_rep_38(pos, limitPos))
+        for (;;)
         {
-            case 0:
-                return GuardExpect(ref pos, limitPos, TokenKind.Comma) && GuardParse_Type(ref pos, limitPos) && GuardParse___syn_TypeList_rep_38(ref pos, limitPos);
-            case 1:
-                return true;
-            default: return true;
+            var start = pos;
+            switch (GuardChoose___syn_TypeList_rep_38(pos, limitPos))
+            {
+                case 0:
+                    if (!(GuardExpect(ref pos, limitPos, TokenKind.Comma) && GuardParse_Type(ref pos, limitPos))) return false;
+                    if (pos == start) return true;
+                    continue;
+                case 1:
+                    return true;
+                default: return true;
+            }
         }
     }
 

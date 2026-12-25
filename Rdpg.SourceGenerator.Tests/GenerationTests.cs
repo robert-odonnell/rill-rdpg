@@ -205,6 +205,43 @@ public sealed class GenerationTests
             tree.ReplaceLineEndings("\n"));
     }
 
+    // The items of a list are beside each other. A trial parse goes round it as the parser does, however long it is, and does
+    // not go one deeper for each item.
+    // spec: RDPG-ANALYSIS-016(1), RDPG-CONTRACT-013(3)
+    [Fact]
+    public void ATrialParseOfALongListIsNoDeeperThanOfAShortOne()
+    {
+        var assembly = GeneratorHarness.CompileAndLoad(Bootstrap, (GeneratorHarness.TinyGrammarPath, """
+            @tokens
+            {
+              Special { EndOfInput: EndOfInput; Error: Error; }
+              Literal { Name: Name; }
+              Marks { ",": Comma; ".": Dot; ";": Semicolon; "!": Bang; }
+            }
+            Program @start = ( Loud | Quiet ), $EndOfInput ;
+            Loud @guard @limit(100000) { @try(Names, "!") } = Names, "!" ;
+            Quiet = Names, ";" ;
+            Names = Dotted, { ",", Dotted }@loop ;
+            Dotted = $Name, { ".", $Name }@loop ;
+            @lexer
+            {
+              @class Letter = 'a'..'z' ;
+              @class Space = ' ' ;
+              @mode Default
+              {
+                @trivia { Blank = Space, { Space } ; }
+                $Name = Letter, { Letter } ;
+                @spellings Marks ;
+              }
+            }
+            """));
+        foreach (var end in new[] { "!", ";" })
+        {
+            Assert.EndsWith(" 0 problems", Run(assembly, string.Join(", ", Enumerable.Repeat("a", 2000)) + end), StringComparison.Ordinal);
+            Assert.EndsWith(" 0 problems", Run(assembly, string.Join('.', Enumerable.Repeat("a", 2000)) + end), StringComparison.Ordinal);
+        }
+    }
+
     private static string Run(Assembly assembly, string text) =>
         (string)assembly.GetType("Acme.Compiler.Runner")!.GetMethod("Run")!.Invoke(null, [text])!;
 }

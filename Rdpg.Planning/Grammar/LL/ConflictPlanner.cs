@@ -816,7 +816,9 @@ public class ConflictPlanner(
             if (!conflictSet.Contains(claim.Key.first))
                 continue;
 
-            var bodyClaimed = claim.Value.Contains(bodyProductionIndex);
+            // A soft token goes on wherever its base token does, though what follows the repeat names it as a word of its own.
+            // The parser's loop asks for the base token first, and a trial parse has to decide the same (RDPG-ANALYSIS-016(1)).
+            var bodyClaimed = claim.Value.Contains(bodyProductionIndex) || BaseClaims(claim.Key.first, claim.Key.second);
             var epsilonClaimed = claim.Value.Contains(epsilonProductionIndex);
             if (!bodyClaimed && !epsilonClaimed)
             {
@@ -841,6 +843,15 @@ public class ConflictPlanner(
 
         entries = [.. selected];
         return true;
+
+        bool BaseClaims(int first, int second)
+        {
+            var hasFirst = grammarModel.SoftTokens.TryGetValue(first, out var firstBase);
+            var hasSecond = grammarModel.SoftTokens.TryGetValue(second, out var secondBase);
+            return hasSecond && Claims(first, secondBase) || hasFirst && (Claims(firstBase, second) || hasSecond && Claims(firstBase, secondBase));
+        }
+
+        bool Claims(int first, int second) => pairClaims.TryGetValue((first, second), out var claimed) && claimed.Contains(bodyProductionIndex);
     }
 
     private Dictionary<(int first, int second), List<int>> BuildPairClaims(

@@ -977,6 +977,12 @@ internal sealed class ParserDslRenderer
     {
         // The parser's own decision picks the production, so a trial parse takes
         // exactly the path the real parse would.
+        if (rule.Decision is not null && rule.Productions.Count > 1 && IsRepeat(rule))
+        {
+            EmitGuardRepeatBody(rule, dialect);
+            return;
+        }
+
         if (rule.Decision is not null && rule.Productions.Count > 1)
         {
             using (dialect.Writer.Switch(dialect.GuardDecisionInvocationExpression(rule.RuleId)))
@@ -1028,6 +1034,45 @@ internal sealed class ParserDslRenderer
 
         dialect.WriteLine("pos = start;");
         dialect.WriteLine("return false;");
+    }
+
+    // Each body of a repeat ends in the repeat itself.
+    private static bool IsRepeat(EmitGuardRulePayload rule) =>
+        rule.Productions.Any(static production => production.Symbols.Count > 1) &&
+        rule.Productions.All(production => IsEmpty(production) ||
+            production.Symbols.Count > 1 && production.Symbols[^1] is { Kind: EmitGuardSymbolKind.NonTerminal } last && last.Id == rule.RuleId);
+
+    private static bool IsEmpty(EmitGuardProduction production) => production.Symbols.All(static symbol => symbol.Kind == EmitGuardSymbolKind.Epsilon);
+
+    // The parser goes round a repeat, and so does a trial parse of it: the items of a list are beside each other, and none is
+    // nested in the one before (RDPG-CONTRACT-013(3)).
+    private void EmitGuardRepeatBody(EmitGuardRulePayload rule, CSharpDialect dialect)
+    {
+        using (dialect.Writer.LoopForever())
+        {
+            dialect.EmitGuardParseStartDeclaration();
+            using (dialect.Writer.Switch(dialect.GuardDecisionInvocationExpression(rule.RuleId)))
+            {
+                for (var index = 0; index < rule.Productions.Count; index++)
+                {
+                    var production = rule.Productions[index];
+                    using (dialect.Writer.Case([index.ToString()]))
+                    {
+                        if (IsEmpty(production))
+                        {
+                            dialect.WriteLine("return true;");
+                            continue;
+                        }
+
+                        EmitGuardProduction(production with { Symbols = [.. production.Symbols.Take(production.Symbols.Count - 1)] }, dialect);
+                        dialect.WriteLine("if (pos == start) return true;");
+                        dialect.WriteLine("continue;");
+                    }
+                }
+
+                dialect.WriteLine(rule.Productions.Any(IsEmpty) ? "default: return true;" : "default: return false;");
+            }
+        }
     }
 
     private void EmitGuardPatternDispatch(ParserDslProgram view, CSharpDialect dialect)

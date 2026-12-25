@@ -166,13 +166,19 @@ partial class GuardedDecisionParser : global::Rdpg.Runtime.Parser<TokenKind, Nod
     private bool GuardParse___syn_Params_rep_5(ref int pos, int limitPos)
     {
         using var guardScope = EnterGuard();
-        switch (GuardChoose___syn_Params_rep_5(pos, limitPos))
+        for (;;)
         {
-            case 0:
-                return GuardExpect(ref pos, limitPos, TokenKind.Comma) && GuardExpect(ref pos, limitPos, TokenKind.Identifier) && GuardParse___syn_Params_rep_5(ref pos, limitPos);
-            case 1:
-                return true;
-            default: return true;
+            var start = pos;
+            switch (GuardChoose___syn_Params_rep_5(pos, limitPos))
+            {
+                case 0:
+                    if (!(GuardExpect(ref pos, limitPos, TokenKind.Comma) && GuardExpect(ref pos, limitPos, TokenKind.Identifier))) return false;
+                    if (pos == start) return true;
+                    continue;
+                case 1:
+                    return true;
+                default: return true;
+            }
         }
     }
 
