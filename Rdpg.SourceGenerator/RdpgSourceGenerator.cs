@@ -19,6 +19,7 @@ namespace Rdpg.SourceGenerator;
 //      grammar's text changes;
 //   5. the render: the build and the classes, to source text.
 // Declaration locations are collected apart and join only the diagnostics.
+#pragma proposes RDPG-CONFORM-009(3): integration evidence covers the TypeScript front end: its whole grammar, contextual keywords, split angle brackets and recovery at delimiters
 [Generator(LanguageNames.CSharp)]
 public sealed class RdpgSourceGenerator : IIncrementalGenerator
 {

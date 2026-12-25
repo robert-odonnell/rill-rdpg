@@ -6,6 +6,7 @@ namespace Rdpg.Runtime.Tests;
 // lexer-runtime.ebnf: the generated TemplateLexer, run over text.
 public sealed class LexerTests
 {
+#pragma proposes: StartInMode(mode, start) begins a fresh lexer in that mode at that offset
     [Fact]
     public void StartInModeScansFromAnAbsoluteOffsetWithTheSelectedRules()
     {
@@ -19,6 +20,7 @@ public sealed class LexerTests
         Assert.Equal(TokenKind.HoleStart, (TokenKind)lexer.Next().Kind);
     }
 
+#pragma proposes: ResumeAfter(end, kind) goes on at end in the same mode, as if a token of that kind had been read
     [Fact]
     public void RescanPreservesTheEnclosingModeAndSetsThePreviousToken()
     {
@@ -37,6 +39,7 @@ public sealed class LexerTests
         Assert.Equal(TokenKind.TemplateEnd, (TokenKind)lexer.Next().Kind);
     }
 
+#pragma proposes: ResumeAfter refuses an end before the position of the lexer or outside the text, and a kind the grammar does not have
     [Fact]
     public void RescanCannotRewindSkipPastTheSourceOrInventAKind()
     {
