@@ -11,7 +11,7 @@ public sealed class ArchitectureTests
 {
     public static TheoryData<string> RoslynFreeAssemblies() => ["Rdpg.Core", "Rdpg.Planning", "Rdpg.Emit.CSharp", "Rdpg.Runtime"];
 
-    // spec: RDPG-SOURCEGEN-008(1)
+#pragma verifies RDPG-SOURCEGEN-008(1)
     [Theory]
     [MemberData(nameof(RoslynFreeAssemblies))]
     public void ThePipelineAndTheRuntimeReferenceNoRoslynAssembly(string assemblyName)
@@ -21,7 +21,7 @@ public sealed class ArchitectureTests
         Assert.DoesNotContain(references, name => name.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal));
     }
 
-    // spec: RDPG-CONTRACT-001(3)
+#pragma verifies RDPG-CONTRACT-001(3)
     [Fact]
     public void TheEmitterReadsOnlyTheEmitModel()
     {

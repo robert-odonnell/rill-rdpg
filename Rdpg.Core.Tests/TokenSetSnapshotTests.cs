@@ -20,7 +20,7 @@ public sealed class TokenSetSnapshotTests
         Item = $A | $B ;
         """;
 
-    // spec: RDPG-CONFORM-007(1), RDPG-RECOVERY-002
+#pragma verifies RDPG-CONFORM-007(1), RDPG-RECOVERY-002
     [SnapshotGuardFact]
     public void TokenSetTable_MatchesSnapshot()
     {
@@ -30,7 +30,7 @@ public sealed class TokenSetSnapshotTests
         Assert.Equal(expected, actual);
     }
 
-    // spec: RDPG-CONFORM-007(1), RDPG-RECOVERY-002(1), RDPG-RECOVERY-003(1)
+#pragma verifies RDPG-CONFORM-007(1), RDPG-RECOVERY-002(1), RDPG-RECOVERY-003(1)
     [SnapshotGuardFact]
     public void RecoveryBranch_MatchesSnapshot()
     {

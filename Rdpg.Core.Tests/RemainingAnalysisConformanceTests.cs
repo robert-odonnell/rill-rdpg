@@ -9,7 +9,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class RemainingAnalysisConformanceTests
 {
-    // spec: RDPG-ANALYSIS-004(4)
+#pragma verifies RDPG-ANALYSIS-004(4)
     [Fact]
     public void UnresolvedConflictIsAnErrorButRetainsTheFirstClaimingProduction()
     {
@@ -25,7 +25,7 @@ public sealed class RemainingAnalysisConformanceTests
         Assert.Equal(0, Assert.Single(plan.Entries).ProdIndex);
     }
 
-    // spec: RDPG-ANALYSIS-006(1)
+#pragma verifies RDPG-ANALYSIS-006(1)
     [Theory]
     [InlineData("Start @start @op(Missing) = Atom ; Atom = $A;", "OP_UNKNOWN_TABLE")]
     [InlineData("Start @start @op(Ops) = $A | $B ; @operators Ops { @level additive { @left: $C; } }", "OP_ENTRY_ATOM")]
@@ -38,7 +38,7 @@ public sealed class RemainingAnalysisConformanceTests
         if (code != "OP_DUP") Assert.Empty(model.PrattPlans);
     }
 
-    // spec: RDPG-ANALYSIS-008(1)
+#pragma verifies RDPG-ANALYSIS-008(1)
     [Fact]
     public void LiveSuffixRetainsOnlyItsGuardPatternAndTransitiveBackingRules()
     {

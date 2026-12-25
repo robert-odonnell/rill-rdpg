@@ -6,7 +6,7 @@ namespace Rdpg.Runtime.Tests;
 // runtime-events.ebnf: what a parse reports, event by event.
 public sealed class RuntimeEventsTests
 {
-    // spec: RDPG-RECOVERY-014(1), RDPG-CONTRACT-012(1), RDPG-CONTRACT-012(3), RDPG-RECOVERY-015(4)
+#pragma verifies RDPG-RECOVERY-014(1), RDPG-CONTRACT-012(1), RDPG-CONTRACT-012(3), RDPG-RECOVERY-015(4)
     [Fact]
     public void ASoftTokenIsItsBaseWhereTheBaseIsExpected()
     {
@@ -18,7 +18,7 @@ public sealed class RuntimeEventsTests
         Assert.Equal((TokenKind.Type, TokenKind.Identifier), ((TokenKind)type.Kind, (TokenKind)type.Accepted));
     }
 
-    // spec: RDPG-RECOVERY-014(1), RDPG-CONTRACT-012(2)
+#pragma verifies RDPG-RECOVERY-014(1), RDPG-CONTRACT-012(2)
     [Fact]
     public void ASoftTokenIsItselfWhereTheGrammarNamesIt()
     {
@@ -29,7 +29,7 @@ public sealed class RuntimeEventsTests
         Assert.Equal(TokenKind.Type, (TokenKind)sink.Consumed[0].Accepted);
     }
 
-    // spec: RDPG-CONTRACT-013(2), RDPG-RECOVERY-015(3)
+#pragma verifies RDPG-CONTRACT-013(2), RDPG-RECOVERY-015(3)
     [Fact]
     public void ALeftAssociativeChainWrapsTheSameOperandAgain()
     {
@@ -41,7 +41,7 @@ public sealed class RuntimeEventsTests
         Assert.Equal(2, sink.Events.Count(e => e == "StartAt 0 Expr"));
     }
 
-    // spec: RDPG-CONTRACT-013(2), RDPG-RECOVERY-015(3)
+#pragma verifies RDPG-CONTRACT-013(2), RDPG-RECOVERY-015(3)
     [Fact]
     public void PrefixInfixAndPostfixOperatorsBindByPrecedence()
     {
@@ -55,7 +55,7 @@ public sealed class RuntimeEventsTests
             sink.Tree());
     }
 
-    // spec: RDPG-RECOVERY-015(2), RDPG-RECOVERY-015(3)
+#pragma verifies RDPG-RECOVERY-015(2), RDPG-RECOVERY-015(3)
     [Fact]
     public void NodesSpanFromTheirFirstTokenToTheirLastConsumed()
     {
@@ -68,7 +68,7 @@ public sealed class RuntimeEventsTests
         Assert.Contains((NodeKind.Program, 0, 7), sink.Finished);
     }
 
-    // spec: RDPG-RECOVERY-016(1)
+#pragma verifies RDPG-RECOVERY-016(1)
     [Fact]
     public void AMissingTokenIsReportedAndNothingIsConsumed()
     {
@@ -83,7 +83,7 @@ public sealed class RuntimeEventsTests
         Assert.Equal("(Program (Statement (ExprStatement (Atom LeftParen (Atom Identifier) ?RightParen) Semicolon)) EndOfInput)", sink.Tree());
     }
 
-    // spec: RDPG-RECOVERY-016(3), RDPG-RECOVERY-016(4)
+#pragma verifies RDPG-RECOVERY-016(3), RDPG-RECOVERY-016(4)
     [Fact]
     public void ADecisionWithNoAlternativeReportsWhatItExpected()
     {
@@ -97,7 +97,7 @@ public sealed class RuntimeEventsTests
         Assert.Empty(sink.SkippedTokens);
     }
 
-    // spec: RDPG-RECOVERY-016(2), RDPG-RECOVERY-015(5)
+#pragma verifies RDPG-RECOVERY-016(2), RDPG-RECOVERY-015(5)
     [Fact]
     public void InputAfterTheStartRuleIsSkippedAsOneRun()
     {
@@ -114,7 +114,7 @@ public sealed class RuntimeEventsTests
         AssertEveryTokenOnce(run);
     }
 
-    // spec: RDPG-RECOVERY-015(5)
+#pragma verifies RDPG-RECOVERY-015(5)
     [Theory]
     [InlineData("type x ; a + b ;")]
     [InlineData("( a ;")]
@@ -124,7 +124,7 @@ public sealed class RuntimeEventsTests
 
     // The sink has every event up to the limit before the parse stops: events
     // are delivered as the parser decides them.
-    // spec: RDPG-RECOVERY-017(1), RDPG-RECOVERY-015(1)
+#pragma verifies RDPG-RECOVERY-017(1), RDPG-RECOVERY-015(1)
     [Fact]
     public void NestingPastTheLimitStopsTheParse()
     {

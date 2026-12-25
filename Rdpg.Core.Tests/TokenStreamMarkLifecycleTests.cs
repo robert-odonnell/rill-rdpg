@@ -6,7 +6,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class TokenStreamMarkLifecycleTests
 {
-    // spec: RDPG-CONFORM-006(4)
+#pragma verifies RDPG-CONFORM-006(4)
     [SnapshotGuardFact]
     public void Commit_AfterDispose_ThrowsObjectDisposed()
     {
@@ -17,7 +17,7 @@ public sealed class TokenStreamMarkLifecycleTests
         Assert.Throws<ObjectDisposedException>(() => mark.Commit());
     }
 
-    // spec: RDPG-CONFORM-006(4)
+#pragma verifies RDPG-CONFORM-006(4)
     [SnapshotGuardFact]
     public void Commit_Twice_ThrowsInvalidOperation()
     {
@@ -29,7 +29,7 @@ public sealed class TokenStreamMarkLifecycleTests
         Assert.Contains("already committed", ex.Message, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-CONFORM-006(4)
+#pragma verifies RDPG-CONFORM-006(4)
     [SnapshotGuardFact]
     public void Commit_OrderViolation_Throws()
     {
@@ -44,7 +44,7 @@ public sealed class TokenStreamMarkLifecycleTests
         first.Dispose();
     }
 
-    // spec: RDPG-CONFORM-006(4)
+#pragma verifies RDPG-CONFORM-006(4)
     [SnapshotGuardFact]
     public void Dispose_OrderViolation_Throws()
     {

@@ -53,7 +53,7 @@ public sealed class GenerationTests
         }
         """;
 
-    // spec: RDPG-SOURCEGEN-004(1), RDPG-CONTRACT-010(6)
+#pragma verifies RDPG-SOURCEGEN-004(1), RDPG-CONTRACT-010(6)
     [Fact]
     public void ALexerAndParserNamedLikeTheRuntimesClassesCompileAndRun()
     {
@@ -65,7 +65,7 @@ public sealed class GenerationTests
 
     // The parser's API is Parse() and the grammar's own rules: Atom is local
     // to Expr's operator table, and the rules rdpg makes are its own.
-    // spec: RDPG-CONTRACT-010(7)
+#pragma verifies RDPG-CONTRACT-010(7)
     [Fact]
     public void TheParsersApiIsParseAndTheGrammarsOwnRules()
     {
@@ -78,7 +78,7 @@ public sealed class GenerationTests
         Assert.Equal(["Parse", "Parse_Atom", "Parse_Expr", "Parse_Let", "Parse_Print", "Parse_Program", "Parse_Statement"], api);
     }
 
-    // spec: RDPG-CONTRACT-010(7)
+#pragma verifies RDPG-CONTRACT-010(7)
     [Fact]
     public void AGrammarWithoutAStartRuleHasNoParse()
     {
@@ -92,7 +92,7 @@ public sealed class GenerationTests
         Assert.NotEmpty(parser.GetMembers("Parse_Program"));
     }
 
-    // spec: RDPG-SOURCEGEN-004(1), RDPG-CONTRACT-010(1)
+#pragma verifies RDPG-SOURCEGEN-004(1), RDPG-CONTRACT-010(1)
     [Fact]
     public void EachTargetGetsOneFileNamedForIt()
     {
@@ -103,7 +103,7 @@ public sealed class GenerationTests
         Assert.Contains("partial class Lexer : global::Rdpg.Runtime.Lexer", run.Source("Acme.Compiler.Lexer.Rdpg.g.cs"), StringComparison.Ordinal);
     }
 
-    // spec: RDPG-SOURCEGEN-002(3), RDPG-CONTRACT-010(1)
+#pragma verifies RDPG-SOURCEGEN-002(3), RDPG-CONTRACT-010(1)
     [Theory]
     [InlineData("public", "public")]
     [InlineData("internal", "internal")]
@@ -122,7 +122,7 @@ public sealed class GenerationTests
         Assert.Contains($"{generated} enum TinyLexerError : ushort", run.Source("TinyLexer.Rdpg.g.cs"), StringComparison.Ordinal);
     }
 
-    // spec: RDPG-SOURCEGEN-004(1), RDPG-CONTRACT-010(5)
+#pragma verifies RDPG-SOURCEGEN-004(1), RDPG-CONTRACT-010(5)
     [Fact]
     public void AParserNeedsNoLexerAndALexerNeedsNoParser()
     {
@@ -136,7 +136,7 @@ public sealed class GenerationTests
         Assert.Empty(lexerOnly.CompileErrors);
     }
 
-    // spec: RDPG-SOURCEGEN-003(3), RDPG-CONTRACT-010(2)
+#pragma verifies RDPG-SOURCEGEN-003(3), RDPG-CONTRACT-010(2)
     [Fact]
     public void TheHeaderNamesTheGrammarFileWithoutItsDirectory()
     {
@@ -148,7 +148,7 @@ public sealed class GenerationTests
         Assert.Equal("// Runtime contract: Rdpg.Runtime.ContractV1", lines[2]);
     }
 
-    // spec: RDPG-SOURCEGEN-004(3)
+#pragma verifies RDPG-SOURCEGEN-004(3)
     [Fact]
     public void TheOrderOfTreesAndFilesDoesNotChangeTheOutput()
     {
@@ -163,7 +163,7 @@ public sealed class GenerationTests
         Assert.Equal(first.Source("L.Rdpg.g.cs"), second.Source("L.Rdpg.g.cs"));
     }
 
-    // spec: RDPG-SOURCEGEN-001(1)
+#pragma verifies RDPG-SOURCEGEN-001(1)
     [Theory]
     [InlineData(typeof(RdpgParserAttribute))]
     [InlineData(typeof(RdpgLexerAttribute))]
@@ -179,7 +179,7 @@ public sealed class GenerationTests
 
     // The example project gets its lexer and parser from an ordinary MSBuild
     // build, with the generator as an analyzer reference.
-    // spec: RDPG-SOURCEGEN-004(1)
+#pragma verifies RDPG-SOURCEGEN-004(1)
     [Fact]
     public void TheExampleBuiltByMSBuildParses()
     {

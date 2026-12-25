@@ -13,14 +13,14 @@ namespace Rdpg.Core.Tests;
 // here until someone does.
 public sealed class UnicodePropertyDataTests
 {
-    // spec: RDPG-LEX-003(4)
+#pragma verifies RDPG-LEX-003(4)
     [SnapshotGuardFact]
     public void TheCarriedRangesAreThisRuntimesDerivation()
     {
         Assert.Equal(Render(), File.ReadAllText(DataPath()).Replace("\r\n", "\n", StringComparison.Ordinal));
     }
 
-    // spec: RDPG-LEX-003(4)
+#pragma verifies RDPG-LEX-003(4)
     [Theory]
     [InlineData(0x0041, true, true)]     // A
     [InlineData(0x005F, false, true)]    // _ is Pc: a continuing character only
@@ -42,7 +42,7 @@ public sealed class UnicodePropertyDataTests
         Assert.Equal(@continue, Contains(UnicodeProperties.Named("ID_Continue")!, codePoint));
     }
 
-    // spec: RDPG-LEX-003(4)
+#pragma verifies RDPG-LEX-003(4)
     [Fact]
     public void EveryStartingCharacterContinuesAndNoSurrogateIsEither()
     {
@@ -59,7 +59,7 @@ public sealed class UnicodePropertyDataTests
         Assert.DoesNotContain(@continue, range => range.Low <= 0xDFFF && range.High >= 0xD800);
     }
 
-    // spec: RDPG-CONFORM-007(3)
+#pragma verifies RDPG-CONFORM-007(3)
     [Fact]
     public void UpdateSnapshot()
     {

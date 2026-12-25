@@ -10,7 +10,7 @@ public sealed class OperandTests
 {
     // ---- split-aware entry ------------------------------------------------
 
-    // spec: RDPG-ANALYSIS-018(1), RDPG-ANALYSIS-018(2), RDPG-CONFORM-008(1)
+#pragma verifies RDPG-ANALYSIS-018(1), RDPG-ANALYSIS-018(2), RDPG-CONFORM-008(1)
     [Theory]
     // An optional over an inline split is taken on the composite, and skipped on any other token.
     [InlineData("RefMarker A ShiftLeft A Greater B Greater",
@@ -35,7 +35,7 @@ public sealed class OperandTests
         Assert.False(run.Parser.InsidePart);
     }
 
-    // spec: RDPG-ANALYSIS-018(3), RDPG-RECOVERY-012(4)
+#pragma verifies RDPG-ANALYSIS-018(3), RDPG-RECOVERY-012(4)
     [Theory]
     // The same list, called without the split: the composite stays whole and the optional is skipped.
     [InlineData("PlainMarker A ShiftLeft A", "(Start (PlainCase PlainMarker (Plain A)) (Tail ShiftLeft A) EndOfInput)")]
@@ -57,7 +57,7 @@ public sealed class OperandTests
         Assert.Equal(-1, run.Sink.Consumed[^3].Part);
     }
 
-    // spec: RDPG-ANALYSIS-018(1), RDPG-RECOVERY-012(1), RDPG-RECOVERY-012(3), RDPG-RECOVERY-015(2)
+#pragma verifies RDPG-ANALYSIS-018(1), RDPG-RECOVERY-012(1), RDPG-RECOVERY-012(3), RDPG-RECOVERY-015(2)
     [Fact]
     public void TheEnteredRuleReadsTheCompositeInPartsWithExactSpans()
     {
@@ -76,7 +76,7 @@ public sealed class OperandTests
         Assert.Contains((NodeKind.Ref, 2, 14), run.Sink.Finished);
     }
 
-    // spec: RDPG-ANALYSIS-018(1), RDPG-RECOVERY-012(3)
+#pragma verifies RDPG-ANALYSIS-018(1), RDPG-RECOVERY-012(3)
     [Fact]
     public void NestedSplitScopesOpenOnOneCompositeAndCloseOnAnother()
     {
@@ -91,7 +91,7 @@ public sealed class OperandTests
         Assert.False(run.Parser.InsidePart);
     }
 
-    // spec: RDPG-ANALYSIS-018(3)
+#pragma verifies RDPG-ANALYSIS-018(3)
     [Fact]
     public void ARuleWithoutTheClosingSplitDoesNotReadAClosingCompositeInParts()
     {
@@ -105,7 +105,7 @@ public sealed class OperandTests
 
     // ---- a split inside a guard -------------------------------------------
 
-    // spec: RDPG-RECOVERY-018(4), RDPG-RECOVERY-013(5)
+#pragma verifies RDPG-RECOVERY-018(4), RDPG-RECOVERY-013(5)
     [Fact]
     public void ASplitInsideAGuardScopesOnlyWhatItWraps()
     {
@@ -117,7 +117,7 @@ public sealed class OperandTests
         Assert.Equal(0, held.Parser.SplitDepth);
     }
 
-    // spec: RDPG-RECOVERY-018(4), RDPG-RECOVERY-013(5), RDPG-ANALYSIS-018(3)
+#pragma verifies RDPG-RECOVERY-018(4), RDPG-RECOVERY-013(5), RDPG-ANALYSIS-018(3)
     [Theory]
     // The trial reads both parts and a whole list, then fails on what follows it.
     [InlineData("CallMarker A ShiftLeft A Greater B Greater A", "(Start (CallCase CallMarker A (Shift ShiftLeft A Greater B Greater A)) EndOfInput)")]
@@ -137,7 +137,7 @@ public sealed class OperandTests
 
     // ---- a sealed rule ----------------------------------------------------
 
-    // spec: RDPG-ANALYSIS-019(1), RDPG-RECOVERY-019(1), RDPG-RECOVERY-019(2), RDPG-CONTRACT-013(4)
+#pragma verifies RDPG-ANALYSIS-019(1), RDPG-RECOVERY-019(1), RDPG-RECOVERY-019(2), RDPG-CONTRACT-013(4)
     [Theory]
     // A suffix does not apply to a sealed rule: what follows is the next expression.
     [InlineData("ExprMarker Fn LeftBrace RightBrace LeftParen A RightParen",
@@ -161,7 +161,7 @@ public sealed class OperandTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
-    // spec: RDPG-RECOVERY-019(2), RDPG-RECOVERY-019(3)
+#pragma verifies RDPG-RECOVERY-019(2), RDPG-RECOVERY-019(3)
     [Theory]
     // A token consumed after the sealed rule unseals: the parenthesised rule is an ordinary operand.
     [InlineData("ExprMarker LeftParen Fn LeftBrace RightBrace RightParen LeftParen A RightParen",
@@ -184,7 +184,7 @@ public sealed class OperandTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
-    // spec: RDPG-RECOVERY-019(2)
+#pragma verifies RDPG-RECOVERY-019(2)
     [Theory]
     // An infix operator after a sealed rule is not taken, so it is an error here.
     [InlineData("ExprMarker Fn LeftBrace RightBrace Plus A", "(Start (ExprCase ExprMarker (Atom (Block Fn LeftBrace RightBrace))) !Plus !A EndOfInput)")]
@@ -198,7 +198,7 @@ public sealed class OperandTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
-    // spec: RDPG-RECOVERY-019(4), RDPG-CONTRACT-013(4)
+#pragma verifies RDPG-RECOVERY-019(4), RDPG-CONTRACT-013(4)
     [Theory]
     [InlineData("TrialMarker Fn LeftBrace RightBrace Bang", "(Start (TrialCase TrialMarker (Banged (Atom (Block Fn LeftBrace RightBrace)) Bang)) EndOfInput)")]
     // The trial stops at the sealed rule as the parse will, so the guard fails and the other reading is taken.
@@ -214,7 +214,7 @@ public sealed class OperandTests
 
     // ---- a guard on part of a production -----------------------------------
 
-    // spec: RDPG-GRAMMAR-013(1), RDPG-GRAMMAR-013(2)
+#pragma verifies RDPG-GRAMMAR-013(1), RDPG-GRAMMAR-013(2)
     [Theory]
     // The guard holds: the guarded part is taken, and nothing in the tree says a guard was asked.
     [InlineData("WhenMarker A Less A Greater", "(Start (WhenCase WhenMarker A (List Less (Item (Ref A))Greater)) EndOfInput)")]
@@ -231,7 +231,7 @@ public sealed class OperandTests
 
     // ---- a leveled operator table -------------------------------------------
 
-    // spec: RDPG-ANALYSIS-020(1), RDPG-ANALYSIS-020(2)
+#pragma verifies RDPG-ANALYSIS-020(1), RDPG-ANALYSIS-020(2)
     [Theory]
     // A tight suffix, then looser ones: each binds to what is already built.
     [InlineData("LevMarker A LeftParen RightParen Bang Question", "(Start (LevCase LevMarker (Lev (Lev (Lev (LevAtom A) (Tight LeftParen RightParen)) Bang) (Loose Question))) EndOfInput)")]
@@ -248,7 +248,7 @@ public sealed class OperandTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
-    // spec: RDPG-ANALYSIS-020(1)
+#pragma verifies RDPG-ANALYSIS-020(1)
     [Theory]
     // A suffix does not bind to an operand a looser suffix built...
     [InlineData("LevMarker A Question LeftParen RightParen", "(Start (LevCase LevMarker (Lev (LevAtom A) (Loose Question))) !LeftParen !RightParen EndOfInput)")]
@@ -262,7 +262,7 @@ public sealed class OperandTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
-    // spec: RDPG-ANALYSIS-020(5), RDPG-ANALYSIS-020(6)
+#pragma verifies RDPG-ANALYSIS-020(5), RDPG-ANALYSIS-020(6)
     [Theory]
     // A tight left operand, and an operand looser than the operator itself, are taken.
     [InlineData("LevMarker A LeftParen RightParen Assign A", "(Start (LevCase LevMarker (Lev (Lev (LevAtom A) (Tight LeftParen RightParen)) Assign (LevAtom A))) EndOfInput)")]
@@ -276,7 +276,7 @@ public sealed class OperandTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
-    // spec: RDPG-ANALYSIS-020(5), RDPG-ANALYSIS-020(6)
+#pragma verifies RDPG-ANALYSIS-020(5), RDPG-ANALYSIS-020(6)
     [Theory]
     // A postfix or prefix result is tighter than the operator and looser than its left level.
     [InlineData("LevMarker A Bang Assign A", "(Start (LevCase LevMarker (Lev (LevAtom A) Bang)) !Assign !A EndOfInput)")]
@@ -290,7 +290,7 @@ public sealed class OperandTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
-    // spec: RDPG-ANALYSIS-020(3)
+#pragma verifies RDPG-ANALYSIS-020(3)
     [Theory]
     // The trial ends its operand where the parse will, so the guard fails and the other reading is taken.
     [InlineData("LevTrialMarker A Question LeftParen RightParen Semi", "(Start (LevTrialCase LevTrialMarker (LevCalled (Lev (LevAtom A) (Loose Question)) LeftParen RightParen Semi)) EndOfInput)")]
@@ -316,7 +316,7 @@ public sealed class OperandTests
         Nested(4, close: 2),
     ];
 
-    // spec: RDPG-RECOVERY-020(1), RDPG-RECOVERY-020(2), RDPG-RECOVERY-020(4)
+#pragma verifies RDPG-RECOVERY-020(1), RDPG-RECOVERY-020(2), RDPG-RECOVERY-020(4)
     [Theory]
     [MemberData(nameof(WorkInputs))]
     public void AParseStopsAtItsWorkLimitWhereverThatFalls(string input)
@@ -355,7 +355,7 @@ public sealed class OperandTests
         }
     }
 
-    // spec: RDPG-RECOVERY-020(1)
+#pragma verifies RDPG-RECOVERY-020(1)
     [Fact]
     public void WorkIsCountedTheSameEveryTimeAndStartsAgainForEachParser()
     {
@@ -370,7 +370,7 @@ public sealed class OperandTests
         Assert.Empty(second.Sink.Problems);
     }
 
-    // spec: RDPG-RECOVERY-020(3)
+#pragma verifies RDPG-RECOVERY-020(3)
     [Fact]
     public void TheDefaultLimitGrowsWithTheTokens()
     {
@@ -380,7 +380,7 @@ public sealed class OperandTests
         Assert.Equal(1_000_000 + 256L * 70_000, ParseLimits.WorkFor(70_000));
     }
 
-    // spec: RDPG-RECOVERY-020(1), RDPG-RECOVERY-020(2), RDPG-RECOVERY-021(1)
+#pragma verifies RDPG-RECOVERY-020(1), RDPG-RECOVERY-020(2), RDPG-RECOVERY-021(1)
     [Fact]
     public void TrialParsesThatMultiplyAreStoppedByTheLimitAndNotByTime()
     {
@@ -406,7 +406,7 @@ public sealed class OperandTests
 
     // ---- the guard memo ---------------------------------------------------
 
-    // spec: RDPG-RECOVERY-021(1), RDPG-RECOVERY-021(2), RDPG-CONTRACT-013(5)
+#pragma verifies RDPG-RECOVERY-021(1), RDPG-RECOVERY-021(2), RDPG-CONTRACT-013(5)
     [Fact]
     public void AGuardAskedAgainAtTheSamePlaceIsAnsweredFromTheMemo()
     {
@@ -431,7 +431,7 @@ public sealed class OperandTests
         }
     }
 
-    // spec: RDPG-RECOVERY-021(1), RDPG-RECOVERY-021(3)
+#pragma verifies RDPG-RECOVERY-021(1), RDPG-RECOVERY-021(3)
     [Theory]
     [MemberData(nameof(WorkInputs))]
     public void TheMemoChangesNoEventOfAnyParse(string input)
@@ -448,7 +448,7 @@ public sealed class OperandTests
         Assert.True(with.Parser.Work <= without.Parser.Work + with.Parser.GuardMemoHits);
     }
 
-    // spec: RDPG-RECOVERY-021(4)
+#pragma verifies RDPG-RECOVERY-021(4)
     [Fact]
     public void TheMemoKeepsNoMoreAnswersThanItsLimit()
     {
@@ -460,7 +460,7 @@ public sealed class OperandTests
         Assert.True(capped.Parser.Work > whole.Parser.Work);
     }
 
-    // spec: RDPG-RECOVERY-021(3), RDPG-RECOVERY-020(2)
+#pragma verifies RDPG-RECOVERY-021(3), RDPG-RECOVERY-020(2)
     [Fact]
     public void ALimitReachedInsideAGuardIsNotKeptAsItsAnswer()
     {

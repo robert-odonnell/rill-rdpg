@@ -59,6 +59,7 @@ After an emitter change, regenerate them with the snapshot update command above;
 <section id="SVPJ5J8B0N" data-kind="section">
 <h2>Architecture Guardrails</h2>
 <p><code>ArchitectureTests</code> in Rdpg.Core.Tests reads the built assemblies: the pipeline and the runtime reference no Roslyn assembly (RDPG-SOURCEGEN-008), and the emitter references only <code>Rdpg.Core</code> and never the interner (RDPG-CONTRACT-001(3)).</p>
+<p>The compiler checks that every rule has its tests, and that what code and tests name is there: see <a href="spec-links.html">Links to the specification</a>.</p>
 </section>
 <section id="1ARD7XGC28" data-kind="section">
 <h2>Hosts</h2>
@@ -79,6 +80,7 @@ Untagged builds use <code>&lt;VersionPrefix&gt;-ci.&lt;run&gt;</code>; a <code>v
 <li>Run restore/build/test baseline.</li>
 <li>Run target-specific generation smoke check(s) for modified behavior.</li>
 <li>Update snapshots only when behavior change is intentional.</li>
+<li>Name the rule with <code>#pragma implements</code> or <code>#pragma verifies</code> on new code and tests, and give a new rule its test in the same change.</li>
 <li>Update docs when changing generator/language/planning/emission behavior.</li>
 <li>Ensure no stale architecture terminology is introduced.</li>
 <li>Verify <code>.github/workflows</code> assumptions still match local contributor instructions.</li>

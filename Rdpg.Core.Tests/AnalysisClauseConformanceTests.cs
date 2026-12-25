@@ -11,7 +11,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class AnalysisClauseConformanceTests
 {
-    // spec: RDPG-ANALYSIS-003(2)
+#pragma verifies RDPG-ANALYSIS-003(2)
     [Fact]
     public void FixedPointComputationRejectsNonconvergenceInsteadOfPublishingPartialFacts()
     {
@@ -32,7 +32,7 @@ public sealed class AnalysisClauseConformanceTests
         }
     }
 
-    // spec: RDPG-ANALYSIS-004(1), RDPG-ANALYSIS-004(3)
+#pragma verifies RDPG-ANALYSIS-004(1), RDPG-ANALYSIS-004(3)
     [Theory]
     [InlineData("Start @start = $A | $B;", LLDecisionKind.Switch)]
     [InlineData("Start @start @ll(2) = $A, $B | $A, $C;", LLDecisionKind.PeekK)]
@@ -49,7 +49,7 @@ public sealed class AnalysisClauseConformanceTests
             Assert.Equal(2, decision.Entries.Count);
     }
 
-    // spec: RDPG-ANALYSIS-007(1)
+#pragma verifies RDPG-ANALYSIS-007(1)
     [Fact]
     public void AGroupInAnEntrysGuardIsTriedByTheGuardButIsNoParseFunction()
     {
@@ -69,7 +69,7 @@ public sealed class AnalysisClauseConformanceTests
         Assert.Contains(plan.GuardGrammarRules, rule => rule.Rule == group.Id);
     }
 
-    // spec: RDPG-ANALYSIS-007(1), RDPG-ANALYSIS-007(2), RDPG-ANALYSIS-008(2)
+#pragma verifies RDPG-ANALYSIS-007(1), RDPG-ANALYSIS-007(2), RDPG-ANALYSIS-008(2)
     [Fact]
     public void ReachabilityPrunesEmissionButNotAnalyzedRecoveryFacts()
     {
@@ -91,7 +91,7 @@ public sealed class AnalysisClauseConformanceTests
         Assert.Empty(plan.GuardPlans);
     }
 
-    // spec: RDPG-ANALYSIS-007(3)
+#pragma verifies RDPG-ANALYSIS-007(3)
     [Fact]
     public void WithoutAStartRuleAllRulesRemainReachable()
     {
@@ -104,7 +104,7 @@ public sealed class AnalysisClauseConformanceTests
         Assert.Equal(analysis.ReachableRuleIds.Order(), plan.Functions.Select(f => f.Rule.Value).Order());
     }
 
-    // spec: RDPG-ANALYSIS-010
+#pragma verifies RDPG-ANALYSIS-010
     [Theory]
     [InlineData("First = $A;", "NO_START", DiagSeverity.Warn)]
     [InlineData("First @start = $A; Second @start = $A;", "DUPLICATE_START", DiagSeverity.Error)]
@@ -119,7 +119,7 @@ public sealed class AnalysisClauseConformanceTests
         Assert.Contains(diagnostics.Items, diagnostic => diagnostic.Code == code && diagnostic.Severity == severity);
     }
 
-    // spec: RDPG-ANALYSIS-012(1), RDPG-ANALYSIS-012(2)
+#pragma verifies RDPG-ANALYSIS-012(1), RDPG-ANALYSIS-012(2)
     [Fact]
     public void FinalizationClosesEveryMutationGateway()
     {

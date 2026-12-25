@@ -5,7 +5,7 @@ namespace RdpgParserInspector.Tests;
 
 public sealed class InspectorTests
 {
-    // spec: RDPG-CONTRACT-015(2), RDPG-CONTRACT-015(3)
+#pragma verifies RDPG-CONTRACT-015(2), RDPG-CONTRACT-015(3)
     [Fact]
     public void ObserversReceiveOneEvaluationAndExcludeTrialCoverage()
     {

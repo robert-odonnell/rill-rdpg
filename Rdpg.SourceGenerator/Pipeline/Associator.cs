@@ -15,6 +15,7 @@ internal static class Associator
 
     public static Association Associate(ImmutableArray<Target> parsers, ImmutableArray<Target> lexers, ImmutableArray<GrammarText> grammars, LanguageVersion languageVersion)
     {
+#pragma implements RDPG-SOURCEGEN-004(3)
         var targets = parsers.Concat(lexers)
             .OrderBy(target => target.TypeKey, StringComparer.Ordinal)
             .ThenBy(target => target.Kind)
@@ -35,11 +36,13 @@ internal static class Associator
         }
 
         var lexerKeys = new HashSet<string>(lexers.Select(lexer => lexer.TypeKey), StringComparer.Ordinal);
+#pragma implements RDPG-SOURCEGEN-001(3)
         foreach (var parser in targets.Where(target => target.Kind == TargetKind.Parser && lexerKeys.Contains(target.TypeKey)))
         {
             diagnostics.Add(Pending(Descriptors.ParserAndLexer, parser, parser.TypeKey));
         }
 
+#pragma implements RDPG-SOURCEGEN-001(2)
         foreach (var kind in new[] { TargetKind.Parser, TargetKind.Lexer })
         {
             var ofKind = targets.Where(target => target.Kind == kind).ToList();
@@ -53,7 +56,9 @@ internal static class Associator
             }
         }
 
+#pragma implements RDPG-SOURCEGEN-004(3)
         var files = grammars.OrderBy(grammar => grammar.Path, StringComparer.Ordinal).ToList();
+#pragma implements RDPG-SOURCEGEN-003(1)
         if (files.Count != 1)
         {
             var names = string.Join(", ", files.Select(grammar => Path.GetFileName(grammar.Path)));
@@ -65,6 +70,7 @@ internal static class Associator
             }
         }
 
+#pragma implements RDPG-SOURCEGEN-007
         if (languageVersion < RequiredLanguageVersion)
         {
             foreach (var target in targets)
@@ -74,6 +80,7 @@ internal static class Associator
         }
 
         var grammar = files.Count == 1 ? files[0] : null;
+#pragma implements RDPG-SOURCEGEN-004(2)
         var request = diagnostics.Count == 0
             ? new GenerationRequest(targets.SingleOrDefault(target => target.Kind == TargetKind.Parser), targets.SingleOrDefault(target => target.Kind == TargetKind.Lexer))
             : null;

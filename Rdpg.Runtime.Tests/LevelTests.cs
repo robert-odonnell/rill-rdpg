@@ -10,7 +10,7 @@ public sealed class LevelTests
 {
     // ---- where a level rule stands ----------------------------------------
 
-    // spec: RDPG-GRAMMAR-015(1), RDPG-ANALYSIS-021(1), RDPG-ANALYSIS-021(2)
+#pragma verifies RDPG-GRAMMAR-015(1), RDPG-ANALYSIS-021(1), RDPG-ANALYSIS-021(2)
     [Theory]
     // At the top of the table, and as the right operand of an operator as loose as it.
     [InlineData("YieldWord A", "(Start (Statement (Atom (Yield YieldWord (Atom A)))) EndOfInput)")]
@@ -37,7 +37,7 @@ public sealed class LevelTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
-    // spec: RDPG-GRAMMAR-015(1), RDPG-ANALYSIS-021(2), RDPG-ANALYSIS-021(3)
+#pragma verifies RDPG-GRAMMAR-015(1), RDPG-ANALYSIS-021(2), RDPG-ANALYSIS-021(3)
     [Theory]
     // The right operand of a tighter operator, the operand of a prefix, and a table
     // entered at a binding power tighter than the level: the guarded form is passed over
@@ -56,7 +56,7 @@ public sealed class LevelTests
         Assert.Equal(at, problem.Start);
     }
 
-    // spec: RDPG-ANALYSIS-021(1)
+#pragma verifies RDPG-ANALYSIS-021(1)
     [Theory]
     // Reached through a rule with one production, as the only claim on its word:
     // no decision asks the level, and the rule stands where it may.
@@ -70,7 +70,7 @@ public sealed class LevelTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
-    // spec: RDPG-ANALYSIS-021(1)
+#pragma verifies RDPG-ANALYSIS-021(1)
     [Theory]
     // Where it may not, the rule checks its level itself: no production applies at
     // the word, which is reported there, and the form is read as written.
@@ -94,7 +94,7 @@ public sealed class LevelTests
 
     // ---- the rule that reports it ------------------------------------------
 
-    // spec: RDPG-GRAMMAR-015(2), RDPG-RECOVERY-017(1)
+#pragma verifies RDPG-GRAMMAR-015(2), RDPG-RECOVERY-017(1)
     [Theory]
     // Where Yield is passed over, the rule after it reads the word and reports
     // its own code, message and span: the word, at the word.
@@ -121,7 +121,7 @@ public sealed class LevelTests
 
     // ---- nothing tighter continues it -------------------------------------
 
-    // spec: RDPG-RECOVERY-022(1), RDPG-RECOVERY-022(2)
+#pragma verifies RDPG-RECOVERY-022(1), RDPG-RECOVERY-022(2)
     [Theory]
     // Operators as loose as the level, or looser, take it as their left operand.
     [InlineData("Fn LeftBrace RightBrace Plus A", "(Start (Statement (Expr (Atom (Lift Fn LeftBrace RightBrace)) Plus (Atom A))) EndOfInput)")]
@@ -136,7 +136,7 @@ public sealed class LevelTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
-    // spec: RDPG-RECOVERY-022(1), RDPG-RECOVERY-022(2)
+#pragma verifies RDPG-RECOVERY-022(1), RDPG-RECOVERY-022(2)
     [Theory]
     // An infix, a suffix rule and a postfix tighter than the level do not.
     [InlineData("Fn LeftBrace RightBrace Star A", "Lift", 6)]
@@ -167,7 +167,7 @@ public sealed class LevelTests
 
     // ---- trial parses read levels as the parse does ------------------------
 
-    // spec: RDPG-ANALYSIS-021(4), RDPG-RECOVERY-022(3), RDPG-RECOVERY-020(1)
+#pragma verifies RDPG-ANALYSIS-021(4), RDPG-RECOVERY-022(3), RDPG-RECOVERY-020(1)
     [Theory]
     // A trial that ends at `~` only where the parse would.
     [InlineData("TryMarker Fn LeftBrace RightBrace Tilde", "(Start (Statement (TryCase TryMarker (Ended (Atom (Lift Fn LeftBrace RightBrace)) Tilde))) EndOfInput)", true)]
@@ -184,7 +184,7 @@ public sealed class LevelTests
         Assert.Equal(clean, run.Sink.Problems.Count == 0);
     }
 
-    // spec: RDPG-RECOVERY-021(1), RDPG-ANALYSIS-021(4)
+#pragma verifies RDPG-RECOVERY-021(1), RDPG-ANALYSIS-021(4)
     [Theory]
     // A guard reads the operand through an entry at the unary level first and fails; the
     // parse then reads the same operand at the top of Expr, where the level rule stands.
@@ -198,7 +198,7 @@ public sealed class LevelTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
-    // spec: RDPG-ANALYSIS-021(4), RDPG-RECOVERY-021(1)
+#pragma verifies RDPG-ANALYSIS-021(4), RDPG-RECOVERY-021(1)
     [Theory]
     // A guard asked where an operand of Expr begins: its trial enters Inner there and
     // reads it at the operand's floor, as the parse would. At the top of Expr Give
@@ -218,7 +218,7 @@ public sealed class LevelTests
         Assert.Equal(tree, run.Sink.Tree());
     }
 
-    // spec: RDPG-RECOVERY-021(3)
+#pragma verifies RDPG-RECOVERY-021(3)
     [Theory]
     [MemberData(nameof(Inputs))]
     public void TheMemoChangesNoEventOfAnyParse(string input)

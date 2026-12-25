@@ -11,7 +11,7 @@ public sealed class DiagnosticTests
 {
     private static readonly (string, string) Grammar = (GeneratorHarness.TinyGrammarPath, GeneratorHarness.TinyGrammar);
 
-    // spec: RDPG-SOURCEGEN-002(1), RDPG-SOURCEGEN-004(2)
+#pragma verifies RDPG-SOURCEGEN-002(1), RDPG-SOURCEGEN-004(2)
     [Theory]
     [InlineData("class Tiny { }")]
     [InlineData("partial record Tiny { }")]
@@ -26,7 +26,7 @@ public sealed class DiagnosticTests
         Assert.Empty(run.HintNames);
     }
 
-    // spec: RDPG-SOURCEGEN-002(2), RDPG-SOURCEGEN-004(2)
+#pragma verifies RDPG-SOURCEGEN-002(2), RDPG-SOURCEGEN-004(2)
     [Theory]
     [InlineData("class Outer { [Rdpg.Runtime.RdpgParser] public partial class Tiny { } }", "Outer.Tiny", "nested in another type")]
     [InlineData("[Rdpg.Runtime.RdpgParser] partial class Tiny<T> { }", "Tiny<T>", "generic")]
@@ -41,7 +41,7 @@ public sealed class DiagnosticTests
         Assert.Empty(run.HintNames);
     }
 
-    // spec: RDPG-SOURCEGEN-003(1)
+#pragma verifies RDPG-SOURCEGEN-003(1)
     [Fact]
     public void AProjectWithoutAGrammarIsAnErrorOnEachTarget()
     {
@@ -54,7 +54,7 @@ public sealed class DiagnosticTests
         Assert.Empty(run.HintNames);
     }
 
-    // spec: RDPG-SOURCEGEN-003(1), RDPG-SOURCEGEN-004(3)
+#pragma verifies RDPG-SOURCEGEN-003(1), RDPG-SOURCEGEN-004(3)
     [Fact]
     public void AProjectWithTwoGrammarsIsAnErrorNamingThemInOrder()
     {
@@ -71,7 +71,7 @@ public sealed class DiagnosticTests
         Assert.Empty(run.HintNames);
     }
 
-    // spec: RDPG-SOURCEGEN-001(2)
+#pragma verifies RDPG-SOURCEGEN-001(2)
     [Fact]
     public void TwoParsersAreAnErrorOnBoth()
     {
@@ -82,7 +82,7 @@ public sealed class DiagnosticTests
         Assert.Empty(run.HintNames);
     }
 
-    // spec: RDPG-SOURCEGEN-001(3)
+#pragma verifies RDPG-SOURCEGEN-001(3)
     [Fact]
     public void OneClassCannotBeBoth()
     {
@@ -92,7 +92,7 @@ public sealed class DiagnosticTests
         Assert.Empty(run.HintNames);
     }
 
-    // spec: RDPG-SOURCEGEN-003(2)
+#pragma verifies RDPG-SOURCEGEN-003(2)
     [Fact]
     public void ALexerNeedsTheGrammarsLexerBlock()
     {
@@ -107,7 +107,7 @@ public sealed class DiagnosticTests
         Assert.Empty(run.HintNames);
     }
 
-    // spec: RDPG-SOURCEGEN-005(1), RDPG-SOURCEGEN-004(2)
+#pragma verifies RDPG-SOURCEGEN-005(1), RDPG-SOURCEGEN-004(2)
     [Fact]
     public void AGrammarErrorIsReportedAtItsSpanInTheGrammarFile()
     {
@@ -127,7 +127,7 @@ public sealed class DiagnosticTests
 
     // An analysis error stops generation before plans are built, so recovery
     // rules are never built for a left-recursive grammar.
-    // spec: RDPG-RECOVERY-009(2), RDPG-SOURCEGEN-004(2)
+#pragma verifies RDPG-RECOVERY-009(2), RDPG-SOURCEGEN-004(2)
     [Fact]
     public void LeftRecursionStopsBeforeAnythingIsGenerated()
     {
@@ -140,7 +140,7 @@ public sealed class DiagnosticTests
         Assert.Empty(run.HintNames);
     }
 
-    // spec: RDPG-SOURCEGEN-007(1)
+#pragma verifies RDPG-SOURCEGEN-007(1)
     [Theory]
     [InlineData(LanguageVersion.CSharp7_3, "7.3")]
     [InlineData(LanguageVersion.CSharp11, "11.0")]
@@ -155,7 +155,7 @@ public sealed class DiagnosticTests
         Assert.Empty(run.HintNames);
     }
 
-    // spec: RDPG-SOURCEGEN-007(1)
+#pragma verifies RDPG-SOURCEGEN-007(1)
     [Fact]
     public void CSharp12IsEnough()
     {
@@ -166,7 +166,7 @@ public sealed class DiagnosticTests
         Assert.Empty(run.CompileErrors);
     }
 
-    // spec: RDPG-SOURCEGEN-005(1)
+#pragma verifies RDPG-SOURCEGEN-005(1)
     [Fact]
     public void AGrammarWarningIsAWarning()
     {
@@ -182,7 +182,7 @@ public sealed class DiagnosticTests
 
     // Bad input is a diagnostic, never an exception: every prefix of a real
     // grammar is reported, and none reaches RDPG900.
-    // spec: RDPG-SOURCEGEN-005(2)
+#pragma verifies RDPG-SOURCEGEN-005(2)
     [Fact]
     public void NoPrefixOfAGrammarMakesRdpgFail()
     {
@@ -194,7 +194,7 @@ public sealed class DiagnosticTests
         }
     }
 
-    // spec: RDPG-SOURCEGEN-005(2), RDPG-CONTRACT-003(2)
+#pragma verifies RDPG-SOURCEGEN-005(2), RDPG-CONTRACT-003(2)
     [Fact]
     public void AnExceptionFromRdpgIsAnErrorNotAThrow()
     {

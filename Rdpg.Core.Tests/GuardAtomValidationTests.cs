@@ -8,7 +8,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class GuardAtomValidationTests
 {
-    // spec: RDPG-CONFORM-006(1), RDPG-GRAMMAR-005(1)
+#pragma verifies RDPG-CONFORM-006(1), RDPG-GRAMMAR-005(1)
     [SnapshotGuardFact]
     public void AnyPatternArg_IsRejected()
     {
@@ -39,7 +39,7 @@ public sealed class GuardAtomValidationTests
         Assert.Contains(diags.Items, d => d.Code == "GUARD_ARG_KIND");
     }
 
-    // spec: RDPG-CONFORM-006(1), RDPG-GRAMMAR-005(1)
+#pragma verifies RDPG-CONFORM-006(1), RDPG-GRAMMAR-005(1)
     [SnapshotGuardFact]
     public void SequencePatternArg_IsRejected()
     {
@@ -70,7 +70,7 @@ public sealed class GuardAtomValidationTests
         Assert.Contains(diags.Items, d => d.Code == "GUARD_ARG_KIND");
     }
 
-    // spec: RDPG-CONFORM-006(1), RDPG-GRAMMAR-005(1)
+#pragma verifies RDPG-CONFORM-006(1), RDPG-GRAMMAR-005(1)
     [SnapshotGuardFact]
     public void TryPatternArg_IsAllowed()
     {
@@ -102,7 +102,7 @@ public sealed class GuardAtomValidationTests
         Assert.DoesNotContain(diags.Items, d => d.Code == "GUARD_ARG_KIND");
     }
 
-    // spec: RDPG-CONFORM-006(1), RDPG-GRAMMAR-005(1)
+#pragma verifies RDPG-CONFORM-006(1), RDPG-GRAMMAR-005(1)
     [SnapshotGuardFact]
     public void AnyAndSequenceTokenArgs_AreAllowed()
     {
@@ -135,7 +135,7 @@ public sealed class GuardAtomValidationTests
         Assert.DoesNotContain(diags.Items, d => d.Code == "GUARD_ARG_KIND");
     }
 
-    // spec: RDPG-ANALYSIS-006(2)
+#pragma verifies RDPG-ANALYSIS-006(2)
     [SnapshotGuardFact]
     public void GuardOnANonVirtualOperator_ReportsDiagnostic()
     {
@@ -164,7 +164,7 @@ public sealed class GuardAtomValidationTests
         Assert.Contains(diags.Items, d => d.Code == "OP_GUARD_NOT_VIRTUAL");
     }
 
-    // spec: RDPG-CONFORM-006(2)
+#pragma verifies RDPG-CONFORM-006(2)
     [SnapshotGuardFact]
     public void SplitWrapper_WithUnknownMode_ReportsDiagnostic()
     {

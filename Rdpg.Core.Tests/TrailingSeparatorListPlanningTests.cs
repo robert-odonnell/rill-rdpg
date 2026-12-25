@@ -37,7 +37,7 @@ public sealed class TrailingSeparatorListPlanningTests
         ArrayElementList = Expr, { ",", Expr }@loop, [ "," ];
         """;
 
-    // spec: RDPG-ANALYSIS-005(1), RDPG-ANALYSIS-005(2), RDPG-CONFORM-007(2), RDPG-ANALYSIS-003(1), RDPG-ANALYSIS-004(2)
+#pragma verifies RDPG-ANALYSIS-005(1), RDPG-ANALYSIS-005(2), RDPG-CONFORM-007(2), RDPG-ANALYSIS-003(1), RDPG-ANALYSIS-004(2)
     [Fact]
     public void ASeparatedListOfEntriesLooksTwoTokensPastEachSeparator()
     {
@@ -57,7 +57,7 @@ public sealed class TrailingSeparatorListPlanningTests
             entry.Lookahead.SequenceEqual([comma, comma]));
     }
 
-    // spec: RDPG-ANALYSIS-005(2), RDPG-CONFORM-007(2), RDPG-ANALYSIS-003(1)
+#pragma verifies RDPG-ANALYSIS-005(2), RDPG-CONFORM-007(2), RDPG-ANALYSIS-003(1)
     [Fact]
     public void CSharpEmissionChecksSecondTokenBeforeConsumingSeparator()
     {

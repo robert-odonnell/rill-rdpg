@@ -12,6 +12,7 @@
        Roslyn hosts include .NET Framework ones, so this and the pipeline it
        runs target netstandard2.0. -->
   <PropertyGroup>
+    <!-- spec: RDPG-SOURCEGEN-008(2) -->
     <TargetFramework>netstandard2.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsRoslynComponent>true</IsRoslynComponent>
@@ -48,6 +49,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Here and in no project of the pipeline. spec: RDPG-SOURCEGEN-008(1) -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.3.0" PrivateAssets="all" />
     <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />

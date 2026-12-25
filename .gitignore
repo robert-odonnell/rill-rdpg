@@ -416,3 +416,6 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# The one package this repository keeps: its own build uses it (nuget.config).
+!/eng/feed/Kn.Spec.*.nupkg

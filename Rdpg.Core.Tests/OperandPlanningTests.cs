@@ -16,7 +16,7 @@ public sealed class OperandPlanningTests
         @split { open: "<<" -> "<", "<"; close: ">>" -> ">", ">"; }
         """;
 
-    // spec: RDPG-ANALYSIS-018(1), RDPG-ANALYSIS-018(2), RDPG-ANALYSIS-001(1)
+#pragma verifies RDPG-ANALYSIS-018(1), RDPG-ANALYSIS-018(2), RDPG-ANALYSIS-001(1)
     [Fact]
     public void AnOptionalOverASplitRuleTestsForTheCompositeTheRuleSplits()
     {
@@ -30,7 +30,7 @@ public sealed class OperandPlanningTests
         Assert.DoesNotContain("Expect(TokenKind.ShiftLeft)", text);
     }
 
-    // spec: RDPG-ANALYSIS-018(1), RDPG-ANALYSIS-018(3)
+#pragma verifies RDPG-ANALYSIS-018(1), RDPG-ANALYSIS-018(3)
     [Fact]
     public void OnlyTheCallerThatSplitsGainsTheComposite()
     {
@@ -53,7 +53,7 @@ public sealed class OperandPlanningTests
         Assert.DoesNotContain("TokenKind.Less, TokenKind.ShiftLeft, TokenKind.ShiftRight", text);
     }
 
-    // spec: RDPG-ANALYSIS-018(1)
+#pragma verifies RDPG-ANALYSIS-018(1)
     [Fact]
     public void ADispatchClaimsTheCompositeForTheAlternativeThatSplitsIt()
     {
@@ -66,7 +66,7 @@ public sealed class OperandPlanningTests
         Assert.Matches(@"case TokenKind\.Less:\s+case TokenKind\.ShiftLeft:\s+(return 1;|Parse_Pair\(\);)", text);
     }
 
-    // spec: RDPG-GRAMMAR-006(1), RDPG-GRAMMAR-012(1)
+#pragma verifies RDPG-GRAMMAR-006(1), RDPG-GRAMMAR-012(1)
     [Fact]
     public void SealedIsARuleAttributeWithNoArgument()
     {
@@ -97,7 +97,7 @@ public sealed class OperandPlanningTests
         Call = "(", ")" ;
         """;
 
-    // spec: RDPG-ANALYSIS-019(1), RDPG-ANALYSIS-019(2), RDPG-CONTRACT-013(4)
+#pragma verifies RDPG-ANALYSIS-019(1), RDPG-ANALYSIS-019(2), RDPG-CONTRACT-013(4)
     [Fact]
     public void OperatorLoopsTestForASealedOperandOnlyInAGrammarThatSealsOne()
     {
@@ -116,7 +116,7 @@ public sealed class OperandPlanningTests
         Assert.Contains("public void Parse_Whole()", stripped);
     }
 
-    // spec: RDPG-CONTRACT-013(5), RDPG-RECOVERY-021(1)
+#pragma verifies RDPG-CONTRACT-013(5), RDPG-RECOVERY-021(1)
     [Fact]
     public void AGuardPlanAsksTheMemoBeforeItEvaluates()
     {
@@ -128,7 +128,7 @@ public sealed class OperandPlanningTests
         Assert.Contains("private bool GuardPlan_0_ask(int basePos, int outerLimit)", text);
     }
 
-    // spec: RDPG-CONTRACT-013(5), RDPG-RECOVERY-021(1)
+#pragma verifies RDPG-CONTRACT-013(5), RDPG-RECOVERY-021(1)
     [Fact]
     public void AGuardThatOnlyReadsWhereItStandsIsNotKept()
     {
@@ -145,7 +145,7 @@ public sealed class OperandPlanningTests
         Assert.DoesNotContain("GuardKeepSeal", text);
     }
 
-    // spec: RDPG-CONTRACT-013(5), RDPG-RECOVERY-019(4)
+#pragma verifies RDPG-CONTRACT-013(5), RDPG-RECOVERY-019(4)
     [Fact]
     public void AGuardThatTakesTokensWithoutATrialKeepsATrialsSeal()
     {
@@ -170,7 +170,7 @@ public sealed class OperandPlanningTests
         Assert.DoesNotContain("GuardKey", text);
     }
 
-    // spec: RDPG-CONTRACT-013(6), RDPG-RECOVERY-018(4)
+#pragma verifies RDPG-CONTRACT-013(6), RDPG-RECOVERY-018(4)
     [Fact]
     public void ASplitBelowAGuardsRootScopesOnlyWhatItWraps()
     {
@@ -196,7 +196,7 @@ public sealed class OperandPlanningTests
         Assert.DoesNotContain("GuardInSplit", root);
     }
 
-    // spec: RDPG-GRAMMAR-013(1), RDPG-GRAMMAR-013(3)
+#pragma verifies RDPG-GRAMMAR-013(1), RDPG-GRAMMAR-013(3)
     [Fact]
     public void AGuardedPartIsARuleOfRdpgsOwnWithItsGuard()
     {
@@ -212,7 +212,7 @@ public sealed class OperandPlanningTests
         Assert.Matches(@"__syn_Start_grp_\d+", text);
     }
 
-    // spec: RDPG-ANALYSIS-020(1), RDPG-ANALYSIS-020(4), RDPG-GRAMMAR-006(1)
+#pragma verifies RDPG-ANALYSIS-020(1), RDPG-ANALYSIS-020(4), RDPG-GRAMMAR-006(1)
     [Fact]
     public void OnlyALeveledTableTracksHowTightlyItsOperandIsBound()
     {

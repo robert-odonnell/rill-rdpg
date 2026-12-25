@@ -9,7 +9,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class GrammarGraphProjectionTests
 {
-    // spec: RDPG-CONFORM-003(1)
+#pragma verifies RDPG-CONFORM-003(1)
     [SnapshotGuardFact]
     public void BnfProjection_EmbedsProductionsAndNonTerminalRuleLinks()
     {
@@ -42,7 +42,7 @@ public sealed class GrammarGraphProjectionTests
         Assert.Equal(2, itemRule.Productions.Count);
     }
 
-    // spec: RDPG-CONFORM-003(1)
+#pragma verifies RDPG-CONFORM-003(1)
     [SnapshotGuardFact]
     public void PrattAndGuardProjection_EmbedsSuffixAndGuardLinks()
     {
@@ -90,7 +90,7 @@ public sealed class GrammarGraphProjectionTests
         Assert.Equal("A", tokenArg.Token?.KeyText);
     }
 
-    // spec: RDPG-CONFORM-003(1)
+#pragma verifies RDPG-CONFORM-003(1)
     [SnapshotGuardFact]
     public void ProjectionCounts_MatchPackedHirCollections()
     {
@@ -130,7 +130,7 @@ public sealed class GrammarGraphProjectionTests
         Assert.Equal(grammarModel.RecoveryRuleSets.Count, graph.RecoveryRuleSets.Count);
     }
 
-    // spec: RDPG-CONFORM-003(1)
+#pragma verifies RDPG-CONFORM-003(1)
     [SnapshotGuardFact]
     public void Builder_IsDeterministicForSameGrammarModel()
     {
@@ -159,7 +159,7 @@ public sealed class GrammarGraphProjectionTests
         Assert.Equal(first.GuardPlans.Select(g => g.GraphId.Value), second.GuardPlans.Select(g => g.GraphId.Value));
     }
 
-    // spec: RDPG-CONFORM-003(2)
+#pragma verifies RDPG-CONFORM-003(2)
     [SnapshotGuardFact]
     public void GrammarGraphView_CachesPerGrammarModelInstance()
     {

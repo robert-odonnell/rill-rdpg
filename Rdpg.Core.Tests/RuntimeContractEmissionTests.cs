@@ -19,7 +19,7 @@ public sealed class RuntimeContractEmissionTests
         }
         """;
 
-    // spec: RDPG-GRAMMAR-011(1), RDPG-CONTRACT-011(1)
+#pragma verifies RDPG-GRAMMAR-011(1), RDPG-CONTRACT-011(1)
     [Fact]
     public void HostNodeKindsFollowTheRulesKinds()
     {
@@ -32,7 +32,7 @@ public sealed class RuntimeContractEmissionTests
         Assert.DoesNotContain("Enter(NodeKind.Lowered)", csharp, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-GRAMMAR-011(2)
+#pragma verifies RDPG-GRAMMAR-011(2)
     [Theory]
     [InlineData("@nodes { Start; }")]
     [InlineData("@nodes { Twice; Twice; }")]
@@ -43,7 +43,7 @@ public sealed class RuntimeContractEmissionTests
         Assert.Contains(diagnostics, diagnostic => diagnostic.Code == "NODES_DUPLICATE");
     }
 
-    // spec: RDPG-CONTRACT-012(1), RDPG-CONTRACT-012(2)
+#pragma verifies RDPG-CONTRACT-012(1), RDPG-CONTRACT-012(2)
     [Fact]
     public void KindsWithSoftTokensAreTestedThroughTheRuntime()
     {
@@ -65,7 +65,7 @@ public sealed class RuntimeContractEmissionTests
         Assert.Contains("new SoftToken((ushort)TokenKind.Type, (ushort)TokenKind.Identifier)", csharp, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-CONTRACT-009(7)
+#pragma verifies RDPG-CONTRACT-009(7)
     [Fact]
     public void TheParserExposesItsTablesAndNoSpellingList()
     {
@@ -75,7 +75,7 @@ public sealed class RuntimeContractEmissionTests
         Assert.DoesNotContain("TokenSpellings", csharp, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-CONTRACT-013(1), RDPG-CONTRACT-013(2), RDPG-CONTRACT-013(3)
+#pragma verifies RDPG-CONTRACT-013(1), RDPG-CONTRACT-013(2), RDPG-CONTRACT-013(3)
     [Fact]
     public void ParseFunctionsReportStructureAndReturnNothing()
     {

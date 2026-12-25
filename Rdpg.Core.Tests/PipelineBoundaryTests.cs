@@ -22,7 +22,7 @@ public sealed class PipelineBoundaryTests
         Start @start = $A | $B;
         """;
 
-    // spec: RDPG-CONFORM-001(2)
+#pragma verifies RDPG-CONFORM-001(2)
     [SnapshotGuardFact]
     public void GrammarStage_DoesNotPopulatePlanningArtifacts()
     {
@@ -33,7 +33,7 @@ public sealed class PipelineBoundaryTests
         Assert.Empty(grammarProgram.GuardPatternDispatchTable);
     }
 
-    // spec: RDPG-ANALYSIS-001(1), RDPG-ANALYSIS-001(2)
+#pragma verifies RDPG-ANALYSIS-001(1), RDPG-ANALYSIS-001(2)
     [SnapshotGuardFact]
     public void AnalyseStage_ProducesFactsWithoutDispatchPlans()
     {
@@ -46,7 +46,7 @@ public sealed class PipelineBoundaryTests
         Assert.Empty(grammarProgram.RecoveryRuleSets);
     }
 
-    // spec: RDPG-ANALYSIS-001(2)
+#pragma verifies RDPG-ANALYSIS-001(2)
     [SnapshotGuardFact]
     public void PlanStage_ProducesExecutableDispatch()
     {

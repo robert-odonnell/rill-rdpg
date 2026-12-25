@@ -10,7 +10,7 @@ public sealed class PartialEmissionTests
 {
     private static readonly string Grammar = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "lexer-runtime.ebnf"));
 
-    // spec: RDPG-CONTRACT-010(5), RDPG-CONTRACT-006(2)
+#pragma verifies RDPG-CONTRACT-010(5), RDPG-CONTRACT-006(2)
     [Fact]
     public void EachEnumGoesWithItsClassAndTakesItsAccessibility()
     {
@@ -29,7 +29,7 @@ public sealed class PartialEmissionTests
         Assert.Contains("(int)global::Acme.Parsing.TokenKind.", lexer, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-CONTRACT-010(5)
+#pragma verifies RDPG-CONTRACT-010(5)
     [Fact]
     public void ALexerWithoutAParserDeclaresTheTokenEnum()
     {
@@ -41,7 +41,7 @@ public sealed class PartialEmissionTests
         Assert.DoesNotContain("global::TokenKind", files.Lexer!, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-CONTRACT-010(6)
+#pragma verifies RDPG-CONTRACT-010(6)
     [Fact]
     public void APartDeclaresNoModifiersAndQualifiesItsBase()
     {
@@ -53,7 +53,7 @@ public sealed class PartialEmissionTests
         Assert.DoesNotContain("sealed", files.Lexer!, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-LEX-016(1)
+#pragma verifies RDPG-LEX-016(1)
     [Fact]
     public void ALexerNeedsALexerBlock()
     {

@@ -7,6 +7,7 @@ namespace Rdpg.SourceGenerator.Model;
 // A source location as values, so a cached stage never holds a Location
 // (RDPG-SOURCEGEN-006(2)). A real Location is made again when the diagnostic
 // is reported.
+#pragma implements RDPG-SOURCEGEN-006(2)
 internal sealed record LocationInfo(string FilePath, TextSpan Span, LinePositionSpan LineSpan)
 {
     public static LocationInfo? From(Location? location) =>

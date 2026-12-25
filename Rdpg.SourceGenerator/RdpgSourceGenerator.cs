@@ -44,6 +44,7 @@ public sealed class RdpgSourceGenerator : IIncrementalGenerator
             .Select(static (all, _) => Associator.Associate(all.Left.Left.Left, all.Left.Left.Right, all.Left.Right, all.Right))
             .WithTrackingName(TrackingNames.Association);
 
+#pragma implements RDPG-SOURCEGEN-006(1)
         var build = association
             .Select(static (association, _) => association.Grammar)
             .Select(static (grammar, cancellationToken) => grammar is null ? null : GrammarBuild.Run(grammar, cancellationToken))
@@ -54,6 +55,7 @@ public sealed class RdpgSourceGenerator : IIncrementalGenerator
             .Select(static (pair, _) => Renderer.Render(pair.Left, pair.Right))
             .WithTrackingName(TrackingNames.Render);
 
+#pragma implements RDPG-SOURCEGEN-006(2)
         var locations = context.SyntaxProvider
             .ForAttributeWithMetadataName(AttributeNames.Parser, Targets.IsTypeDeclaration, Targets.Locate)
             .Collect()

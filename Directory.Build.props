@@ -6,6 +6,21 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!-- Each rule of spec/ is followed to its code and its tests while the code compiles (docs/spec-links.html). A clause that
+       binds and has no test is an error, and so is a test that names no rule. The package is for this repository's own build: it is in eng/feed, on no
+       public feed, and nothing of it reaches Rdpg's packages. -->
+  <PropertyGroup>
+    <KnSpecRoot>$(MSBuildThisFileDirectory)</KnSpecRoot>
+    <KnSpecSpecification>spec/**/*.html</KnSpecSpecification>
+    <KnSpecStrict>true</KnSpecStrict>
+    <KnSpecErrors>true</KnSpecErrors>
+    <!-- The chapters whose code names its clauses as well as the tests. -->
+    <KnSpecWhole>RDPG-SOURCEGEN</KnSpecWhole>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Kn.Spec" Version="0.1.0" PrivateAssets="all" />
+  </ItemGroup>
+
   <!-- NuGet. Only Rdpg.Runtime and Rdpg.SourceGenerator are packages; CI sets Version from the tag. -->
   <PropertyGroup>
     <VersionPrefix>2.0.0</VersionPrefix>

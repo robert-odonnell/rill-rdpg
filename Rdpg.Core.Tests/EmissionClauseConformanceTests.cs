@@ -8,7 +8,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class EmissionClauseConformanceTests
 {
-    // spec: RDPG-CONTRACT-004(2)
+#pragma verifies RDPG-CONTRACT-004(2)
     [Theory]
     [InlineData("rule")]
     [InlineData("optional")]
@@ -42,7 +42,7 @@ public sealed class EmissionClauseConformanceTests
         Assert.True(caller < callee);
     }
 
-    // spec: RDPG-CONTRACT-006(3)
+#pragma verifies RDPG-CONTRACT-006(3)
     [Fact]
     public void TheEmitterConsumesTheOrderedNeutralSectionsUnchanged()
     {
@@ -64,7 +64,7 @@ public sealed class EmissionClauseConformanceTests
         }
     }
 
-    // spec: RDPG-CONTRACT-004(1), RDPG-CONTRACT-004(3), RDPG-CONTRACT-004(4), RDPG-CONTRACT-004(6)
+#pragma verifies RDPG-CONTRACT-004(1), RDPG-CONTRACT-004(3), RDPG-CONTRACT-004(4), RDPG-CONTRACT-004(6)
     [Fact]
     public void CyclesStayTogetherAndIndependentComponentsUseOriginalOrder()
     {
@@ -79,7 +79,7 @@ public sealed class EmissionClauseConformanceTests
         Assert.True(Array.IndexOf(order, 1) < Array.IndexOf(order, 3));
     }
 
-    // spec: RDPG-CONTRACT-004(5)
+#pragma verifies RDPG-CONTRACT-004(5)
     [Fact]
     public void AGraphWithOneComponentPreservesItsOriginalUnitOrder()
     {
@@ -87,7 +87,7 @@ public sealed class EmissionClauseConformanceTests
         Assert.Equal([0, 1, 2], new EmitUnitOrderBuilder().BuildUnitOrder(functions, []).Select(unit => unit.Index));
     }
 
-    // spec: RDPG-CONTRACT-001(2), RDPG-CONTRACT-006(2), RDPG-CONTRACT-006(4)
+#pragma verifies RDPG-CONTRACT-001(2), RDPG-CONTRACT-006(2), RDPG-CONTRACT-006(4)
     [Fact]
     public void TheEmitterRendersOneFilePerPartFromAnUnchangedNeutralProgram()
     {

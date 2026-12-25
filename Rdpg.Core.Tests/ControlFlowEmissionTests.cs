@@ -8,7 +8,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class ControlFlowEmissionTests
 {
-    // spec: RDPG-RECOVERY-006(3)
+#pragma verifies RDPG-RECOVERY-006(3)
     [Fact]
     public void OrdinaryDispatchSyncIsOneShotAndHasNoProgressWrapper()
     {
@@ -21,7 +21,7 @@ public sealed class ControlFlowEmissionTests
         Assert.DoesNotContain(body, line => line.Contains("Recovery", StringComparison.Ordinal));
     }
 
-    // spec: RDPG-RECOVERY-007(3)
+#pragma verifies RDPG-RECOVERY-007(3)
     [SnapshotGuardFact]
     public void OptionalInlineCaseTransfer_EmitsNoTransfer()
     {
@@ -43,7 +43,7 @@ public sealed class ControlFlowEmissionTests
         Assert.Equal(0, Count(body, "continue;"));
     }
 
-    // spec: RDPG-RECOVERY-007(3)
+#pragma verifies RDPG-RECOVERY-007(3)
     [SnapshotGuardFact]
     public void DispatchCaseCaseTransfer_EmitsBreak()
     {
@@ -65,7 +65,7 @@ public sealed class ControlFlowEmissionTests
         Assert.Equal(0, Count(body, "continue;"));
     }
 
-    // spec: RDPG-RECOVERY-007(3)
+#pragma verifies RDPG-RECOVERY-007(3)
     [SnapshotGuardFact]
     public void LoopCaseLoopContinue_EmitsContinue()
     {
@@ -86,7 +86,7 @@ public sealed class ControlFlowEmissionTests
         Assert.Equal(1, Count(body, "continue;"));
     }
 
-    // spec: RDPG-RECOVERY-005(1), RDPG-RECOVERY-006(1)
+#pragma verifies RDPG-RECOVERY-005(1), RDPG-RECOVERY-006(1)
     [SnapshotGuardFact]
     public void RecoverableRepeat_EmitsStopAwareProgressCheckedFallback()
     {
@@ -119,7 +119,7 @@ public sealed class ControlFlowEmissionTests
         Assert.Contains("EnsureRecoveryProgress(recoveryCheckpoint);", parser, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-RECOVERY-008(2)
+#pragma verifies RDPG-RECOVERY-008(2)
     [SnapshotGuardFact]
     public void RecoverableRepeat_AlwaysStopsAtEndOfInput()
     {
@@ -156,7 +156,7 @@ public sealed class ControlFlowEmissionTests
         Assert.Contains("EndOfInput", stopNames, StringComparer.Ordinal);
     }
 
-    // spec: RDPG-RECOVERY-007(3)
+#pragma verifies RDPG-RECOVERY-007(3)
     [SnapshotGuardFact]
     public void NoMatchLoopContinue_OutsideLoop_Throws()
     {
@@ -172,7 +172,7 @@ public sealed class ControlFlowEmissionTests
         Assert.Contains("No-match LoopContinue action requires an enclosing loop context", ex.Message, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-RECOVERY-007(3)
+#pragma verifies RDPG-RECOVERY-007(3)
     [SnapshotGuardFact]
     public void CaseTransferOutsideStructuredRegion_Throws()
     {
@@ -187,7 +187,7 @@ public sealed class ControlFlowEmissionTests
         Assert.Contains("EmitCaseTransfer cannot be emitted outside dispatch/optional-case contexts", ex.Message, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-RECOVERY-007(3)
+#pragma verifies RDPG-RECOVERY-007(3)
     [SnapshotGuardFact]
     public void LoopContinueOutsideStructuredRegion_Throws()
     {

@@ -4,6 +4,7 @@
        netstandard2.0. Polyfills.cs supplies the newer
        members it uses. -->
   <PropertyGroup>
+    <!-- spec: RDPG-SOURCEGEN-008(2) -->
     <TargetFramework>netstandard2.0</TargetFramework>
   </PropertyGroup>
 

@@ -24,7 +24,7 @@ public sealed class IncrementalTests
         }
         """;
 
-    // spec: RDPG-SOURCEGEN-006(1)
+#pragma verifies RDPG-SOURCEGEN-006(1)
     [Theory]
     [InlineData("an unrelated file")]
     [InlineData("a member added to a target")]
@@ -45,7 +45,7 @@ public sealed class IncrementalTests
         AssertOnly(result, TrackingNames.Render, IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged);
     }
 
-    // spec: RDPG-SOURCEGEN-006(1)
+#pragma verifies RDPG-SOURCEGEN-006(1)
     [Fact]
     public void AGrammarEditRebuildsOnce()
     {
@@ -65,7 +65,7 @@ public sealed class IncrementalTests
     // No cached value holds a symbol, a syntax node, a location, or a
     // compilation: the model types cannot, and the pipeline assemblies do
     // not reference Roslyn at all.
-    // spec: RDPG-SOURCEGEN-006(2)
+#pragma verifies RDPG-SOURCEGEN-006(2)
     [Fact]
     public void CachedValuesHoldNoRoslynObjects()
     {

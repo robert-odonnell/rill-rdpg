@@ -5,7 +5,7 @@ namespace Rdpg.Runtime.Tests;
 
 public sealed class ReviewSemanticsTests
 {
-    // spec: RDPG-RECOVERY-018(1), RDPG-RECOVERY-018(2), RDPG-RECOVERY-018(3)
+#pragma verifies RDPG-RECOVERY-018(1), RDPG-RECOVERY-018(2), RDPG-RECOVERY-018(3)
     [Theory]
     [InlineData("And", "Pair")]
     [InlineData("Or", "OrGuard")]
@@ -22,7 +22,7 @@ public sealed class ReviewSemanticsTests
         Assert.Equal(4, sink.Consumed.Count);
     }
 
-    // spec: RDPG-ANALYSIS-017(1), RDPG-ANALYSIS-017(2)
+#pragma verifies RDPG-ANALYSIS-017(1), RDPG-ANALYSIS-017(2)
     [Theory]
     [InlineData("Minus A Caret A", "(Expr Minus (Expr (Atom A) Caret (Atom A)))")]
     [InlineData("Minus A Bang", "(Expr Minus (Expr (Atom A) Bang))")]

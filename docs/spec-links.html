@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="kn-format" content="fragments/1">
+<title>Links to the specification</title>
+<article id="4H7QZ2M9KD" data-kind="note">
+<h1>Links to the specification</h1>
+<p>Each rule of <code>spec/</code> is followed to the code that carries it out and to the tests that show it, while the code compiles.
+A broken link is a compile error, in every project and on every machine.</p>
+<section id="T3W8N5XC1R" data-kind="section">
+<h2>Writing a link</h2>
+<p>One line above the code or the test:</p>
+<pre><code data-lang="csharp">#pragma implements RDPG-SOURCEGEN-003(1)
+        if (files.Count != 1)
+
+#pragma verifies RDPG-GRAMMAR-008(3), RDPG-GRAMMAR-008(4), RDPG-RECOVERY-013(4)
+    [Fact]
+    public void NewlineIsAGuardAtomTheRuntimeAnswers()</code></pre>
+<ul>
+<li>It belongs to what follows it: a member, a statement, or a class, which on a class of tests means all of them.</li>
+<li>It holds numbers and nothing else. What there is to explain goes into an ordinary comment above it.</li>
+<li>Name the clause where the rule has clauses.</li>
+<li>It starts at the left edge, where formatting puts every directive.</li>
+<li>In a project file it is a comment: <code>&lt;!-- spec: RDPG-SOURCEGEN-008(2) --&gt;</code>.</li>
+<li><code>.ebnf</code> files are not read.</li>
+</ul>
+<p>Nothing of it is in what is built: no attribute, no reference, no name.</p>
+</section>
+<section id="9VB6J0P4SF" data-kind="section">
+<h2>What the build says</h2>
+<table>
+<thead>
+<tr><th>Error</th><th>What is wrong</th></tr>
+</thead>
+<tbody>
+<tr id="C5R1Y8D3HA" data-kind="table-row"><td>KN001, KN002</td><td>The rule or the clause is not in the specification.</td></tr>
+<tr id="7KX2F9T6MQ" data-kind="table-row"><td>KN010</td><td>Code carries out a clause that no test names.</td></tr>
+<tr id="E0N4W7B2ZJ" data-kind="table-row"><td>KN011, KN014</td><td>A clause has lost its last test, or its last code.</td></tr>
+<tr id="M8S3Q1G5VC" data-kind="table-row"><td>KN012</td><td>No test names a clause.</td></tr>
+<tr id="2PD9H6X0RT" data-kind="table-row"><td>KN013</td><td>No code names a clause of a chapter whose code names all of them (<code>KnSpecWhole</code> in <code>Directory.Build.props</code>; today RDPG-SOURCEGEN).</td></tr>
+<tr id="J4F7A5K1YW" data-kind="table-row"><td>KN015</td><td>The only test of a clause is skipped.</td></tr>
+<tr id="6TZ0C3N8BE" data-kind="table-row"><td>KN030, KN031</td><td><code>verifies</code> stands on something that is no test, or <code>implements</code> on a test. A quick fix writes the other word.</td></tr>
+<tr id="B2H6E9X4PT" data-kind="table-row"><td>KN035</td><td>A test names no rule.</td></tr>
+<tr id="Q9M5V2J7DS" data-kind="table-row"><td>KN033, KN034</td><td>The line stands before nothing, or it is misspelt.</td></tr>
+</tbody>
+</table>
+</section>
+<section id="W1G8R4F6XH" data-kind="section">
+<h2>A clause without a test</h2>
+<p>The clause itself says so, in the specification:</p>
+<ul>
+<li>it begins with <code>Reference:</code>, <code>Editorial:</code> or <code>Optional:</code>;</li>
+<li>it ends with <code>{shown by: …}</code>, where the evidence is in another component; or</li>
+<li>it ends with <code>{not built: …}</code>, with the reason.</li>
+</ul>
+<p>A new rule therefore comes with its test or with a mark.</p>
+</section>
+<section id="R7J1T5C8GM" data-kind="section">
+<h2>A test for no rule</h2>
+<p>It says so, and why:</p>
+<pre><code data-lang="csharp">#pragma verifies none: guards the script that packs it</code></pre>
+<p>Above a class it holds for all its tests.
+Without a reason it is an error.</p>
+</section>
+<section id="0YB3K7S9NQ" data-kind="section">
+<h2>Where it comes from</h2>
+<p>The analyser is the package <code>Kn.Spec</code> in <code>eng/feed</code>, which <code>nuget.config</code> names as the only source for it.
+It is made in the repository of kn, Robert O'Donnell's knowledge system, and is on no public feed.
+To renew it, raise its version there, run <code>guardrail/pack.sh</code> with this repository's <code>eng/feed</code>, and write the new version into <code>Directory.Build.props</code>.</p>
+<p>What a clause had before is read from git: from the commit where the work left <code>origin/main</code>.
+A clone without that commit, as in CI, compares nothing and judges the state alone, which finds the same breaks.</p>
+<p><code>-p:KnSpec=false</code> builds without it; the compiler then warns that it doesn't know the pragmas (CS1633).</p>
+</section>
+</article>

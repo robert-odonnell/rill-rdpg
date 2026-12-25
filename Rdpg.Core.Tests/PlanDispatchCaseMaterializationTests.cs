@@ -6,7 +6,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class PlanDispatchCaseMaterializationTests
 {
-    // spec: RDPG-ANALYSIS-011
+#pragma verifies RDPG-ANALYSIS-011
     [SnapshotGuardFact]
     public void NeedsImplicitTerminator_Returns_Expected_Values()
     {
@@ -17,7 +17,7 @@ public sealed class PlanDispatchCaseMaterializationTests
         Assert.False(PlanCaseActionPipeline.NeedsImplicitTerminator([new PlanReturn()]));
     }
 
-    // spec: RDPG-ANALYSIS-011
+#pragma verifies RDPG-ANALYSIS-011
     [SnapshotGuardFact]
     public void GetImplicitTerminator_Uses_Context_Specific_Terminal()
     {
@@ -26,7 +26,7 @@ public sealed class PlanDispatchCaseMaterializationTests
         Assert.IsType<PlanLoopContinue>(PlanCaseActionPipeline.GetImplicitTerminator(PlanCaseContext.LoopCase));
     }
 
-    // spec: RDPG-ANALYSIS-011
+#pragma verifies RDPG-ANALYSIS-011
     [SnapshotGuardFact]
     public void Materialize_DispatchCase_Appends_CaseTransfer_For_Nested_Call_Case()
     {
@@ -42,7 +42,7 @@ public sealed class PlanDispatchCaseMaterializationTests
         Assert.IsType<PlanCaseTransfer>(materialized[^1]);
     }
 
-    // spec: RDPG-ANALYSIS-011
+#pragma verifies RDPG-ANALYSIS-011
     [SnapshotGuardFact]
     public void Materialize_LoopCase_Treats_NonTerminal_As_NonTerminal_And_Appends_LoopContinue()
     {
@@ -58,7 +58,7 @@ public sealed class PlanDispatchCaseMaterializationTests
         Assert.IsType<PlanLoopContinue>(materialized[1]);
     }
 
-    // spec: RDPG-ANALYSIS-011, RDPG-CONFORM-005(2)
+#pragma verifies RDPG-ANALYSIS-011, RDPG-CONFORM-005(2)
     [SnapshotGuardFact]
     public void Validator_Rejects_Dispatch_Case_Ending_In_NonTerminal_Only()
     {
@@ -78,7 +78,7 @@ public sealed class PlanDispatchCaseMaterializationTests
         Assert.Contains("must end with Return or CaseTransfer", ex.Message);
     }
 
-    // spec: RDPG-ANALYSIS-011, RDPG-CONFORM-005(1)
+#pragma verifies RDPG-ANALYSIS-011, RDPG-CONFORM-005(1)
     [SnapshotGuardFact]
     public void Validator_Accepts_Dispatch_Loop_And_Optional_Cases_With_Explicit_Terminal_Behavior()
     {
@@ -118,7 +118,7 @@ public sealed class PlanDispatchCaseMaterializationTests
         PlanDispatchCaseValidator.Validate(program);
     }
 
-    // spec: RDPG-ANALYSIS-011, RDPG-CONFORM-005(2)
+#pragma verifies RDPG-ANALYSIS-011, RDPG-CONFORM-005(2)
     [SnapshotGuardFact]
     public void Validator_Rejects_Dispatch_Case_Ending_In_LoopContinue()
     {
@@ -138,7 +138,7 @@ public sealed class PlanDispatchCaseMaterializationTests
         Assert.Contains("must end with Return or CaseTransfer", ex.Message);
     }
 
-    // spec: RDPG-ANALYSIS-011, RDPG-CONFORM-005(2)
+#pragma verifies RDPG-ANALYSIS-011, RDPG-CONFORM-005(2)
     [SnapshotGuardFact]
     public void Validator_Rejects_Loop_Case_Ending_In_CaseTransfer()
     {
@@ -161,7 +161,7 @@ public sealed class PlanDispatchCaseMaterializationTests
         Assert.Contains("must end with Return or LoopContinue", ex.Message);
     }
 
-    // spec: RDPG-CONFORM-005(3)
+#pragma verifies RDPG-CONFORM-005(3)
     [Fact]
     public void Validator_Rejects_A_Loop_Case_Nested_In_Another_Case()
     {

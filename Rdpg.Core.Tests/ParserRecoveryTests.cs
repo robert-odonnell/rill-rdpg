@@ -8,7 +8,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class ParserRecoveryTests
 {
-    // spec: RDPG-GRAMMAR-009(1), RDPG-CONFORM-006(3)
+#pragma verifies RDPG-GRAMMAR-009(1), RDPG-CONFORM-006(3)
     [SnapshotGuardFact]
     public void ParseTokensBlock_RecoversToNextTokenGroup()
     {
@@ -46,7 +46,7 @@ public sealed class ParserRecoveryTests
         Assert.InRange(result.Diags.Items.Count, 1, 4);
     }
 
-    // spec: RDPG-GRAMMAR-009(1), RDPG-CONFORM-006(3)
+#pragma verifies RDPG-GRAMMAR-009(1), RDPG-CONFORM-006(3)
     [SnapshotGuardFact]
     public void ParseRule_RecoversToNextRuleDeclaration()
     {
@@ -65,7 +65,7 @@ public sealed class ParserRecoveryTests
         Assert.InRange(result.Diags.Items.Count, 1, 4);
     }
 
-    // spec: RDPG-GRAMMAR-009(1), RDPG-GRAMMAR-009(2), RDPG-CONFORM-006(3)
+#pragma verifies RDPG-GRAMMAR-009(1), RDPG-GRAMMAR-009(2), RDPG-CONFORM-006(3)
     [SnapshotGuardFact]
     public void ParseOperatorsBlock_RecoversMalformedGuardAndParsesFollowingRules()
     {

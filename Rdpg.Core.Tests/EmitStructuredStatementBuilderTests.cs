@@ -5,7 +5,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class EmitStructuredStatementBuilderTests
 {
-    // spec: RDPG-RECOVERY-007(1)
+#pragma verifies RDPG-RECOVERY-007(1)
     [SnapshotGuardFact]
     public void Build_NestedRegions_ProducesStructuredTree()
     {
@@ -45,7 +45,7 @@ public sealed class EmitStructuredStatementBuilderTests
         Assert.IsType<EmitStructuredOperation>(loopCase.Body[1]);
     }
 
-    // spec: RDPG-RECOVERY-007(2)
+#pragma verifies RDPG-RECOVERY-007(2)
     [SnapshotGuardFact]
     public void Build_EndCaseWithoutActiveCase_Throws()
     {
@@ -58,7 +58,7 @@ public sealed class EmitStructuredStatementBuilderTests
         Assert.Contains("EmitEndCaseRegion encountered outside any region", ex.Message);
     }
 
-    // spec: RDPG-RECOVERY-007(2)
+#pragma verifies RDPG-RECOVERY-007(2)
     [SnapshotGuardFact]
     public void Build_MismatchedRegionEnd_Throws()
     {
@@ -72,7 +72,7 @@ public sealed class EmitStructuredStatementBuilderTests
         Assert.Contains("Mismatched emit region end", ex.Message);
     }
 
-    // spec: RDPG-RECOVERY-007(2)
+#pragma verifies RDPG-RECOVERY-007(2)
     [SnapshotGuardFact]
     public void Build_OperationInsideRegionOutsideCase_Throws()
     {

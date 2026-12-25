@@ -9,11 +9,13 @@ internal static class Renderer
 {
     public static RenderResult Render(GrammarBuild? build, GenerationRequest? request)
     {
+#pragma implements RDPG-SOURCEGEN-004(2)
         if (build?.Program is not { } program || request is null)
         {
             return RenderResult.Nothing;
         }
 
+#pragma implements RDPG-SOURCEGEN-003(2)
         if (request.Lexer is { } lexerTarget && !build.HasLexer)
         {
             return new RenderResult(
@@ -31,6 +33,7 @@ internal static class Renderer
                 GrammarName = build.FileName
             });
 
+#pragma implements RDPG-SOURCEGEN-004(1)
             var sources = new List<GeneratedSource>();
             if (request.Parser is { } parser && files.Parser is { } parserText)
             {
@@ -44,6 +47,7 @@ internal static class Renderer
 
             return new RenderResult(new EquatableArray<GeneratedSource>(sources), EquatableArray<PendingDiagnostic>.Empty, EquatableArray<LocatedDiagnostic>.Empty);
         }
+#pragma implements RDPG-SOURCEGEN-005(2)
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new RenderResult(
@@ -55,9 +59,11 @@ internal static class Renderer
 
     // The target's full name, so a parser and a lexer that share a name in
     // two namespaces still get two files.
+#pragma implements RDPG-SOURCEGEN-004(1)
     public static string HintName(Target target) =>
         (target.Namespace is { } ns ? $"{ns}.{target.Name}" : target.Name) + ".Rdpg.g.cs";
 
+#pragma implements RDPG-SOURCEGEN-002(3)
     private static CSharpPartialType? Partial(Target? target) =>
         target is null ? null : new CSharpPartialType(target.Namespace, target.Name, target.IsPublic);
 }

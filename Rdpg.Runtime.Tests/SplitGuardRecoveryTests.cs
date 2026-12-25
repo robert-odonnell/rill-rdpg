@@ -7,7 +7,7 @@ namespace Rdpg.Runtime.Tests;
 // and roll back, and recovery inside composites and repetitions.
 public sealed class SplitGuardRecoveryTests
 {
-    // spec: RDPG-RECOVERY-012(1), RDPG-RECOVERY-012(3), RDPG-CONFORM-008(1)
+#pragma verifies RDPG-RECOVERY-012(1), RDPG-RECOVERY-012(3), RDPG-CONFORM-008(1)
     [Fact]
     public void NestedSplitScopesReadAClosingCompositeAsParts()
     {
@@ -25,7 +25,7 @@ public sealed class SplitGuardRecoveryTests
         AssertParts(run, TokenKind.ShiftRight, (TokenKind.Greater, 0, 7, 8), (TokenKind.Greater, 1, 8, 9));
     }
 
-    // spec: RDPG-RECOVERY-012(1)
+#pragma verifies RDPG-RECOVERY-012(1)
     [Theory]
     [InlineData("GreaterEqualMarker", "GreaterEqual", "Greater Equal")]
     [InlineData("ShiftRightMarker", "ShiftRight", "Greater Greater")]
@@ -45,7 +45,7 @@ public sealed class SplitGuardRecoveryTests
         Assert.Empty(run.Sink.Problems);
     }
 
-    // spec: RDPG-RECOVERY-012(4)
+#pragma verifies RDPG-RECOVERY-012(4)
     [Fact]
     public void OperatorsOutsideEverySplitReadWhole()
     {
@@ -62,7 +62,7 @@ public sealed class SplitGuardRecoveryTests
             run.Sink.Consumed.Skip(1).Take(3).Select(token => ((TokenKind)token.Kind, token.Part, token.Start, token.End)));
     }
 
-    // spec: RDPG-RECOVERY-013(5), RDPG-CONFORM-008(1)
+#pragma verifies RDPG-RECOVERY-013(5), RDPG-CONFORM-008(1)
     [Fact]
     public void AFailedGuardMovesNothingAndReportsNothing()
     {
@@ -81,7 +81,7 @@ public sealed class SplitGuardRecoveryTests
         Assert.Empty(run.Sink.Problems);
     }
 
-    // spec: RDPG-RECOVERY-013(3), RDPG-CONFORM-008(1)
+#pragma verifies RDPG-RECOVERY-013(3), RDPG-CONFORM-008(1)
     [Fact]
     public void ASucceedingGuardIsFollowedByOneConsumingParse()
     {
@@ -104,7 +104,7 @@ public sealed class SplitGuardRecoveryTests
         Assert.Equal(0, run.Parser.SplitDepth);
     }
 
-    // spec: RDPG-RECOVERY-012(4)
+#pragma verifies RDPG-RECOVERY-012(4)
     [Fact]
     public void ASuffixParsesOutsideItsGuardsSplit()
     {
@@ -123,7 +123,7 @@ public sealed class SplitGuardRecoveryTests
         AssertParts(run, TokenKind.GreaterEqual, (TokenKind.GreaterEqual, -1, 5, 7));
     }
 
-    // spec: RDPG-RECOVERY-013(3)
+#pragma verifies RDPG-RECOVERY-013(3)
     [Fact]
     public void AGuardsTrialParseHonoursARulesSplit()
     {
@@ -142,7 +142,7 @@ public sealed class SplitGuardRecoveryTests
         Assert.False(run.Parser.InsidePart);
     }
 
-    // spec: RDPG-RECOVERY-016(4), RDPG-RECOVERY-015(4)
+#pragma verifies RDPG-RECOVERY-016(4), RDPG-RECOVERY-015(4)
     [Fact]
     public void RecoveryInsideACompositeSkipsItsRemainingParts()
     {
@@ -161,7 +161,7 @@ public sealed class SplitGuardRecoveryTests
         Assert.Equal(0, run.Parser.SplitDepth);
     }
 
-    // spec: RDPG-RECOVERY-016(1), RDPG-RECOVERY-016(5), RDPG-CONFORM-008(1)
+#pragma verifies RDPG-RECOVERY-016(1), RDPG-RECOVERY-016(5), RDPG-CONFORM-008(1)
     [Fact]
     public void ARecoverableRepetitionReachesTheEndOfInput()
     {
