@@ -7,6 +7,7 @@ using Xunit;
 
 namespace Rdpg.Core.Tests;
 
+#pragma verifies RDPG-CONFORM-001(1)
 public sealed class PipelineBoundaryTests
 {
     private const string GrammarSource = """
@@ -33,7 +34,7 @@ public sealed class PipelineBoundaryTests
         Assert.Empty(grammarProgram.GuardPatternDispatchTable);
     }
 
-#pragma verifies RDPG-ANALYSIS-001(1), RDPG-ANALYSIS-001(2)
+#pragma verifies RDPG-ANALYSIS-001(1), RDPG-ANALYSIS-001(2), RDPG-CONFORM-001(3)
     [SnapshotGuardFact]
     public void AnalyseStage_ProducesFactsWithoutDispatchPlans()
     {
@@ -46,7 +47,7 @@ public sealed class PipelineBoundaryTests
         Assert.Empty(grammarProgram.RecoveryRuleSets);
     }
 
-#pragma verifies RDPG-ANALYSIS-001(2)
+#pragma verifies RDPG-ANALYSIS-001(2), RDPG-CONFORM-001(4)
     [SnapshotGuardFact]
     public void PlanStage_ProducesExecutableDispatch()
     {

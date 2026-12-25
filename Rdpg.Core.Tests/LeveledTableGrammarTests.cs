@@ -192,6 +192,23 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains(" operands", dsl);
     }
 
+#pragma verifies RDPG-ANALYSIS-021(5)
+    [Fact]
+    public void ATableWithoutAnAttachedRuleRecordsNoOperand()
+    {
+        var attached = Tokens + LevelEntry + LevelTable;
+        var plain = attached.Replace("@attach(assignment) ", "", StringComparison.Ordinal);
+
+        // The same grammar but for the attribute: what the attribute adds to its loop is all there is to leave out.
+        Assert.Contains("BeginOperand(", TestPipelineHelpers.GenerateParserProgramCSharp(attached));
+        var csharp = TestPipelineHelpers.GenerateParserProgramCSharp(plain);
+        foreach (var recorded in new[] { "BeginOperand", "EndOperand", "RequireLevel", "SealLevel" })
+            Assert.DoesNotContain(recorded, csharp);
+        var dsl = TestPipelineHelpers.GenerateParserDsl(plain);
+        foreach (var recorded in new[] { " operands", "seal-at", "require-level" })
+            Assert.DoesNotContain(recorded, dsl);
+    }
+
 #pragma verifies RDPG-ANALYSIS-021(1)
     [Fact]
     public void AnAttachedRuleChecksItsLevelWhereItBegins()
