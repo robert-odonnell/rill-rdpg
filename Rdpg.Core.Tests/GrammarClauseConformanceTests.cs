@@ -9,7 +9,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class GrammarClauseConformanceTests
 {
-    // spec: RDPG-GRAMMAR-001(1)
+#pragma verifies RDPG-GRAMMAR-001(1)
     [Fact]
     public void LexerProducesTheFiveTokenShapes()
     {
@@ -21,7 +21,7 @@ public sealed class GrammarClauseConformanceTests
         Assert.IsType<EndOfFileToken>(lexer.Next());
     }
 
-    // spec: RDPG-GRAMMAR-001(2), RDPG-GRAMMAR-005(3)
+#pragma verifies RDPG-GRAMMAR-001(2), RDPG-GRAMMAR-005(3)
     [Theory]
     [InlineData("$")]
     [InlineData("#")]
@@ -35,7 +35,7 @@ public sealed class GrammarClauseConformanceTests
         Assert.Equal("LEX", Assert.Throws<DiagRecoveryException>(() => Lex(sigil).Next()).Code);
     }
 
-    // spec: RDPG-GRAMMAR-001(3)
+#pragma verifies RDPG-GRAMMAR-001(3)
     [Theory]
     [InlineData("->")]
     [InlineData("-")]
@@ -53,7 +53,7 @@ public sealed class GrammarClauseConformanceTests
         Assert.IsType<EndOfFileToken>(lexer.Next());
     }
 
-    // spec: RDPG-GRAMMAR-001(3)
+#pragma verifies RDPG-GRAMMAR-001(3)
     [Theory]
     [InlineData(".")]
     [InlineData("&")]
@@ -62,7 +62,7 @@ public sealed class GrammarClauseConformanceTests
         Assert.Equal("LEX", Assert.Throws<DiagRecoveryException>(() => Lex(text).Next()).Code);
     }
 
-    // spec: RDPG-GRAMMAR-002(1), RDPG-GRAMMAR-002(2)
+#pragma verifies RDPG-GRAMMAR-002(1), RDPG-GRAMMAR-002(2)
     [Theory]
     [InlineData("\u2003\u00a0\t\r\n")]
     [InlineData("// comment\n")]
@@ -73,7 +73,7 @@ public sealed class GrammarClauseConformanceTests
         Assert.IsType<EndOfFileToken>(Lex(text).Next());
     }
 
-    // spec: RDPG-GRAMMAR-002(2)
+#pragma verifies RDPG-GRAMMAR-002(2)
     [Theory]
     [InlineData("\"unterminated")]
     [InlineData("\"escape\\")]
@@ -86,7 +86,7 @@ public sealed class GrammarClauseConformanceTests
         Assert.Equal("LEX", Assert.Throws<DiagRecoveryException>(() => Lex(text).Next()).Code);
     }
 
-    // spec: RDPG-GRAMMAR-002(4)
+#pragma verifies RDPG-GRAMMAR-002(4)
     [Theory]
     [InlineData("'\\\\'", "\\")]
     [InlineData("\"\\'\\\"\"", "'\"")]
@@ -100,7 +100,7 @@ public sealed class GrammarClauseConformanceTests
         Assert.Equal("\"" + decoded + "\"", interner.Get(token.TextId));
     }
 
-    // spec: RDPG-GRAMMAR-002(4)
+#pragma verifies RDPG-GRAMMAR-002(4)
     [Fact]
     public void SingleAndDoubleQuotedStringsWithOneTextAreOneString()
     {
@@ -110,7 +110,7 @@ public sealed class GrammarClauseConformanceTests
         Assert.Equal(single.TextId, both.TextId);
     }
 
-    // spec: RDPG-GRAMMAR-002(3)
+#pragma verifies RDPG-GRAMMAR-002(3)
     [Fact]
     public void DecimalNumbersHaveNoSignAndOverflowIsALexicalError()
     {
@@ -121,7 +121,7 @@ public sealed class GrammarClauseConformanceTests
         Assert.Equal(1, Assert.IsType<NumberToken>(signed.Next()).Value);
     }
 
-    // spec: RDPG-GRAMMAR-002(5)
+#pragma verifies RDPG-GRAMMAR-002(5)
     [Fact]
     public void ALexicalErrorIsReportedAtItsTextAndTheParseGoesOn()
     {
@@ -136,7 +136,7 @@ public sealed class GrammarClauseConformanceTests
         Assert.Throws<DiagRecoveryException>(() => new TokenStream(Lex(".")).Next());
     }
 
-    // spec: RDPG-GRAMMAR-003(2)
+#pragma verifies RDPG-GRAMMAR-003(2)
     [Fact]
     public void UnknownTopLevelInputRecoversAtTheFollowingBlock()
     {
@@ -150,7 +150,7 @@ public sealed class GrammarClauseConformanceTests
         Assert.Equal("Good", interner.Get(rule.Name.TextId));
     }
 
-    // spec: RDPG-GRAMMAR-009(3), RDPG-GRAMMAR-009(4)
+#pragma verifies RDPG-GRAMMAR-009(3), RDPG-GRAMMAR-009(4)
     [Fact]
     public void DefaultErrorAndWarningCapsAreIndependentAndAbortWhenExceeded()
     {
@@ -166,7 +166,7 @@ public sealed class GrammarClauseConformanceTests
         Assert.Equal(510, diagnostics.Items.Count);
     }
 
-    // spec: RDPG-GRAMMAR-009(5)
+#pragma verifies RDPG-GRAMMAR-009(5)
     [Fact]
     public void NonThrowingDiagnosticCapsSignalRecoveryToStop()
     {
@@ -179,7 +179,7 @@ public sealed class GrammarClauseConformanceTests
     }
 
     // Each block loop meets an error after the cap; the parse must still end.
-    // spec: RDPG-GRAMMAR-009(5)
+#pragma verifies RDPG-GRAMMAR-009(5)
     [Theory]
     [InlineData("1 2 3 ")]
     [InlineData("@tokens { 1 2 }")]

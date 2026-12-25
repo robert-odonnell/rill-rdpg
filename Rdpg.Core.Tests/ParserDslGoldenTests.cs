@@ -87,7 +87,7 @@ public sealed class ParserDslGoldenTests
             TypeArgsCall = TypeArgs, "(", ")" ;
             """;
 
-    // spec: RDPG-CONFORM-007(1)
+#pragma verifies RDPG-CONFORM-007(1)
     [SnapshotGuardFact]
     public void GeneratedDsl_MatchesGolden()
     {
@@ -96,7 +96,7 @@ public sealed class ParserDslGoldenTests
         Assert.Equal(expected, actual);
     }
 
-    // spec: RDPG-CONFORM-007(1)
+#pragma verifies RDPG-CONFORM-007(1)
     [SnapshotGuardFact]
     public void GeneratedPrattDsl_MatchesGolden()
     {
@@ -105,7 +105,7 @@ public sealed class ParserDslGoldenTests
         Assert.Equal(expected, actual);
     }
 
-    // spec: RDPG-CONFORM-007(1)
+#pragma verifies RDPG-CONFORM-007(1)
     [SnapshotGuardFact]
     public void SplitDsl_MatchesGolden()
     {

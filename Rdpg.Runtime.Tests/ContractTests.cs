@@ -8,7 +8,7 @@ public sealed class ContractTests
 {
     // Every file under Generated/ is the generator's output, unchanged, and
     // this project compiles with warnings as errors.
-    // spec: RDPG-CONTRACT-009(2), RDPG-CONTRACT-009(3), RDPG-CONTRACT-009(6), RDPG-CONTRACT-010(4)
+#pragma verifies RDPG-CONTRACT-009(2), RDPG-CONTRACT-009(3), RDPG-CONTRACT-009(6), RDPG-CONTRACT-010(4)
     [Fact]
     public void AGeneratedParserIsARuntimeParserOverItsOwnEnums()
     {

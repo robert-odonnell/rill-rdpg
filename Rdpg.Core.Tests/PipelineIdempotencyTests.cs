@@ -21,7 +21,7 @@ public sealed class PipelineIdempotencyTests
         Start @start = $A | $B;
         """;
 
-    // spec: RDPG-ANALYSIS-002(2), RDPG-CONFORM-002(1), RDPG-CONFORM-002(3)
+#pragma verifies RDPG-ANALYSIS-002(2), RDPG-CONFORM-002(1), RDPG-CONFORM-002(3)
     [SnapshotGuardFact]
     public void AnalysisThenPlan_DoubleBuild_IsDeterministicAndResidueFree()
     {

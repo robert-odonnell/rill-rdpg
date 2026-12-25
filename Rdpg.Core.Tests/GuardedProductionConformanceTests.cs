@@ -44,7 +44,7 @@ public sealed class GuardedProductionConformanceTests
         return (parser.Parse(), interner, diags);
     }
 
-    // spec: RDPG-GRAMMAR-006(3), RDPG-GRAMMAR-008(1)
+#pragma verifies RDPG-GRAMMAR-006(3), RDPG-GRAMMAR-008(1)
     [Fact]
     public void ARuleDeclarationCarriesAtMostOneGuardClauseAmongItsAttributes()
     {
@@ -71,7 +71,7 @@ public sealed class GuardedProductionConformanceTests
         Assert.Contains(secondGuardDiags.Items, d => d.Severity == DiagSeverity.Error && d.Code == "PARSE");
     }
 
-    // spec: RDPG-ANALYSIS-013(1), RDPG-ANALYSIS-013(2)
+#pragma verifies RDPG-ANALYSIS-013(1), RDPG-ANALYSIS-013(2)
     [Fact]
     public void AGuardedProductionIsConsultedBeforeTheUnguardedOneClaimingTheSameToken()
     {
@@ -93,7 +93,7 @@ public sealed class GuardedProductionConformanceTests
         Assert.Equal(1, chain[1].ProdIndex);
     }
 
-    // spec: RDPG-ANALYSIS-013(3)
+#pragma verifies RDPG-ANALYSIS-013(3)
     [Fact]
     public void AFailedGuardOverAnOptionalFallsBackToItsEpsilonProduction()
     {
@@ -117,7 +117,7 @@ public sealed class GuardedProductionConformanceTests
         Assert.Equal(epsilonProd, terminal.ProdIndex);
     }
 
-    // spec: RDPG-ANALYSIS-013(4)
+#pragma verifies RDPG-ANALYSIS-013(4)
     [Fact]
     public void OnlyUnguardedProductionsStillConflict()
     {
@@ -144,7 +144,7 @@ public sealed class GuardedProductionConformanceTests
         Assert.Contains(diags.Items, d => d.Code == "LL_CONFLICT");
     }
 
-    // spec: RDPG-ANALYSIS-013(1)
+#pragma verifies RDPG-ANALYSIS-013(1)
     [Fact]
     public void ANullableGuardedRuleCannotGateAnAlternative()
     {
@@ -163,7 +163,7 @@ public sealed class GuardedProductionConformanceTests
         Assert.Contains(diags.Items, d => d.Code == "GUARD_NULLABLE_RULE");
     }
 
-    // spec: RDPG-ANALYSIS-008(1), RDPG-ANALYSIS-008(2)
+#pragma verifies RDPG-ANALYSIS-008(1), RDPG-ANALYSIS-008(2)
     [Fact]
     public void ALiveRuleGuardRetainsItsPlanForEmission()
     {
@@ -176,7 +176,7 @@ public sealed class GuardedProductionConformanceTests
     // A guard may trial-parse a rule that no production reaches and that carries
     // a guard of its own: here `Follow`, which only `G`'s guard names. The trial
     // copy of `End`'s decision consults that guard, so it needs a plan.
-    // spec: RDPG-ANALYSIS-008(4)
+#pragma verifies RDPG-ANALYSIS-008(4)
     [Fact]
     public void AGuardOnARuleOnlyATrialParseReachesIsRetained()
     {
@@ -204,7 +204,7 @@ public sealed class GuardedProductionConformanceTests
 
     // A guard may trial-parse into an operator-precedence rule, which has no
     // productions of its own to build a guard-parse function from.
-    // spec: RDPG-ANALYSIS-008(3)
+#pragma verifies RDPG-ANALYSIS-008(3)
     [Fact]
     public void AGuardReachingAnOperatorRuleGetsAGuardModeWalkOfItsOperatorTable()
     {
@@ -239,7 +239,7 @@ public sealed class GuardedProductionConformanceTests
     }
 
     // The emitted decision function consults the guard before the plain choice.
-    // spec: RDPG-ANALYSIS-013(2)
+#pragma verifies RDPG-ANALYSIS-013(2)
     [Fact]
     public void TheEmittedDecisionFunctionTestsTheGuardBeforeTheFallback()
     {

@@ -8,7 +8,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class AstGraphShapeTests
 {
-    // spec: RDPG-GRAMMAR-005(2)
+#pragma verifies RDPG-GRAMMAR-005(2)
     [Fact]
     public void ExplicitAndImplicitRuleReferencesHaveTheSameAstShape()
     {
@@ -22,7 +22,7 @@ public sealed class AstGraphShapeTests
         Assert.Equal("Target", interner.Get(second.Identifier.TextId).TrimStart('#'));
     }
 
-    // spec: RDPG-GRAMMAR-008(1)
+#pragma verifies RDPG-GRAMMAR-008(1)
     [Theory]
     [InlineData("", null)]
     [InlineData("@limit(7)", 7)]
@@ -36,7 +36,7 @@ public sealed class AstGraphShapeTests
         Assert.IsType<AstGuardAtomExpr>(guard.Expr);
     }
 
-    // spec: RDPG-GRAMMAR-006(2)
+#pragma verifies RDPG-GRAMMAR-006(2)
     [SnapshotGuardFact]
     public void LlRule_EmbedsGroupOptionalRepeatChildren()
     {
@@ -70,7 +70,7 @@ public sealed class AstGraphShapeTests
         Assert.True(repeat.LoopHint);
     }
 
-    // spec: RDPG-GRAMMAR-007(1), RDPG-GRAMMAR-007(2), RDPG-GRAMMAR-007(3), RDPG-GRAMMAR-003(1), RDPG-GRAMMAR-005(1)
+#pragma verifies RDPG-GRAMMAR-007(1), RDPG-GRAMMAR-007(2), RDPG-GRAMMAR-007(3), RDPG-GRAMMAR-003(1), RDPG-GRAMMAR-005(1)
     [SnapshotGuardFact]
     public void OperatorsBlock_EmbedsLevelsDeclarationsAndSuffixRuleRef()
     {
@@ -123,7 +123,7 @@ public sealed class AstGraphShapeTests
         Assert.Contains("SuffixRule", ruleNames);
     }
 
-    // spec: RDPG-GRAMMAR-008(2), RDPG-GRAMMAR-008(3)
+#pragma verifies RDPG-GRAMMAR-008(2), RDPG-GRAMMAR-008(3)
     [SnapshotGuardFact]
     public void GuardExpression_EmbedsBooleanTreeByReferences()
     {
@@ -172,7 +172,7 @@ public sealed class AstGraphShapeTests
         Assert.Equal(AstGuardAtomKind.Try, tryAtom.Atom.Kind);
     }
 
-    // spec: RDPG-GRAMMAR-008(3)
+#pragma verifies RDPG-GRAMMAR-008(3)
     [SnapshotGuardFact]
     public void GuardExpression_ParsesSplitWrapperNode()
     {

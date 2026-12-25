@@ -12,7 +12,7 @@ public sealed class LookaheadKConformanceTests
     private const string Tokens =
         "@tokens { Special { EndOfInput: EndOfInput; } Main { Identifier: Identifier; A: A; B: B; C: C; D: D; E: E; } } ";
 
-    // spec: RDPG-ANALYSIS-004(3), RDPG-ANALYSIS-014(1), RDPG-ANALYSIS-014(3)
+#pragma verifies RDPG-ANALYSIS-004(3), RDPG-ANALYSIS-014(1), RDPG-ANALYSIS-014(3)
     [Fact]
     public void ThreeTokenLookaheadReadsOnlyAsDeepAsEachProductionNeeds()
     {
@@ -24,7 +24,7 @@ public sealed class LookaheadKConformanceTests
         Assert.Equal(["A B C -> 0", "A B D -> 1", "A C -> 2", "B -> 3"], entries);
     }
 
-    // spec: RDPG-ANALYSIS-014(1)
+#pragma verifies RDPG-ANALYSIS-014(1)
     [Fact]
     public void FourTokenLookaheadSeparatesProductionsThatShareThreeTokens()
     {
@@ -36,7 +36,7 @@ public sealed class LookaheadKConformanceTests
         Assert.Equal(["A A A B -> 0", "A A A C -> 1"], entries);
     }
 
-    // spec: RDPG-ANALYSIS-014(1), RDPG-ANALYSIS-014(3)
+#pragma verifies RDPG-ANALYSIS-014(1), RDPG-ANALYSIS-014(3)
     [Fact]
     public void ALargerKThanTheGrammarNeedsStopsAtTheDepthThatDecides()
     {
@@ -48,7 +48,7 @@ public sealed class LookaheadKConformanceTests
         Assert.Equal(["A B -> 0", "A C -> 1"], entries);
     }
 
-    // spec: RDPG-ANALYSIS-014(1)
+#pragma verifies RDPG-ANALYSIS-014(1)
     [Fact]
     public void LookaheadStringsRunThroughNonterminalsInTheProduction()
     {
@@ -61,7 +61,7 @@ public sealed class LookaheadKConformanceTests
         Assert.Equal(["A B C -> 0", "A B D -> 1"], entries);
     }
 
-    // spec: RDPG-ANALYSIS-014(1)
+#pragma verifies RDPG-ANALYSIS-014(1)
     [Fact]
     public void LookaheadStringsContinueIntoWhatFollowsTheRule()
     {
@@ -73,7 +73,7 @@ public sealed class LookaheadKConformanceTests
         Assert.Equal(["A C D -> 1", "A C E -> 0"], entries);
     }
 
-    // spec: RDPG-ANALYSIS-014(2)
+#pragma verifies RDPG-ANALYSIS-014(2)
     [Fact]
     public void InputEndingAfterAPrefixTakesTheProductionThatEndsThere()
     {
@@ -85,7 +85,7 @@ public sealed class LookaheadKConformanceTests
         Assert.Equal(["A -> 0", "A B -> 1"], entries);
     }
 
-    // spec: RDPG-ANALYSIS-014(2), RDPG-ANALYSIS-014(4)
+#pragma verifies RDPG-ANALYSIS-014(2), RDPG-ANALYSIS-014(4)
     [Fact]
     public void AnOperatorRuleEndsWhatLookaheadCanSeeAfterItsFirstToken()
     {
@@ -107,7 +107,7 @@ public sealed class LookaheadKConformanceTests
         Assert.Equal(LLDecisionKind.Error, PlanFor(model, interner, "Stmt").Kind);
     }
 
-    // spec: RDPG-ANALYSIS-004(4), RDPG-ANALYSIS-014(4)
+#pragma verifies RDPG-ANALYSIS-004(4), RDPG-ANALYSIS-014(4)
     [Fact]
     public void TooLittleLookaheadIsAConflictNamingTheSharedPrefix()
     {
@@ -125,7 +125,7 @@ public sealed class LookaheadKConformanceTests
         Assert.Equal(0, Assert.Single(plan.Entries).ProdIndex);
     }
 
-    // spec: RDPG-ANALYSIS-014(3)
+#pragma verifies RDPG-ANALYSIS-014(3)
     [Fact]
     public void EmittedDecisionNestsOneSwitchPerLookaheadToken()
     {

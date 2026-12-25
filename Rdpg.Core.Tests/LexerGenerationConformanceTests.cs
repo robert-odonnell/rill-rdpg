@@ -39,7 +39,7 @@ public sealed class LexerGenerationConformanceTests
 
     private static readonly string Valid = Tokens + "@lexer\n{\n" + Classes + DefaultMode + "}\n";
 
-    // spec: RDPG-LEX-001(1), RDPG-GRAMMAR-003(1)
+#pragma verifies RDPG-LEX-001(1), RDPG-GRAMMAR-003(1)
     [Fact]
     public void AGrammarHasAtMostOneLexerBlock()
     {
@@ -47,14 +47,14 @@ public sealed class LexerGenerationConformanceTests
         Assert.Empty(Codes(Valid));
     }
 
-    // spec: RDPG-LEX-001(2), RDPG-LEX-001(3)
+#pragma verifies RDPG-LEX-001(2), RDPG-LEX-001(3)
     [Fact]
     public void ALexerBlockDeclaresAtLeastOneMode()
     {
         Assert.Contains("LEX_NO_MODE", Codes(Tokens + "@lexer { @class A = 'a' ; }"));
     }
 
-    // spec: RDPG-LEX-001(4)
+#pragma verifies RDPG-LEX-001(4)
     [Theory]
     [InlineData("@class Letter = 'x' ;")]
     [InlineData("@fragment Any = 'x' ;")]
@@ -65,7 +65,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains("LEX_DUPLICATE_NAME", Codes(Lexer(extra)));
     }
 
-    // spec: RDPG-LEX-001(4)
+#pragma verifies RDPG-LEX-001(4)
     [Theory]
     [InlineData("$Word = Nope ;")]
     [InlineData("$Word = 'x' @push(Nope) ;")]
@@ -76,7 +76,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains("LEX_UNKNOWN_NAME", Codes(Lexer("", rule)));
     }
 
-    // spec: RDPG-LEX-001(5), RDPG-LEX-006(1), RDPG-LEX-004(1)
+#pragma verifies RDPG-LEX-001(5), RDPG-LEX-006(1), RDPG-LEX-004(1)
     [Theory]
     [InlineData("$Nope = 'x' ;")]
     [InlineData("\"-\" = 'x' ;")]
@@ -86,7 +86,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains("LEX_UNKNOWN_TOKEN", Codes(Lexer("@tokenset Ends = $Word, $Nope ;", "$Word = 'x' @after(Ends) ;")));
     }
 
-    // spec: RDPG-LEX-002(2)
+#pragma verifies RDPG-LEX-002(2)
     [Fact]
     public void SequenceBindsTighterThanDifferenceAndDifferenceTighterThanAlternation()
     {
@@ -101,7 +101,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.IsType<AstLexStringExpr>(alternation.Alternatives[1]);
     }
 
-    // spec: RDPG-LEX-002(3), RDPG-LEX-002(5)
+#pragma verifies RDPG-LEX-002(3), RDPG-LEX-002(5)
     [Theory]
     [InlineData("@class C = \"ab\" ;", "$Word = C ;")]
     [InlineData("@class C = { 'a' } ;", "$Word = C ;")]
@@ -115,21 +115,21 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains("LEX_NOT_A_CLASS", Codes(Lexer(declarations, rule)));
     }
 
-    // spec: RDPG-LEX-002(4)
+#pragma verifies RDPG-LEX-002(4)
     [Fact]
     public void UptoTakesANonEmptyString()
     {
         Assert.Contains("LEX_UPTO_EMPTY", Codes(Lexer("", "$Word = 'x', @upto(\"\") ;")));
     }
 
-    // spec: RDPG-LEX-002(6)
+#pragma verifies RDPG-LEX-002(6)
     [Fact]
     public void FragmentsCannotReferToThemselves()
     {
         Assert.Contains("LEX_RECURSIVE", Codes(Lexer("@fragment A = 'a', [ B ] ; @fragment B = A ;", "$Word = A ;")));
     }
 
-    // spec: RDPG-LEX-002(7), RDPG-LEX-004(1)
+#pragma verifies RDPG-LEX-002(7), RDPG-LEX-004(1)
     [Theory]
     [InlineData("@class C = \"ab\" ;")]
     [InlineData("@fragment A = 'a', [ B ] ; @fragment B = A ;")]
@@ -144,7 +144,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.DoesNotContain("LEX_UNKNOWN_TOKEN", codes);
     }
 
-    // spec: RDPG-LEX-003(1)
+#pragma verifies RDPG-LEX-003(1)
     [Theory]
     [InlineData("Xx", true)]
     [InlineData("Q", true)]
@@ -156,7 +156,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Equal(bad, codes.Contains("LEX_UNICODE_CATEGORY"));
     }
 
-    // spec: RDPG-LEX-003(3), RDPG-LEX-016(6)
+#pragma verifies RDPG-LEX-003(3), RDPG-LEX-016(6)
     [Fact]
     public void AFileWhoseLexerUsesUnicodeNamesItsCharacterData()
     {
@@ -166,7 +166,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Equal(withUnicode, Render(Lexer("", "$Word = @unicode(L) ;", replaceDefault: true)));
     }
 
-    // spec: RDPG-LEX-003(4)
+#pragma verifies RDPG-LEX-003(4)
     [Theory]
     [InlineData("ID_Start", false)]
     [InlineData("ID_Continue", false)]
@@ -178,7 +178,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Equal(bad, codes.Contains("LEX_UNICODE_PROPERTY"));
     }
 
-    // spec: RDPG-LEX-003(4), RDPG-LEX-002(5)
+#pragma verifies RDPG-LEX-003(4), RDPG-LEX-002(5)
     [Fact]
     public void APropertyMatchesOneCodePointAndSoIsNoClass()
     {
@@ -187,7 +187,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.DoesNotContain("LEX_NOT_A_CLASS", Codes(Lexer("@fragment F = @property(ID_Start) ;", "$Word = F ;")));
     }
 
-    // spec: RDPG-LEX-003(4)
+#pragma verifies RDPG-LEX-003(4)
     [Fact]
     public void APropertyTakesASupplementaryCodePointAsItsSurrogatePair()
     {
@@ -203,7 +203,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Equal(["Word", "Error", "EndOfInput"], LexerTableHarness.Kinds(grammar, "a\uDC5A"));
     }
 
-    // spec: RDPG-LEX-003(3), RDPG-LEX-003(4)
+#pragma verifies RDPG-LEX-003(3), RDPG-LEX-003(4)
     [Fact]
     public void AFileWhoseLexerUsesAPropertyNamesItsCharacterData()
     {
@@ -211,7 +211,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains($"// Unicode character data: .NET {Rdpg.Planning.Lexing.UnicodeProperties.DataVersion}", rendered);
     }
 
-    // spec: RDPG-LEX-004(2), RDPG-LEX-004(3)
+#pragma verifies RDPG-LEX-004(2), RDPG-LEX-004(3)
     [Fact]
     public void ANewlineGuardNeedsNewlineDeclared()
     {
@@ -223,7 +223,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.DoesNotContain("LEX_NEWLINE_UNDECLARED", Codes(guarded.Replace("@lexer\n{\n", "@lexer\n{\n@newline ' ' ;\n", StringComparison.Ordinal)));
     }
 
-    // spec: RDPG-LEX-005(1)
+#pragma verifies RDPG-LEX-005(1)
     [Fact]
     public void AModesTriviaIsEveryTriviaBlocksRules()
     {
@@ -231,14 +231,14 @@ public sealed class LexerGenerationConformanceTests
         Assert.Equal(["Word", "Word", "EndOfInput"], LexerTableHarness.Kinds(grammar, "-a.-b."));
     }
 
-    // spec: RDPG-LEX-005(2)
+#pragma verifies RDPG-LEX-005(2)
     [Fact]
     public void ModesCannotInheritFromThemselves()
     {
         Assert.Contains("LEX_MODE_CYCLE", Codes(Tokens + "@lexer {" + Classes + DefaultMode + "@mode A : B { } @mode B : A { } }"));
     }
 
-    // spec: RDPG-LEX-006(3), RDPG-LEX-006(6)
+#pragma verifies RDPG-LEX-006(3), RDPG-LEX-006(6)
     [Theory]
     [InlineData("@trivia { T = 'x' @push(Default) ; }")]
     [InlineData("@trivia { T = 'x' @keywords ; }")]
@@ -249,7 +249,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains("LEX_ANNOTATION_BAD", Codes(Lexer("", item)));
     }
 
-    // spec: RDPG-LEX-006(4), RDPG-LEX-010(5)
+#pragma verifies RDPG-LEX-006(4), RDPG-LEX-010(5)
     [Theory]
     [InlineData("$Word = { 'x' } ;")]
     [InlineData("$Word = 'x' | [ 'y' ] ;")]
@@ -259,14 +259,14 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains("LEX_EMPTY_MATCH", Codes(Lexer("", item)));
     }
 
-    // spec: RDPG-LEX-006(5)
+#pragma verifies RDPG-LEX-006(5)
     [Fact]
     public void AnAnnotationInsideAnExpressionIsASyntaxError()
     {
         Assert.Contains("PARSE", Codes(Lexer("", "$Word = 'x' @pop, 'y' ;")));
     }
 
-    // spec: RDPG-LEX-006(2), RDPG-LEX-011(1)
+#pragma verifies RDPG-LEX-006(2), RDPG-LEX-011(1)
     [Fact]
     public void AHeaderAnnotationAppliesToEveryAlternative()
     {
@@ -275,7 +275,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Equal(["Error", "Error", "EndOfInput"], LexerTableHarness.Kinds(grammar, "b!"));
     }
 
-    // spec: RDPG-LEX-007(1), RDPG-LEX-007(2)
+#pragma verifies RDPG-LEX-007(1), RDPG-LEX-007(2)
     [Fact]
     public void SpellingsLexNonWordSpellingsExceptThoseAnExplicitRuleProduces()
     {
@@ -286,7 +286,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Equal(["Error", "EndOfInput"], LexerTableHarness.Kinds(grammar, "+"));
     }
 
-    // spec: RDPG-LEX-007(3)
+#pragma verifies RDPG-LEX-007(3)
     [Fact]
     public void ASpellingAnnotationNamesALexedSpelling()
     {
@@ -294,7 +294,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains("LEX_SPELLING_UNKNOWN", Codes(Lexer("", "\"let\" @open ;")));
     }
 
-    // spec: RDPG-LEX-007(3), RDPG-LEX-005(2)
+#pragma verifies RDPG-LEX-007(3), RDPG-LEX-005(2)
     [Fact]
     public void AModesOwnSpellingAnnotationReplacesTheInheritedOne()
     {
@@ -316,7 +316,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Equal(["Error", "Word", "LeftBrace", "Plus", "Word", "EndOfInput"], LexerTableHarness.Kinds(grammar, "+x{+x"));
     }
 
-    // spec: RDPG-LEX-007(4)
+#pragma verifies RDPG-LEX-007(4)
     [Fact]
     public void ASpellingThatCanNeverWinIsAnError()
     {
@@ -324,14 +324,14 @@ public sealed class LexerGenerationConformanceTests
         Assert.DoesNotContain("LEX_SPELLING_SHADOWED", Codes(Lexer("", "$Word = 'a' | '+' @depth(0) ;")));
     }
 
-    // spec: RDPG-LEX-008(1), RDPG-LEX-008(3)
+#pragma verifies RDPG-LEX-008(1), RDPG-LEX-008(3)
     [Fact]
     public void KeywordsCompareTheMatchedTextExactly()
     {
         Assert.Equal(["Let", "Word", "Word", "EndOfInput"], LexerTableHarness.Kinds(Valid, "let Let lets"));
     }
 
-    // spec: RDPG-LEX-008(2)
+#pragma verifies RDPG-LEX-008(2)
     [Fact]
     public void AKeywordItsAlternativeCannotLexIsAnError()
     {
@@ -339,7 +339,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains("LEX_UNKNOWN_GROUP", Codes(Lexer("", "$Word @keywords(Nope) = 'x' ;")));
     }
 
-    // spec: RDPG-LEX-009(3)
+#pragma verifies RDPG-LEX-009(3)
     [Fact]
     public void PopNeedsAPushAndNeverPopsTheLastFrame()
     {
@@ -350,7 +350,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Equal(["Word", "Word", "Number", "Word", "Word", "EndOfInput"], LexerTableHarness.Kinds(grammar, "xx1xx"));
     }
 
-    // spec: RDPG-LEX-012(2)
+#pragma verifies RDPG-LEX-012(2)
     [Fact]
     public void OnATieAnOwnRuleBeatsAnInheritedOneAndAnExplicitRuleBeatsASpelling()
     {
@@ -372,7 +372,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Equal(["Word", "Plus", "LeftBrace", "Number", "EndOfInput"], LexerTableHarness.Kinds(grammar, "let+{+"));
     }
 
-    // spec: RDPG-LEX-012(4)
+#pragma verifies RDPG-LEX-012(4)
     [Fact]
     public void ALexerNeedsAnErrorKind()
     {
@@ -380,7 +380,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains("LEX_NO_ERROR_KIND", Codes(grammar));
     }
 
-    // spec: RDPG-LEX-013(1)
+#pragma verifies RDPG-LEX-013(1)
     [Fact]
     public void EveryKindIsProduced()
     {
@@ -388,7 +388,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains("LEX_KIND_UNPRODUCED", codes);
     }
 
-    // spec: RDPG-LEX-014(3)
+#pragma verifies RDPG-LEX-014(3)
     [Fact]
     public void ErrorCodesAreNumberedInTheOrderTheBlockNamesThem()
     {
@@ -408,7 +408,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Contains(lexer.Alternatives, alternative => alternative.TokenId < 0 && alternative.Error == 3);
     }
 
-    // spec: RDPG-LEX-016(1), RDPG-LEX-016(2), RDPG-LEX-016(5)
+#pragma verifies RDPG-LEX-016(1), RDPG-LEX-016(2), RDPG-LEX-016(5)
     [Fact]
     public void TheLexerClassDerivesFromTheRuntimeLexer()
     {
@@ -421,7 +421,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Throws<InvalidOperationException>(() => Render(Tokens));
     }
 
-    // spec: RDPG-LEX-016(3), RDPG-LEX-016(4)
+#pragma verifies RDPG-LEX-016(3), RDPG-LEX-016(4)
     [Fact]
     public void EachModesAutomatonIsMinimal()
     {
@@ -432,7 +432,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.All(lexer.AsciiClasses, classId => Assert.InRange(classId, 0, lexer.ClassCount - 1));
     }
 
-    // spec: RDPG-LEX-001(6)
+#pragma verifies RDPG-LEX-001(6)
     [Fact]
     public void TheLexerBlockDoesNotChangeTheParser()
     {

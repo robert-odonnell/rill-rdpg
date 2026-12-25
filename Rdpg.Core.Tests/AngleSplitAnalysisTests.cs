@@ -55,7 +55,7 @@ public sealed class SplitPolicyAnalysisTests
         TypeArgsCall = TypeArgs, "(", ")" ;
         """;
 
-    // spec: RDPG-ANALYSIS-009, RDPG-GRAMMAR-003(1), RDPG-GRAMMAR-004(1), RDPG-GRAMMAR-004(2)
+#pragma verifies RDPG-ANALYSIS-009, RDPG-GRAMMAR-003(1), RDPG-GRAMMAR-004(1), RDPG-GRAMMAR-004(2)
     [SnapshotGuardFact]
     public void Analyze_DerivesSplitMappings_FromExplicitDeclarations()
     {
@@ -77,7 +77,7 @@ public sealed class SplitPolicyAnalysisTests
         });
     }
 
-    // spec: RDPG-ANALYSIS-006(2)
+#pragma verifies RDPG-ANALYSIS-006(2)
     [SnapshotGuardFact]
     public void PlanAndEmit_PropagateSplitModes_AndScopeTheGuardOnly()
     {
@@ -101,7 +101,7 @@ public sealed class SplitPolicyAnalysisTests
             .SelectMany(spec => spec.VirtualSuffixes));
     }
 
-    // spec: RDPG-ANALYSIS-009, RDPG-CONFORM-006(2)
+#pragma verifies RDPG-ANALYSIS-009, RDPG-CONFORM-006(2)
     [SnapshotGuardFact]
     public void Analyze_DuplicateSplitDecl_ReportsDiagnostic()
     {
@@ -128,7 +128,7 @@ public sealed class SplitPolicyAnalysisTests
         Assert.Contains(diags.Items, d => d.Code == "SPLIT_DECL_DUP");
     }
 
-    // spec: RDPG-ANALYSIS-009, RDPG-CONFORM-006(2)
+#pragma verifies RDPG-ANALYSIS-009, RDPG-CONFORM-006(2)
     [SnapshotGuardFact]
     public void Analyze_SplitDeclArity_ReportsDiagnostic()
     {
@@ -154,7 +154,7 @@ public sealed class SplitPolicyAnalysisTests
         Assert.Contains(diags.Items, d => d.Code == "SPLIT_DECL_ARITY");
     }
 
-    // spec: RDPG-ANALYSIS-009, RDPG-CONFORM-006(2)
+#pragma verifies RDPG-ANALYSIS-009, RDPG-CONFORM-006(2)
     [SnapshotGuardFact]
     public void Analyze_SplitDeclThatDoesNotReconstructComposite_ReportsDiagnostic()
     {
@@ -181,7 +181,7 @@ public sealed class SplitPolicyAnalysisTests
         Assert.Contains(diags.Items, d => d.Code == "SPLIT_DECL_TEXT");
     }
 
-    // spec: RDPG-ANALYSIS-009, RDPG-CONFORM-006(2)
+#pragma verifies RDPG-ANALYSIS-009, RDPG-CONFORM-006(2)
     [SnapshotGuardFact]
     public void Analyze_SplitDeclWithVariableWidthToken_ReportsDiagnostic()
     {
@@ -207,7 +207,7 @@ public sealed class SplitPolicyAnalysisTests
         Assert.Contains(diags.Items, d => d.Code == "SPLIT_DECL_WIDTH");
     }
 
-    // spec: RDPG-ANALYSIS-006(2)
+#pragma verifies RDPG-ANALYSIS-006(2)
     [SnapshotGuardFact]
     public void Analyze_VirtualSuffixWithMultipleSplitModes_IsAccepted()
     {

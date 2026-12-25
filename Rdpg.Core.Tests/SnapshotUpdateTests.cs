@@ -89,7 +89,7 @@ public sealed class SnapshotUpdateTests
             TypeArgsCall = TypeArgs, "(", ")" ;
             """;
 
-    // spec: RDPG-CONFORM-007(3)
+#pragma verifies RDPG-CONFORM-007(3)
     [Fact]
     public void UpdateSnapshots()
     {

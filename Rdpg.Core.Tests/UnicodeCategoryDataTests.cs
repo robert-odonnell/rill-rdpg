@@ -12,14 +12,14 @@ namespace Rdpg.Core.Tests;
 // and a newer runtime whose data differs fails here until someone does.
 public sealed class UnicodeCategoryDataTests
 {
-    // spec: RDPG-LEX-003(2)
+#pragma verifies RDPG-LEX-003(2)
     [SnapshotGuardFact]
     public void TheCarriedTableIsThisRuntimesCharacterData()
     {
         Assert.Equal(Render(), File.ReadAllText(DataPath()).Replace("\r\n", "\n", StringComparison.Ordinal));
     }
 
-    // spec: RDPG-LEX-003(2)
+#pragma verifies RDPG-LEX-003(2)
     [Fact]
     public void EveryCodeUnitHasItsRuntimeCategory()
     {
@@ -34,7 +34,7 @@ public sealed class UnicodeCategoryDataTests
         }
     }
 
-    // spec: RDPG-CONFORM-007(3)
+#pragma verifies RDPG-CONFORM-007(3)
     [Fact]
     public void UpdateSnapshot()
     {

@@ -30,6 +30,7 @@ internal sealed class GrammarBuild : IEquatable<GrammarBuild>
 
     public GrammarText Grammar { get; }
 
+#pragma implements RDPG-SOURCEGEN-003(3)
     public string FileName => Path.GetFileName(Grammar.Path);
 
     // The emit model; null when the grammar has an error or rdpg failed.
@@ -69,6 +70,7 @@ internal sealed class GrammarBuild : IEquatable<GrammarBuild>
             }
 
             var text = SourceText.From(source);
+#pragma implements RDPG-SOURCEGEN-005(1)
             var diagnostics = diags.Items
                 .Select(diag => new LocatedDiagnostic(
                     diag.Severity == DiagSeverity.Error ? Descriptors.GrammarError : Descriptors.GrammarWarning,
@@ -77,6 +79,7 @@ internal sealed class GrammarBuild : IEquatable<GrammarBuild>
                 .ToList();
             return new GrammarBuild(grammar, program, lexer is not null, new EquatableArray<LocatedDiagnostic>(diagnostics));
         }
+#pragma implements RDPG-SOURCEGEN-005(2)
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return Failed(grammar, Failure(grammar, exception));
@@ -84,9 +87,11 @@ internal sealed class GrammarBuild : IEquatable<GrammarBuild>
     }
 
     // RDPG900: rdpg threw. The message names the grammar file.
+#pragma implements RDPG-SOURCEGEN-005(2)
     public static LocatedDiagnostic Failure(GrammarText grammar, Exception exception) =>
         new(Descriptors.InternalFailure, null, new([Path.GetFileName(grammar.Path), $"{exception.GetType().Name}: {exception.Message}"]));
 
+#pragma implements RDPG-SOURCEGEN-006(1)
     public bool Equals(GrammarBuild? other) => other is not null && Grammar.Equals(other.Grammar);
 
     public override bool Equals(object? obj) => Equals(obj as GrammarBuild);

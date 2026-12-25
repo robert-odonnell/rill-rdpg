@@ -50,7 +50,7 @@ public sealed class LexerTests
         Assert.Throws<InvalidOperationException>(() => lexer.ResumeAfter(1, (ushort)TokenKind.Word));
     }
 
-    // spec: RDPG-LEX-008(1), RDPG-LEX-016(5), RDPG-LEX-010(2)
+#pragma verifies RDPG-LEX-008(1), RDPG-LEX-016(5), RDPG-LEX-010(2)
     [Fact]
     public void AKeywordLookupGivesEveryWordSpellingItsOwnKind()
     {
@@ -59,14 +59,14 @@ public sealed class LexerTests
             Kinds("let mut count if true letter"));
     }
 
-    // spec: RDPG-LEX-008(1)
+#pragma verifies RDPG-LEX-008(1)
     [Fact]
     public void AnAlternativeWithoutKeywordsNeverBecomesAKeyword()
     {
         Assert.Equal([TokenKind.Sigil, TokenKind.EndOfInput], Kinds("@let"));
     }
 
-    // spec: RDPG-LEX-012(1)
+#pragma verifies RDPG-LEX-012(1)
     [Theory]
     [InlineData("1.x", "Number Dot Word")]
     [InlineData("1.5", "Number")]
@@ -77,7 +77,7 @@ public sealed class LexerTests
         Assert.Equal([.. Parse(kinds), TokenKind.EndOfInput], Kinds(text));
     }
 
-    // spec: RDPG-LEX-012(2), RDPG-LEX-014(1), RDPG-LEX-014(2), RDPG-LEX-014(4)
+#pragma verifies RDPG-LEX-012(2), RDPG-LEX-014(1), RDPG-LEX-014(2), RDPG-LEX-014(4)
     [Fact]
     public void ALooseRecoveryFormWinsOnlyOnMalformedText()
     {
@@ -92,7 +92,7 @@ public sealed class LexerTests
         Assert.Equal(new LexError((ushort)TemplateLexerError.MalformedNumber, 0, 4), Assert.Single(malformed.Errors));
     }
 
-    // spec: RDPG-LEX-010(1), RDPG-LEX-010(3)
+#pragma verifies RDPG-LEX-010(1), RDPG-LEX-010(3)
     [Fact]
     public void TriviaIsSkippedBeforeAnyTokenRuleIsTried()
     {
@@ -104,7 +104,7 @@ public sealed class LexerTests
         Assert.Equal([TokenKind.Equal, TokenKind.Regex, TokenKind.EndOfInput], Kinds("= /x*/ "));
     }
 
-    // spec: RDPG-LEX-014(1), RDPG-LEX-014(4)
+#pragma verifies RDPG-LEX-014(1), RDPG-LEX-014(4)
     [Fact]
     public void ATriviaErrorCoversTheTriviasText()
     {
@@ -113,7 +113,7 @@ public sealed class LexerTests
         Assert.Equal(new LexError((ushort)TemplateLexerError.UnterminatedComment, 2, 7), Assert.Single(errors));
     }
 
-    // spec: RDPG-LEX-015(1)
+#pragma verifies RDPG-LEX-015(1)
     [Theory]
     [InlineData("a b", false)]
     [InlineData("a\nb", true)]
@@ -129,7 +129,7 @@ public sealed class LexerTests
         Assert.Equal(newline, tokens[1].NewlineBefore);
     }
 
-    // spec: RDPG-LEX-011(1), RDPG-LEX-011(2)
+#pragma verifies RDPG-LEX-011(1), RDPG-LEX-011(2)
     [Theory]
     [InlineData("/ab/", "Regex")]
     [InlineData("x = /ab/", "Word Equal Regex")]
@@ -142,7 +142,7 @@ public sealed class LexerTests
         Assert.Equal([.. Parse(kinds), TokenKind.EndOfInput], Kinds(text));
     }
 
-    // spec: RDPG-LEX-011(1), RDPG-LEX-007(3)
+#pragma verifies RDPG-LEX-011(1), RDPG-LEX-007(3)
     [Theory]
     [InlineData("a?.b", "Word QuestionDot Word")]
     [InlineData("a?.5", "Word Question Dot Number")]
@@ -152,7 +152,7 @@ public sealed class LexerTests
         Assert.Equal([.. Parse(kinds), TokenKind.EndOfInput], Kinds(text));
     }
 
-    // spec: RDPG-LEX-011(1)
+#pragma verifies RDPG-LEX-011(1)
     [Fact]
     public void BofHoldsOnlyAtOffsetZero()
     {
@@ -163,7 +163,7 @@ public sealed class LexerTests
         Assert.Equal([TokenKind.Error, TokenKind.Error, TokenKind.Word, TokenKind.EndOfInput], Kinds(" #!x"));
     }
 
-    // spec: RDPG-LEX-009(1), RDPG-LEX-009(2), RDPG-LEX-005(2), RDPG-LEX-012(2)
+#pragma verifies RDPG-LEX-009(1), RDPG-LEX-009(2), RDPG-LEX-005(2), RDPG-LEX-012(2)
     [Fact]
     public void AHoleEndsAtTheBraceThatClosesItAtDepthZero()
     {
@@ -176,7 +176,7 @@ public sealed class LexerTests
             Kinds("`a${ {b} }c`"));
     }
 
-    // spec: RDPG-LEX-009(1), RDPG-LEX-009(2)
+#pragma verifies RDPG-LEX-009(1), RDPG-LEX-009(2)
     [Fact]
     public void TemplatesNestInsideHoles()
     {
@@ -189,7 +189,7 @@ public sealed class LexerTests
             Kinds("`${`x`}` y"));
     }
 
-    // spec: RDPG-LEX-002(1)
+#pragma verifies RDPG-LEX-002(1)
     [Theory]
     [InlineData("`a$b`", "a$b")]
     [InlineData("`$${x}`", "$")]
@@ -201,7 +201,7 @@ public sealed class LexerTests
         Assert.Equal(first, text.Substring(tokens[1].Start, tokens[1].Length));
     }
 
-    // spec: RDPG-LEX-010(4), RDPG-LEX-005(3)
+#pragma verifies RDPG-LEX-010(4), RDPG-LEX-005(3)
     [Fact]
     public void EndOfInputReportsEveryOpenFramesEofErrorOnce()
     {
@@ -220,7 +220,7 @@ public sealed class LexerTests
         Assert.Equal(2, lexer.Errors.Count);
     }
 
-    // spec: RDPG-LEX-012(3), RDPG-LEX-017(2)
+#pragma verifies RDPG-LEX-012(3), RDPG-LEX-017(2)
     [Theory]
     [InlineData("a # b", 2, 1)]
     [InlineData("a \U0001F600 b", 2, 2)]
@@ -232,7 +232,7 @@ public sealed class LexerTests
         Assert.Equal(new LexError(LexerTables.InvalidCharacter, start, length), Assert.Single(errors));
     }
 
-    // spec: RDPG-LEX-012(3)
+#pragma verifies RDPG-LEX-012(3)
     [Fact]
     public void ALoneSurrogateIsOneErrorToken()
     {
@@ -241,7 +241,7 @@ public sealed class LexerTests
         Assert.Equal((2, 1), (tokens[1].Start, tokens[1].Length));
     }
 
-    // spec: RDPG-LEX-003(2)
+#pragma verifies RDPG-LEX-003(2)
     [Fact]
     public void UnicodeCategoriesClassifyEachCodeUnit()
     {
@@ -249,7 +249,7 @@ public sealed class LexerTests
         Assert.Equal([TokenKind.Error, TokenKind.EndOfInput], Kinds("\U00010400"));
     }
 
-    // spec: RDPG-LEX-014(1), RDPG-LEX-002(1)
+#pragma verifies RDPG-LEX-014(1), RDPG-LEX-002(1)
     [Fact]
     public void AnUnterminatedTextEndsBeforeTheLineBreak()
     {
@@ -261,7 +261,7 @@ public sealed class LexerTests
         Assert.True(tokens[2].NewlineBefore);
     }
 
-    // spec: RDPG-LEX-017(1), RDPG-LEX-016(2)
+#pragma verifies RDPG-LEX-017(1), RDPG-LEX-016(2)
     [Fact]
     public void TheGeneratedParserReadsWhatTheGeneratedLexerTokenizes()
     {
@@ -273,7 +273,7 @@ public sealed class LexerTests
         Assert.Equal(tokens.Count, sink.Consumed.Count);
     }
 
-    // spec: RDPG-LEX-017(3)
+#pragma verifies RDPG-LEX-017(3)
     [Fact]
     public void NextAllocatesNothingForWellFormedText()
     {

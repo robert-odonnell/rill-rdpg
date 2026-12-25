@@ -6,7 +6,7 @@ namespace Rdpg.Runtime.Tests;
 // never misuse them.
 public sealed class PrimitiveTests
 {
-    // spec: RDPG-RECOVERY-011(1), RDPG-RECOVERY-011(2)
+#pragma verifies RDPG-RECOVERY-011(1), RDPG-RECOVERY-011(2)
     [Fact]
     public void ABufferMustEndInExactlyOneEndOfInput()
     {
@@ -19,7 +19,7 @@ public sealed class PrimitiveTests
         Assert.Equal(2, new TokenBuffer([new LexToken(1, 0, 1), new LexToken(0, 1, 0)], 0).Count);
     }
 
-    // spec: RDPG-RECOVERY-011(3)
+#pragma verifies RDPG-RECOVERY-011(3)
     [Fact]
     public void ReadingPastTheEndReadsEndOfInput()
     {
@@ -30,7 +30,7 @@ public sealed class PrimitiveTests
         Assert.Equal(ProbeToken.EndOfInput, parser.Peek(50));
     }
 
-    // spec: RDPG-CONTRACT-009(5), RDPG-CONTRACT-009(6)
+#pragma verifies RDPG-CONTRACT-009(5), RDPG-CONTRACT-009(6)
     [Fact]
     public void TheBufferAndTheTablesMustAgreeOnEndOfInput()
     {
@@ -39,7 +39,7 @@ public sealed class PrimitiveTests
         Assert.Throws<ArgumentException>(() => new ProbeParser(buffer, new RecordingSink<ProbeToken, ProbeNode>()));
     }
 
-    // spec: RDPG-CONTRACT-009(5)
+#pragma verifies RDPG-CONTRACT-009(5)
     [Fact]
     public void ContractTablesRejectMalformedSoftTokensAndSplits()
     {
@@ -50,7 +50,7 @@ public sealed class PrimitiveTests
         Assert.Throws<ArgumentOutOfRangeException>(() => ContractV1.Tables(3, 3, [], []));
     }
 
-    // spec: RDPG-RECOVERY-014(1)
+#pragma verifies RDPG-RECOVERY-014(1)
     [Fact]
     public void ASoftTokenStandsInForItsBaseOnly()
     {
@@ -67,7 +67,7 @@ public sealed class PrimitiveTests
         Assert.Equal((ProbeToken.Soft, ProbeToken.A), ((ProbeToken)sink.Consumed[0].Kind, (ProbeToken)sink.Consumed[0].Accepted));
     }
 
-    // spec: RDPG-RECOVERY-012(2)
+#pragma verifies RDPG-RECOVERY-012(2)
     [Fact]
     public void ACompositeOfTheWrongWidthIsARuntimeError()
     {
@@ -79,7 +79,7 @@ public sealed class PrimitiveTests
         Assert.Throws<InvalidOperationException>(() => parser.Peek(0));
     }
 
-    // spec: RDPG-RECOVERY-012(3)
+#pragma verifies RDPG-RECOVERY-012(3)
     [Fact]
     public void SplitScopesCloseInOrderAndOnlyForDeclaredModes()
     {
@@ -94,7 +94,7 @@ public sealed class PrimitiveTests
         Assert.Equal(0, parser.SplitDepth);
     }
 
-    // spec: RDPG-RECOVERY-013(2), RDPG-RECOVERY-013(4)
+#pragma verifies RDPG-RECOVERY-013(2), RDPG-RECOVERY-013(4)
     [Fact]
     public void GuardCursorsStopAtTheirLimitAndSeeLineBreaksOnlyBeforeFirstParts()
     {
@@ -118,7 +118,7 @@ public sealed class PrimitiveTests
         Assert.Equal(0, parser.Position);
     }
 
-    // spec: RDPG-RECOVERY-015(2)
+#pragma verifies RDPG-RECOVERY-015(2)
     [Fact]
     public void ExitingAKindThatIsNotOpenIsARuntimeError()
     {
@@ -128,7 +128,7 @@ public sealed class PrimitiveTests
         Assert.Throws<InvalidOperationException>(() => parser.Close(ProbeNode.Inner));
     }
 
-    // spec: RDPG-RECOVERY-015(3)
+#pragma verifies RDPG-RECOVERY-015(3)
     [Fact]
     public void AMarkOpensOnlyInTheNodeItWasTakenIn()
     {
@@ -140,7 +140,7 @@ public sealed class PrimitiveTests
         Assert.Throws<InvalidOperationException>(() => parser.OpenAt(mark, ProbeNode.Root));
     }
 
-    // spec: RDPG-RECOVERY-015(5)
+#pragma verifies RDPG-RECOVERY-015(5)
     [Fact]
     public void EndOfInputIsConsumedOnce()
     {
@@ -154,7 +154,7 @@ public sealed class PrimitiveTests
         Assert.Empty(sink.Problems);
     }
 
-    // spec: RDPG-RECOVERY-017(1), RDPG-CONTRACT-013(3)
+#pragma verifies RDPG-RECOVERY-017(1), RDPG-CONTRACT-013(3)
     [Fact]
     public void GuardTrialParsesCountTowardTheNestingLimit()
     {

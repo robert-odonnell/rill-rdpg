@@ -7,7 +7,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class DispatchPlanGoldenTests
 {
-    // spec: RDPG-CONFORM-007(1)
+#pragma verifies RDPG-CONFORM-007(1)
     [SnapshotGuardTheory]
     [InlineData(EmitDispatchKind.Switch1, "dispatch.switch1.golden.dslfrag")]
     [InlineData(EmitDispatchKind.IfChain1, "dispatch.ifchain1.golden.dslfrag")]

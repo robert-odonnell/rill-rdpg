@@ -44,7 +44,7 @@ public sealed class EmitProgramContractValidatorTests
         CallSuffix = "(", ")" ;
         """;
 
-    // spec: RDPG-CONFORM-004(1), RDPG-CONFORM-004(3), RDPG-CONTRACT-003(1), RDPG-CONTRACT-002
+#pragma verifies RDPG-CONFORM-004(1), RDPG-CONFORM-004(3), RDPG-CONTRACT-003(1), RDPG-CONTRACT-002
     [SnapshotGuardFact]
     public void MissingDecisionPlan_Throws()
     {
@@ -57,7 +57,7 @@ public sealed class EmitProgramContractValidatorTests
         Assert.Contains("missing decision plan id", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    // spec: RDPG-CONFORM-004(1), RDPG-CONFORM-004(3), RDPG-CONTRACT-003(1), RDPG-CONTRACT-002
+#pragma verifies RDPG-CONFORM-004(1), RDPG-CONFORM-004(3), RDPG-CONTRACT-003(1), RDPG-CONTRACT-002
     [SnapshotGuardFact]
     public void MissingGuardPlanReferencedByVirtualSuffix_Throws()
     {
@@ -73,7 +73,7 @@ public sealed class EmitProgramContractValidatorTests
         Assert.Contains("missing guard plan id", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    // spec: RDPG-CONFORM-004(1), RDPG-CONFORM-004(3), RDPG-CONTRACT-003(1), RDPG-CONTRACT-002
+#pragma verifies RDPG-CONFORM-004(1), RDPG-CONFORM-004(3), RDPG-CONTRACT-003(1), RDPG-CONTRACT-002
     [SnapshotGuardFact]
     public void OutOfRangeTokenSetReference_Throws()
     {
@@ -90,7 +90,7 @@ public sealed class EmitProgramContractValidatorTests
         Assert.Contains("token set id 999", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    // spec: RDPG-CONFORM-004(1), RDPG-CONFORM-004(3), RDPG-CONTRACT-003(1), RDPG-CONTRACT-002
+#pragma verifies RDPG-CONFORM-004(1), RDPG-CONFORM-004(3), RDPG-CONTRACT-003(1), RDPG-CONTRACT-002
     [SnapshotGuardFact]
     public void CallToAMissingRule_Throws()
     {

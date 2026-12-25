@@ -6,7 +6,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class InspectionEmissionTests
 {
-    // spec: RDPG-CONTRACT-015(1)
+#pragma verifies RDPG-CONTRACT-015(1)
     [Theory]
     [InlineData("simple-generation.ebnf", "simple.parser.cs.golden")]
     [InlineData("peek2.ebnf", "peek2.parser.cs.golden")]

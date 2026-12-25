@@ -10,7 +10,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class GrammarLlLoweringComponentsTests
 {
-    // spec: RDPG-GRAMMAR-006(1)
+#pragma verifies RDPG-GRAMMAR-006(1)
     [SnapshotGuardFact]
     public void RulePolicyExtractor_ExtractsStartLlkFirstAndRecover()
     {
@@ -49,7 +49,7 @@ public sealed class GrammarLlLoweringComponentsTests
         Assert.DoesNotContain(fixture.Diags.Items, d => d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-RECOVERY-009(1)
+#pragma verifies RDPG-RECOVERY-009(1)
     [SnapshotGuardFact]
     public void GrammarPipeline_ReportsLeftRecursionDiagnostic()
     {
@@ -76,7 +76,7 @@ public sealed class GrammarLlLoweringComponentsTests
         Assert.Contains("Expr", leftRecursion.Message, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-GRAMMAR-005(1), RDPG-GRAMMAR-006(2)
+#pragma verifies RDPG-GRAMMAR-005(1), RDPG-GRAMMAR-006(2)
     [SnapshotGuardFact]
     public void EbnfToBnfLowerer_LowersSingleSequenceWithTokenAndRuleRef()
     {

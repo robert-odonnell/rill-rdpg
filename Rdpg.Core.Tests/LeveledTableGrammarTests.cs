@@ -18,7 +18,7 @@ public sealed class LeveledTableGrammarTests
         @tokens { Main { A: A; "+": Plus; "=": Assign; "(": LeftParen; ")": RightParen; "!": Bang; EndOfInput: EndOfInput; } }
         """;
 
-    // spec: RDPG-GRAMMAR-014(1), RDPG-GRAMMAR-007(1)
+#pragma verifies RDPG-GRAMMAR-014(1), RDPG-GRAMMAR-007(1)
     [Fact]
     public void LeveledIsATableAttributeWithNoArgument()
     {
@@ -43,7 +43,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Equal(["Expr"], names);
     }
 
-    // spec: RDPG-GRAMMAR-014(1)
+#pragma verifies RDPG-GRAMMAR-014(1)
     [Theory]
     [InlineData("@leveled(20)")]
     [InlineData("@leveled @leveled")]
@@ -53,7 +53,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains(diags.Items, d => d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-GRAMMAR-007(1), RDPG-ANALYSIS-017(1)
+#pragma verifies RDPG-GRAMMAR-007(1), RDPG-ANALYSIS-017(1)
     [Fact]
     public void LevelsBindInBlockOrderLoosestFirst()
     {
@@ -68,7 +68,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Equal(30, Assert.Single(plan.PostfixOps).Prec);
     }
 
-    // spec: RDPG-GRAMMAR-007(4)
+#pragma verifies RDPG-GRAMMAR-007(4)
     [Theory]
     [InlineData("@left")]
     [InlineData("@right")]
@@ -89,7 +89,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Equal(0, Assert.Single(plan.InfixOps, op => op.Prec == 20).Over);
     }
 
-    // spec: RDPG-GRAMMAR-007(4)
+#pragma verifies RDPG-GRAMMAR-007(4)
     [Theory]
     [InlineData("@prefix @over(postfix): \"!\";")]
     [InlineData("@postfix @over(postfix): \"!\";")]
@@ -102,7 +102,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains(diags.Items, d => d.Severity == DiagSeverity.Error && d.Code == "PARSE");
     }
 
-    // spec: RDPG-GRAMMAR-007(4)
+#pragma verifies RDPG-GRAMMAR-007(4)
     [Fact]
     public void OverIsGivenOnce()
     {
@@ -110,7 +110,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains(diags.Items, d => d.Severity == DiagSeverity.Error && d.Code == "PARSE" && d.Message.Contains("@over is given once", StringComparison.Ordinal));
     }
 
-    // spec: RDPG-GRAMMAR-007(4)
+#pragma verifies RDPG-GRAMMAR-007(4)
     [Fact]
     public void OverNamesALevelOfItsOwnTable()
     {
@@ -135,7 +135,7 @@ public sealed class LeveledTableGrammarTests
         Start @start = Expr, $EndOfInput ; Expr @op(Expr) = Atom ;
         """;
 
-    // spec: RDPG-GRAMMAR-007(1), RDPG-GRAMMAR-007(5)
+#pragma verifies RDPG-GRAMMAR-007(1), RDPG-GRAMMAR-007(5)
     [Theory]
     [InlineData("@level additive sum { @left: \"+\"; }")]
     [InlineData("@level 5 { @left: \"+\"; }")]
@@ -147,7 +147,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains(diags.Items, d => d.Severity == DiagSeverity.Error && d.Code == "PARSE");
     }
 
-    // spec: RDPG-GRAMMAR-007(5)
+#pragma verifies RDPG-GRAMMAR-007(5)
     [Fact]
     public void ALevelDeclaresAnOperator()
     {
@@ -155,7 +155,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains(diags.Items, d => d.Severity == DiagSeverity.Error && d.Code == "LEVEL_EMPTY");
     }
 
-    // spec: RDPG-GRAMMAR-007(5)
+#pragma verifies RDPG-GRAMMAR-007(5)
     [Theory]
     // In one table, or in two: `@attach` names a level of the grammar.
     [InlineData("@operators Expr @leveled { @level additive { @left: \"+\"; } @level additive { @left: \"=\"; } }")]
@@ -166,7 +166,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains(diags.Items, d => d.Code == "LEVEL_DUPLICATE" && d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-GRAMMAR-015(2)
+#pragma verifies RDPG-GRAMMAR-015(2)
     [Fact]
     public void AttachIsARuleAttributeNamingTheLevelItStandsAt()
     {
@@ -192,7 +192,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains(" operands", dsl);
     }
 
-    // spec: RDPG-ANALYSIS-021(1)
+#pragma verifies RDPG-ANALYSIS-021(1)
     [Fact]
     public void AnAttachedRuleChecksItsLevelWhereItBegins()
     {
@@ -206,7 +206,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains("RequireLevel(10);", TestPipelineHelpers.GenerateParserProgramCSharp(source));
     }
 
-    // spec: RDPG-ANALYSIS-021(1), RDPG-RECOVERY-019, RDPG-RECOVERY-022
+#pragma verifies RDPG-ANALYSIS-021(1), RDPG-RECOVERY-019, RDPG-RECOVERY-022
     [Fact]
     public void ARuleBothSealedAndAttachedStandsAtItsLevelAndIsSealed()
     {
@@ -225,7 +225,7 @@ public sealed class LeveledTableGrammarTests
         Assert.DoesNotContain("SealAt(", csharp);
     }
 
-    // spec: RDPG-GRAMMAR-015(3), RDPG-GRAMMAR-016(2), RDPG-GRAMMAR-014(1)
+#pragma verifies RDPG-GRAMMAR-015(3), RDPG-GRAMMAR-016(2), RDPG-GRAMMAR-014(1)
     [Fact]
     public void AnEntryAttachedToALevelIsEnteredThere()
     {
@@ -250,7 +250,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains("Parse_Tight_bp(20);", TestPipelineHelpers.GenerateParserProgramCSharp(source));
     }
 
-    // spec: RDPG-GRAMMAR-015(2), RDPG-GRAMMAR-015(3), RDPG-GRAMMAR-014(1)
+#pragma verifies RDPG-GRAMMAR-015(2), RDPG-GRAMMAR-015(3), RDPG-GRAMMAR-014(1)
     [Theory]
     [InlineData("@attach", "ATTACH_ARG")]
     [InlineData("@attach(assignment, additive)", "ATTACH_ARG")]
@@ -268,7 +268,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains(diags.Items, d => d.Code == code && d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-GRAMMAR-014(1), RDPG-GRAMMAR-015(3)
+#pragma verifies RDPG-GRAMMAR-014(1), RDPG-GRAMMAR-015(3)
     [Fact]
     public void OnlyAnEntryOfALeveledTableIsEnteredAtALevel()
     {
@@ -280,7 +280,7 @@ public sealed class LeveledTableGrammarTests
         Assert.Contains(diags.Items, d => d.Code == "ATTACH_NOT_LEVELED" && d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-GRAMMAR-015(4)
+#pragma verifies RDPG-GRAMMAR-015(4)
     [Theory]
     // Read only from an LL rule: it never begins an operand.
     [InlineData("""
@@ -312,7 +312,7 @@ public sealed class LeveledTableGrammarTests
             Assert.DoesNotContain(diags.Items, d => d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-GRAMMAR-015(4)
+#pragma verifies RDPG-GRAMMAR-015(4)
     [Theory]
     // A rule read by an entry of another table: the innermost @leveled entry reads it.
     [InlineData("""

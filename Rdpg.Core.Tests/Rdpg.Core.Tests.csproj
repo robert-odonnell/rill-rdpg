@@ -3,6 +3,8 @@
     <IsPackable>false</IsPackable>
     <OutputType>Exe</OutputType>
     <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+    <!-- This build also says which clauses of spec/ no test names. -->
+    <KnSpecClosing>true</KnSpecClosing>
   </PropertyGroup>
 
   <ItemGroup>

@@ -15,7 +15,7 @@ public sealed class FixtureGrammarTests
             .Order(StringComparer.Ordinal)
             .Select(path => Path.GetFileName(path));
 
-    // spec: RDPG-CONTRACT-009(2), RDPG-CONTRACT-010(4), RDPG-SOURCEGEN-004(1)
+#pragma verifies RDPG-CONTRACT-009(2), RDPG-CONTRACT-010(4), RDPG-SOURCEGEN-004(1)
     [Theory]
     [MemberData(nameof(Grammars))]
     public void TheGeneratedCodeNeedsNoConsumerUsingsAndCompilesCleanly(string grammar)
@@ -38,7 +38,7 @@ public sealed class FixtureGrammarTests
 
     // No fixture's parser makes a rule rdpg synthesised public, and between
     // them they synthesise rules that need functions of their own.
-    // spec: RDPG-CONTRACT-010(7)
+#pragma verifies RDPG-CONTRACT-010(7)
     [Fact]
     public void ARuleRdpgSynthesisesIsPrivate()
     {

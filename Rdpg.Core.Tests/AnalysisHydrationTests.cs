@@ -22,7 +22,7 @@ public sealed class AnalysisHydrationTests
         Start @start = $A, [$B];
         """;
 
-    // spec: RDPG-ANALYSIS-002(1), RDPG-ANALYSIS-002(2), RDPG-CONFORM-002(2)
+#pragma verifies RDPG-ANALYSIS-002(1), RDPG-ANALYSIS-002(2), RDPG-CONFORM-002(2)
     [SnapshotGuardFact]
     public void HydrateAnalyzedFactsInto_RehydratesCapturedFacts()
     {

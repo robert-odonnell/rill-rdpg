@@ -5,7 +5,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class GenerationOutputParityTests
 {
-    // spec: RDPG-CONTRACT-008(3)
+#pragma verifies RDPG-CONTRACT-008(3)
     [Fact]
     public void GoldenTextNormalizationIgnoresLineEndingsAndOuterWhitespaceOnly()
     {
@@ -13,21 +13,21 @@ public sealed class GenerationOutputParityTests
         Assert.NotEqual(TestPipelineHelpers.Normalize("first\nsecond"), TestPipelineHelpers.Normalize("first\n  second"));
     }
 
-    // spec: RDPG-CONFORM-007(1)
+#pragma verifies RDPG-CONFORM-007(1)
     [SnapshotGuardFact]
     public void CSharpOutputMatchesSimpleGolden()
         => AssertGeneratedOutputMatchesGolden(
             fixtureFileName: "simple-generation.ebnf",
             snapshotFileName: "simple.parser.cs.golden");
 
-    // spec: RDPG-CONFORM-007(1)
+#pragma verifies RDPG-CONFORM-007(1)
     [SnapshotGuardFact]
     public void CSharpOutputMatchesPeek2Golden()
         => AssertGeneratedOutputMatchesGolden(
             fixtureFileName: "peek2.ebnf",
             snapshotFileName: "peek2.parser.cs.golden");
 
-    // spec: RDPG-CONFORM-007(1), RDPG-CONTRACT-008(2)
+#pragma verifies RDPG-CONFORM-007(1), RDPG-CONTRACT-008(2)
     [SnapshotGuardFact]
     public void CSharpOutputMatchesComplexLanguageGolden()
         => AssertGeneratedOutputMatchesGolden(

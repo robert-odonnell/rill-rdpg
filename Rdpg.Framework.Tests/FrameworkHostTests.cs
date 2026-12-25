@@ -21,7 +21,7 @@ public sealed class FrameworkHostTests
     // The generator, run here by Roslyn on .NET Framework, regenerates every
     // checked-in fixture parser and lexer from its grammar, under each
     // culture, exactly as .NET 10 wrote them.
-    // spec: RDPG-SOURCEGEN-008(2), RDPG-CONTRACT-014(1)
+#pragma verifies RDPG-SOURCEGEN-008(2), RDPG-CONTRACT-014(1)
     [Theory]
     [MemberData(nameof(Cultures))]
     public void TheGeneratorOnDotNetFrameworkWritesTheCheckedInFiles(string cultureName)
@@ -49,7 +49,7 @@ public sealed class FrameworkHostTests
 
     // This assembly compiles the checked-in files against the runtime's
     // netstandard2.0 build, and the generated lexer and parser run on it.
-    // spec: RDPG-CONTRACT-009(8)
+#pragma verifies RDPG-CONTRACT-009(8)
     [Fact]
     public void AGeneratedLexerAndParserRunOnTheNetStandardRuntime()
     {

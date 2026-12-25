@@ -38,7 +38,7 @@ public sealed class OperatorEntryGrammarTests
     private static string Grammar(string entry) =>
         Tokens + "Start @start = Expr, Probe, $EndOfInput ;\nExpr @op(Expressions) = Atom ;\n" + entry + "\n" + Table;
 
-    // spec: RDPG-GRAMMAR-016(1), RDPG-GRAMMAR-016(2)
+#pragma verifies RDPG-GRAMMAR-016(1), RDPG-GRAMMAR-016(2)
     [Fact]
     public void AnEntryWithoutSelectionTakesTheWholeTable()
     {
@@ -49,7 +49,7 @@ public sealed class OperatorEntryGrammarTests
             ops);
     }
 
-    // spec: RDPG-GRAMMAR-016(2)
+#pragma verifies RDPG-GRAMMAR-016(2)
     [Theory]
     // Listed prefix, infix, postfix, then suffix operators.
     // `@below(x)`: only the levels looser than x.
@@ -64,7 +64,7 @@ public sealed class OperatorEntryGrammarTests
         Assert.Equal(selected, string.Join(" ", ops.Select(Name)));
     }
 
-    // spec: RDPG-GRAMMAR-016(3)
+#pragma verifies RDPG-GRAMMAR-016(3)
     [Theory]
     // A token drops every operator that is not a virtual suffix with that token.
     [InlineData("@except(\"-\")", "\"!\" \"=\" \"+\" \"*\" \"!\" ConditionalSuffix CallSuffix CastSuffix")]
@@ -78,7 +78,7 @@ public sealed class OperatorEntryGrammarTests
         Assert.Equal(selected, string.Join(" ", ops.Select(Name)));
     }
 
-    // spec: RDPG-GRAMMAR-016(4), RDPG-GRAMMAR-016(5)
+#pragma verifies RDPG-GRAMMAR-016(4), RDPG-GRAMMAR-016(5)
     [Fact]
     public void SuffixReplacesATokenSuffixRuleForOneEntry()
     {
@@ -88,7 +88,7 @@ public sealed class OperatorEntryGrammarTests
         Assert.Contains("suffix 60 \"(\" -> CallSuffix", Operators(source, "Expr"));
     }
 
-    // spec: RDPG-GRAMMAR-016(1)
+#pragma verifies RDPG-GRAMMAR-016(1)
     [Theory]
     [InlineData("Probe @op = Atom ;", "OP_ARG")]
     [InlineData("Probe @op(Expressions, Others) = Atom ;", "OP_ARG")]
@@ -101,7 +101,7 @@ public sealed class OperatorEntryGrammarTests
     [InlineData("Probe @op(Expressions) = ;", "OP_ENTRY_ATOM")]
     public void AnEntryNamesOneTableAndOneOperand(string entry, string code) => AssertError(Grammar(entry), code);
 
-    // spec: RDPG-GRAMMAR-016(2)
+#pragma verifies RDPG-GRAMMAR-016(2)
     [Theory]
     [InlineData("@below(unary) @below(postfix)", "BELOW_DUPLICATE")]
     [InlineData("@below", "BELOW_ARG")]
@@ -116,7 +116,7 @@ public sealed class OperatorEntryGrammarTests
     public void AttachAndBelowNameLevelsOfTheEntrysTable(string attributes, string code) =>
         AssertError(Grammar("Probe @op(Expressions) " + attributes + " = Atom ;") + "\nOutside @op(Others) = Atom ; @operators Others @leveled { @level elsewhere { @left: \"+\"; } }", code);
 
-    // spec: RDPG-GRAMMAR-016(3), RDPG-GRAMMAR-016(4), RDPG-GRAMMAR-016(6)
+#pragma verifies RDPG-GRAMMAR-016(3), RDPG-GRAMMAR-016(4), RDPG-GRAMMAR-016(6)
     [Theory]
     // Every name drops an operator the entry would select.
     [InlineData("@except(\"?\") @attach(additive)", "OP_EXCEPT_UNKNOWN")]
@@ -138,7 +138,7 @@ public sealed class OperatorEntryGrammarTests
     public void ExceptAndSuffixNameWhatTheEntrySelects(string attributes, string code) =>
         AssertError(Grammar("Probe @op(Expressions) " + attributes + " = Atom ;"), code);
 
-    // spec: RDPG-GRAMMAR-007(1), RDPG-GRAMMAR-007(4)
+#pragma verifies RDPG-GRAMMAR-007(1), RDPG-GRAMMAR-007(4)
     [Theory]
     // A table no entry reads, and a level no entry selects, are checked all the same.
     [InlineData("@operators Unread { @level unreadAdditive { @left: \"+\", $Missing; } }", "REF_UNK_TOKEN")]
@@ -148,7 +148,7 @@ public sealed class OperatorEntryGrammarTests
     public void ATableIsCheckedWhetherOrNotAnEntryReadsIt(string table, string code) =>
         AssertError(Grammar("Probe @op(Expressions) = Atom ;") + "\n" + table, code);
 
-    // spec: RDPG-GRAMMAR-007(1)
+#pragma verifies RDPG-GRAMMAR-007(1)
     [Fact]
     public void AnErrorInATableIsReportedOnceForEveryEntryThatReadsIt()
     {
@@ -157,7 +157,7 @@ public sealed class OperatorEntryGrammarTests
         Assert.Single(diags.Items, d => d.Code == "REF_UNK_TOKEN");
     }
 
-    // spec: RDPG-GRAMMAR-016(5)
+#pragma verifies RDPG-GRAMMAR-016(5)
     [Theory]
     // A virtual suffix's guard is compiled for each entry that selects it: the
     // `@pattern` rule becomes a pattern of that entry.
@@ -174,7 +174,7 @@ public sealed class OperatorEntryGrammarTests
             Assert.DoesNotContain(diags.Items, d => d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-GRAMMAR-016(5)
+#pragma verifies RDPG-GRAMMAR-016(5)
     [Fact]
     public void APatternReferenceInAProductionIsRefused()
     {
@@ -185,7 +185,7 @@ public sealed class OperatorEntryGrammarTests
         Assert.Contains("operator entry's guard", error.Message, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-GRAMMAR-016(6)
+#pragma verifies RDPG-GRAMMAR-016(6)
     [Theory]
     [InlineData("@below(unary)")]
     [InlineData("@except(\"+\")")]
@@ -193,7 +193,7 @@ public sealed class OperatorEntryGrammarTests
     public void OnlyAnEntrySelectsFromATable(string attribute) =>
         AssertError(Grammar("Probe " + attribute + " = Atom ;"), "OP_ENTRY_ATTR");
 
-    // spec: RDPG-GRAMMAR-016(1)
+#pragma verifies RDPG-GRAMMAR-016(1)
     [Fact]
     public void AnEntryArgumentIsParsed()
     {
@@ -206,7 +206,7 @@ public sealed class OperatorEntryGrammarTests
         Assert.Contains(misplaced.Items, d => d.Code == "PARSE" && d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-ANALYSIS-003(1), RDPG-GRAMMAR-016(5)
+#pragma verifies RDPG-ANALYSIS-003(1), RDPG-GRAMMAR-016(5)
     [Theory]
     // The operand's tokens and the prefix operators the entry selects.
     [InlineData("Probe @op(Expressions) = Atom ;", "\"!\" \"(\" \"-\" $A")]

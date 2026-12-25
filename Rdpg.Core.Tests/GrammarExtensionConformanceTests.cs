@@ -15,7 +15,7 @@ public sealed class GrammarExtensionConformanceTests
         "@tokens { Special { EndOfInput: EndOfInput; } Main { Identifier: Identifier; A: A; B: B; C: C; D: D; } " +
         "Words @soft($Identifier) { \"type\": TypeWord; } } ";
 
-    // spec: RDPG-ANALYSIS-017(3)
+#pragma verifies RDPG-ANALYSIS-017(3)
     [Fact]
     public void TrialPrattClassifiesBeforeThresholdAndKeepsVirtualDeclarationOrder()
     {
@@ -42,7 +42,7 @@ public sealed class GrammarExtensionConformanceTests
         Assert.Contains("rightAssoc ? bp : bp + 1", trial, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-GRAMMAR-004(3)
+#pragma verifies RDPG-GRAMMAR-004(3)
     [Fact]
     public void ASoftTokenIsTakenWhereverItsBaseTokenIs()
     {
@@ -67,7 +67,7 @@ public sealed class GrammarExtensionConformanceTests
         Assert.Equal((-1, 1), (typeWord[1].GuardPlanIndex, typeWord[1].ProdIndex));
     }
 
-    // spec: RDPG-GRAMMAR-004(3), RDPG-ANALYSIS-014(6)
+#pragma verifies RDPG-GRAMMAR-004(3), RDPG-ANALYSIS-014(6)
     [Fact]
     public void ALookaheadStringThatBeginsWithABaseTokenBeginsWithItsSoftTokens()
     {
@@ -87,7 +87,7 @@ public sealed class GrammarExtensionConformanceTests
         Assert.Equal(new Dictionary<string, int> { ["Colon"] = 0, ["A"] = 1 }, typeWord);
     }
 
-    // spec: RDPG-GRAMMAR-004(3)
+#pragma verifies RDPG-GRAMMAR-004(3)
     [Fact]
     public void ASoftGroupMustNameAToken()
     {
@@ -97,7 +97,7 @@ public sealed class GrammarExtensionConformanceTests
         Assert.Contains(diagnostics.Items, d => d.Code == "SOFT_BAD_ARG" && d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-ANALYSIS-016(1)
+#pragma verifies RDPG-ANALYSIS-016(1)
     [Fact]
     public void AGuardsTrialParseDecidesAsTheParserWould()
     {
@@ -114,7 +114,7 @@ public sealed class GrammarExtensionConformanceTests
         Assert.Contains("switch (GuardChoose_Pair(pos, limitPos))", csharp, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-ANALYSIS-016(2), RDPG-RECOVERY-013(1)
+#pragma verifies RDPG-ANALYSIS-016(2), RDPG-RECOVERY-013(1)
     [Fact]
     public void AGuardReadsTokensThroughCursorsOnlyTheRuntimeMoves()
     {
@@ -129,7 +129,7 @@ public sealed class GrammarExtensionConformanceTests
         Assert.DoesNotContain("pos++", csharp, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-RECOVERY-010(1)
+#pragma verifies RDPG-RECOVERY-010(1)
     [Fact]
     public void EveryLoopIterationMustConsumeInput()
     {
@@ -144,7 +144,7 @@ public sealed class GrammarExtensionConformanceTests
         Assert.Contains("if (loopEntered1) EnsureRecoveryProgress(loopMark1);", csharp, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-ANALYSIS-014(5)
+#pragma verifies RDPG-ANALYSIS-014(5)
     [Fact]
     public void ARuleAnOperatorEntryReadsCanDeclareLookahead()
     {
@@ -165,7 +165,7 @@ public sealed class GrammarExtensionConformanceTests
         Assert.Equal(LLDecisionKind.PeekK, PlanFor(model, interner, "Pair").Kind);
     }
 
-    // spec: RDPG-ANALYSIS-003(3)
+#pragma verifies RDPG-ANALYSIS-003(3)
     [Fact]
     public void WhatFollowsAnOperatorRuleFollowsTheRulesItsTableCalls()
     {

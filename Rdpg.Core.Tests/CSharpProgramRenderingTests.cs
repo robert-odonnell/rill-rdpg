@@ -6,7 +6,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class CSharpProgramRenderingTests
 {
-    // spec: RDPG-CONTRACT-001(1), RDPG-CONTRACT-009(3), RDPG-CONTRACT-009(4), RDPG-CONTRACT-009(6)
+#pragma verifies RDPG-CONTRACT-001(1), RDPG-CONTRACT-009(3), RDPG-CONTRACT-009(4), RDPG-CONTRACT-009(6)
     [Fact]
     public void RenderedProgramFollowsTheSectionOrder()
     {
@@ -30,7 +30,7 @@ public sealed class CSharpProgramRenderingTests
         Assert.EndsWith("}\n", text, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-RECOVERY-007(3)
+#pragma verifies RDPG-RECOVERY-007(3)
     [Fact]
     public void NoMatchLoopContinueWithoutLoopFailsToRender()
     {

@@ -31,7 +31,7 @@ public sealed class GeneratedFixtureFreshnessTests
         return data;
     }
 
-    // spec: RDPG-CONFORM-008(2), RDPG-CONTRACT-008(1)
+#pragma verifies RDPG-CONFORM-008(2), RDPG-CONTRACT-008(1)
     [SnapshotGuardTheory]
     [MemberData(nameof(FixtureData))]
     public void CheckedInFixtureParserIsCurrent(string grammar, string parserName)

@@ -13,7 +13,7 @@ public sealed class GuardedDecisionConformanceTests
     private const string Tokens =
         "@tokens { Special { EndOfInput: EndOfInput; } Main { Identifier: Identifier; A: A; B: B; C: C; D: D; } } ";
 
-    // spec: RDPG-GRAMMAR-006(1), RDPG-GRAMMAR-010(1), RDPG-ANALYSIS-013(5)
+#pragma verifies RDPG-GRAMMAR-006(1), RDPG-GRAMMAR-010(1), RDPG-ANALYSIS-013(5)
     [Fact]
     public void AVirtualRuleClaimsNoTokenAndItsGuardDecidesAnyOther()
     {
@@ -36,7 +36,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Contains(model.BnfRules, rule => interner.Get(model.Rules[rule.Rule.Value].NameTextId) == "Implicit");
     }
 
-    // spec: RDPG-GRAMMAR-010(1)
+#pragma verifies RDPG-GRAMMAR-010(1)
     [Fact]
     public void AVirtualRuleWithoutAGuardIsAnError()
     {
@@ -44,7 +44,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Contains(diagnostics.Items, d => d.Code == "VIRTUAL_RULE_UNGUARDED" && d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-GRAMMAR-008(3), RDPG-GRAMMAR-008(4), RDPG-RECOVERY-013(4)
+#pragma verifies RDPG-GRAMMAR-008(3), RDPG-GRAMMAR-008(4), RDPG-RECOVERY-013(4)
     [Fact]
     public void NewlineIsAGuardAtomTheRuntimeAnswers()
     {
@@ -57,7 +57,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Contains("return GuardNewlineBefore(basePos);", csharp, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-GRAMMAR-008(3), RDPG-GRAMMAR-008(4)
+#pragma verifies RDPG-GRAMMAR-008(3), RDPG-GRAMMAR-008(4)
     [Fact]
     public void TryAcceptsAParenthesisedAlternativeAsOneArgument()
     {
@@ -78,7 +78,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Contains(anyDiagnostics.Items, d => d.Code == "GUARD_REF_BAD");
     }
 
-    // spec: RDPG-GRAMMAR-005(1)
+#pragma verifies RDPG-GRAMMAR-005(1)
     [Fact]
     public void AHashReferenceInAnOperandNamesTheSameRuleAsABareOne()
     {
@@ -101,7 +101,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Equal(["Pair", "Shared"], names);
     }
 
-    // spec: RDPG-GRAMMAR-005(4)
+#pragma verifies RDPG-GRAMMAR-005(4)
     [Theory]
     [InlineData("Start @start = Pair ; Pair = $A ; Pair = $B ;", "RULE_DUP")]
     [InlineData("Start @start = Missing ;", "REF_UNK_RULE")]
@@ -113,7 +113,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Contains(diagnostics.Items, d => d.Code == code && d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-GRAMMAR-012(1), RDPG-GRAMMAR-014(1)
+#pragma verifies RDPG-GRAMMAR-012(1), RDPG-GRAMMAR-014(1)
     [Theory]
     [InlineData("@sealed(5)", "", "SEALED_ARG_COUNT")]
     [InlineData("", "@leveled(5)", "LEVELED_ARG_COUNT")]
@@ -127,7 +127,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Contains(diagnostics.Items, d => d.Code == code && d.Severity == DiagSeverity.Error);
     }
 
-    // spec: RDPG-ANALYSIS-004(2)
+#pragma verifies RDPG-ANALYSIS-004(2)
     [Fact]
     public void AnOptionalOverSeveralAlternativesEntersWhicheverClaimsTheToken()
     {
@@ -140,7 +140,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Equal([0, 1], optional.Entries.OrderBy(e => e.Lookahead.Value).Select(e => e.ProdIndex));
     }
 
-    // spec: RDPG-ANALYSIS-015(1), RDPG-ANALYSIS-015(2)
+#pragma verifies RDPG-ANALYSIS-015(1), RDPG-ANALYSIS-015(2)
     [Fact]
     public void ALeadingLookaheadRuleIsTriedBeforeTheUnconditionalChoice()
     {
@@ -161,7 +161,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Null(chain[1].Continuations);
     }
 
-    // spec: RDPG-ANALYSIS-015(1)
+#pragma verifies RDPG-ANALYSIS-015(1)
     [Fact]
     public void AGuardReachedThroughALeadingRuleDecidesTheTokenItClaims()
     {
@@ -178,7 +178,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Equal((-1, 1), (chain[1].GuardPlanIndex, chain[1].ProdIndex));
     }
 
-    // spec: RDPG-ANALYSIS-015(2), RDPG-ANALYSIS-004(4)
+#pragma verifies RDPG-ANALYSIS-015(2), RDPG-ANALYSIS-004(4)
     [Fact]
     public void OnlyTheTokensConditionsCannotSettleAreReportedAsConflicts()
     {
@@ -193,7 +193,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Contains("lookahead(s): C.", error.Message, StringComparison.Ordinal);
     }
 
-    // spec: RDPG-ANALYSIS-013(6)
+#pragma verifies RDPG-ANALYSIS-013(6)
     [Fact]
     public void AnOptionalThatAGuardDecidesKeepsAFunctionThatConsultsIt()
     {
@@ -213,7 +213,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Contains($"Parse_{optionalName}()", TestPipelineHelpers.GenerateParserProgramCSharp(grammar), StringComparison.Ordinal);
     }
 
-    // spec: RDPG-ANALYSIS-013(7)
+#pragma verifies RDPG-ANALYSIS-013(7)
     [Fact]
     public void AnInlinedOptionalStartsWithTokensOnlyAGuardedCandidateClaims()
     {
@@ -231,7 +231,7 @@ public sealed class GuardedDecisionConformanceTests
         Assert.Equal(["A", "B"], TestPipelineHelpers.KindTestTokens(csharp, test).Order());
     }
 
-    // spec: RDPG-ANALYSIS-005(3)
+#pragma verifies RDPG-ANALYSIS-005(3)
     [Fact]
     public void ARepeatWhoseSeparatorIsAChoiceSplitsOnTwoTokens()
     {

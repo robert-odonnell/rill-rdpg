@@ -7,7 +7,7 @@ namespace Rdpg.Core.Tests;
 // generated with; the host's culture does not reach it (RDPG-CONTRACT-014).
 public sealed class HostIndependenceTests
 {
-    // spec: RDPG-CONTRACT-014(1), RDPG-CONTRACT-014(2)
+#pragma verifies RDPG-CONTRACT-014(1), RDPG-CONTRACT-014(2)
     [Theory]
     [InlineData("sv-SE")]
     [InlineData("fa-IR")]

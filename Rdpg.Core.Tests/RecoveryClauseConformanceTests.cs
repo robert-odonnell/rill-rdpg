@@ -6,7 +6,7 @@ namespace Rdpg.Core.Tests;
 
 public sealed class RecoveryClauseConformanceTests
 {
-    // spec: RDPG-RECOVERY-001(1), RDPG-RECOVERY-001(2), RDPG-RECOVERY-002(2), RDPG-RECOVERY-003(2)
+#pragma verifies RDPG-RECOVERY-001(1), RDPG-RECOVERY-001(2), RDPG-RECOVERY-002(2), RDPG-RECOVERY-003(2)
     [Fact]
     public void StaticFactsDeriveNullableExpectedAndExplicitOrFallbackSyncSets()
     {
@@ -28,7 +28,7 @@ public sealed class RecoveryClauseConformanceTests
         Assert.DoesNotContain(program.OfType<EmitRecoveryTable>().Single().RecoveryFuncs, f => f.RuleId == ids["Start"]);
     }
 
-    // spec: RDPG-RECOVERY-004(1), RDPG-RECOVERY-004(2)
+#pragma verifies RDPG-RECOVERY-004(1), RDPG-RECOVERY-004(2)
     [Theory]
     [InlineData("rule")]
     [InlineData("follow")]
@@ -53,7 +53,7 @@ public sealed class RecoveryClauseConformanceTests
         Assert.Contains(field, error.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    // spec: RDPG-RECOVERY-005(2), RDPG-RECOVERY-006(2), RDPG-RECOVERY-008(1)
+#pragma verifies RDPG-RECOVERY-005(2), RDPG-RECOVERY-006(2), RDPG-RECOVERY-008(1)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

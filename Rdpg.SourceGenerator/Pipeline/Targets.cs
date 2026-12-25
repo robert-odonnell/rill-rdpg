@@ -26,6 +26,7 @@ internal static class Targets
         cancellationToken.ThrowIfCancellationRequested();
         var type = (INamedTypeSymbol)context.TargetSymbol;
         var ns = type.ContainingNamespace is { IsGlobalNamespace: false } containing ? containing.ToDisplayString() : null;
+#pragma implements RDPG-SOURCEGEN-002(3)
         return new Target(kind, TypeKey(type), ns, type.Name, type.DeclaredAccessibility == Accessibility.Public, Problem(type, cancellationToken));
     }
 
@@ -45,11 +46,13 @@ internal static class Targets
 
     private static TargetProblem? Problem(INamedTypeSymbol type, CancellationToken cancellationToken)
     {
+#pragma implements RDPG-SOURCEGEN-002(1)
         if (type.TypeKind != TypeKind.Class || type.IsRecord || !IsPartial(type, cancellationToken))
         {
             return new TargetProblem(Descriptors.NotPartialClass, type.IsRecord ? "a record" : "not partial");
         }
 
+#pragma implements RDPG-SOURCEGEN-002(2)
         var detail = type.ContainingType is not null ? "nested in another type"
             : type.IsGenericType ? "generic"
             : type.IsStatic ? "static"
