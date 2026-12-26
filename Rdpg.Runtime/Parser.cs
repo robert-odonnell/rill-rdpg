@@ -190,6 +190,7 @@ public abstract class Parser<TToken, TNode>
 
     // Called by the consuming parser only. Probing a guarded alternative does
     // not open nodes and cannot publish a rejection from a speculative match.
+#pragma implements RDPG-RECOVERY-023(1), RDPG-RECOVERY-023(3)
     protected void SetDiagnostic(int code, string message, bool reject)
     {
         var view = Peek(0);
@@ -201,6 +202,7 @@ public abstract class Parser<TToken, TNode>
     private void ReportFailure(ParseProblem problem)
     {
         failures++;
+#pragma implements RDPG-RECOVERY-023(1)
         if (openCount > 0 && open[openCount - 1].Diagnostic is { Reject: false } diagnostic)
             problem = problem with { Code = diagnostic.Code, Message = diagnostic.Message };
         sink.Problem(problem);
@@ -213,6 +215,7 @@ public abstract class Parser<TToken, TNode>
 
         ref readonly var node = ref open[--openCount];
         // A rule that needed recovery did not match the rejected form.
+#pragma implements RDPG-RECOVERY-023(1), RDPG-RECOVERY-023(3)
         if (node.Diagnostic is { Reject: true } diagnostic && diagnostic.FailuresAtEntry == failures)
         {
             // An empty match diagnoses the lookahead (or the zero-width EOF).

@@ -34,6 +34,7 @@ public abstract class Lexer
     // @validate runs only for the winning token, before advancing or changing
     // modes. Without a host override the token is diagnosed as for @error,
     // preserving the total scanner contract (RDPG-LEX-017(2)).
+#pragma implements RDPG-LEX-018(3)
     protected virtual void Validate(ushort code, ReadOnlySpan<char> token, int start) =>
         errors.Add(new LexError(code, start, token.Length) { RequiresValidator = true });
 
@@ -55,6 +56,7 @@ public abstract class Lexer
 
     // Start a fresh scanner at a language-selected lexical goal. Mode ids
     // are the zero-based indices of the grammar's @mode declarations.
+#pragma implements RDPG-LEX-019(1), RDPG-LEX-019(3)
     public void StartInMode(ushort mode, int start)
     {
         if (mode >= tables.Modes.Length)
@@ -71,6 +73,7 @@ public abstract class Lexer
     // (e.g. rescan a slash as a regular expression). Keep the enclosing mode
     // and brace depth, and make @after see the resulting token. The adapter
     // owns diagnostics and trivia in the range it consumes.
+#pragma implements RDPG-LEX-019(2), RDPG-LEX-019(3)
     public void ResumeAfter(int end, ushort kind)
     {
         if (end < position || end > text.Length)
@@ -113,6 +116,7 @@ public abstract class Lexer
         }
 
         var before = errors.Count;
+#pragma implements RDPG-LEX-018(1)
         if (alternative.Validation != 0)
         {
             validationEnd = start + length;

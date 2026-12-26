@@ -24,12 +24,14 @@ public sealed class RulePolicyExtractor(
             {
                 case AstAttrName.Expected:
                 case AstAttrName.Reject:
+#pragma implements RDPG-RECOVERY-023(2)
                     if (attr.Args is not [AstIntAttrArg { Value: > 0 } code, AstStringAttrArg message])
                     {
                         diags.Error(attr.Span, "RULE_DIAGNOSTIC_ARG", "@expected and @reject take a positive integer code and a message string.");
                         break;
                     }
 
+#pragma implements RDPG-RECOVERY-023(2)
                     if (grammarModel.RuleDiagnostics.ContainsKey(ruleId.Value))
                     {
                         diags.Error(attr.Span, "RULE_DIAGNOSTIC_DUPLICATE", "A rule takes at most one of @expected and @reject.");

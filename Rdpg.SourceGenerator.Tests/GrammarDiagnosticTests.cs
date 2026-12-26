@@ -93,12 +93,13 @@ public sealed class GrammarDiagnosticTests
     private static T Run<T>(string method, string text) =>
         (T)Program.Value.GetType("Sink")!.GetMethod(method)!.Invoke(null, [text])!;
 
-#pragma proposes: @expected(code, "message") reports that code and message where the rule does not begin, and @reject where the rule is read whole
+#pragma verifies RDPG-RECOVERY-023(1), RDPG-RECOVERY-023(3)
     [Theory]
     [InlineData("  !   aaa  ", ProblemKind.Rejected, 102, "Unexpected {0}.", 2, 7, 1)]
     [InlineData("?  ", ProblemKind.ExpectedToken, 103, "Word expected.", 3, 0, 0)]
     [InlineData("+  aaa", ProblemKind.Rejected, 104, "'-' expected.", 3, 3, 3)]
     [InlineData("-", ProblemKind.NoAlternative, 105, "Sign expected.", 1, 0, 0)]
+    [InlineData("- !", ProblemKind.NoAlternative, 105, "Sign expected.", 2, 1, 1)]
     public void GrammarDiagnosticsPreserveTheFirstTokenAndReportTheSpan(
         string source, ProblemKind kind, int code, string message, int start, int length, int firstLength)
     {
@@ -111,7 +112,7 @@ public sealed class GrammarDiagnosticTests
         Assert.Equal(firstLength, problem.Found.Length);
     }
 
-#pragma proposes: a form that was only read by recovery is not reported by @reject
+#pragma verifies RDPG-RECOVERY-023(3)
     [Fact]
     public void ARecoveredRuleDidNotMatchTheRejectedForm()
     {
@@ -121,7 +122,7 @@ public sealed class GrammarDiagnosticTests
         Assert.Null(problem.Message);
     }
 
-#pragma proposes: a trial parse reports nothing for @expected and @reject
+#pragma verifies RDPG-RECOVERY-023(3)
     [Theory]
     [InlineData("aaa")]
     [InlineData("+ - a")]
@@ -130,7 +131,7 @@ public sealed class GrammarDiagnosticTests
     public void GuardProbesAndSatisfiedRequirementsReportNothing(string source) =>
         Assert.Empty(Run<ParseProblem[]>("Parse", source));
 
-#pragma proposes: a lexer whose class does not override Validate reports each token that needs it as unchecked
+#pragma verifies RDPG-LEX-018(3)
     [Fact]
     public void RunningWithoutAValidatorReportsTheUncheckedToken()
     {
@@ -140,7 +141,7 @@ public sealed class GrammarDiagnosticTests
         Assert.Equal(2, error.Length);
     }
 
-#pragma proposes: @validate(Name) calls the validator only for the alternative that won, with its token
+#pragma verifies RDPG-LEX-018(1)
     [Fact]
     public void OnlyTheWinningAlternativeCanValidateItsToken()
     {

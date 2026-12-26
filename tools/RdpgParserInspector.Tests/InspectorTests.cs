@@ -25,7 +25,7 @@ public sealed class InspectorTests
         Assert.Equal(3, sink.ObservationCount);
     }
 
-#pragma proposes: a lexer whose class does not override Validate reports each token that needs it as unchecked
+#pragma verifies RDPG-LEX-018(1), RDPG-LEX-018(3)
     [Fact]
     public void OnlyAnExplicitLexerAdapterValidatesTokens()
     {

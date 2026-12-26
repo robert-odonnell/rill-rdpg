@@ -195,7 +195,7 @@ public sealed class GrammarExtensionConformanceTests
         }
     }
 
-#pragma proposes: @expected and @reject take a code above 0 and a message, and a rule carries at most one of them
+#pragma verifies RDPG-RECOVERY-023(2)
     [Theory]
     [InlineData("@expected(0, \"Expected.\")", "RULE_DIAGNOSTIC_ARG")]
     [InlineData("@reject(1)", "RULE_DIAGNOSTIC_ARG")]

@@ -38,6 +38,7 @@ public sealed class PlanFunctionBuilder(PlanDecisionLowerer decisionLowerer, Pla
             }
 
             ops.Add(new PlanMarkNode(rule.Id));
+#pragma implements RDPG-RECOVERY-023(1)
             if (ctx.GrammarModel.RuleDiagnostics.TryGetValue(ruleId, out var diagnostic))
             {
                 // The grammar lexer decodes escapes and keeps the enclosing quotes.

@@ -3,6 +3,7 @@ using Xunit;
 
 namespace Rdpg.Index.Tests;
 
+#pragma verifies none: Rdpg.Index is a tool for kn, and its output is no part of the parser's contract
 public sealed class EdgeExtractionTests
 {
     private static FileDump File_() =>

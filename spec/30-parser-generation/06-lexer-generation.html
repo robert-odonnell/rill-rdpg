@@ -35,6 +35,9 @@ At equal length, a mode's own alternative beats an inherited one and an explicit
 <p><code>@tokens</code> is the one vocabulary shared by analysis, the parser and whichever lexer fills the buffer, so the lexer block adds no kinds and analysis never reads it (RDPG-LEX-001(5), RDPG-LEX-013): adding a generated lexer cannot change parser prediction.
 A declared kind that a requested lexer never produces is unreachable from source text and usually means a missing lexical rule, so it is an error (RDPG-LEX-001(6)); <code>EndOfInput</code> and <code>Error</code> are exempt.
 <code>@depth</code> takes only <code>0</code> because depth zero is the boundary interpolation needs: a <code>}</code> inside nested braces closes a brace, while a <code>}</code> at depth zero can end the interpolation (RDPG-LEX-006(6)).</p>
+<p>Some tokens need more than a regular language can say.
+<code>@validate</code> hands such a token to the consumer's own code (RDPG-LEX-018), and a lexer without that code says so on the token, so an unchecked token never passes for a checked one.
+Whether a <code>/</code> begins a regular expression is for the parser of the language to say, so a host can start a lexer in a mode of its choice, or read a token itself and let the lexer go on after it (RDPG-LEX-019).</p>
 </section>
 <section id="RK5467PKX6" data-kind="section">
 <h2>Terminology</h2>
@@ -479,6 +482,39 @@ Every code unit of the text is either inside a token, inside trivia, or reported
 </li>
 </ol>
 </section>
+<section id="RDPG-LEX-018" data-kind="rule">
+<h3>RDPG-LEX-018 — Tokens the consumer checks</h3>
+<ol>
+<li id="RDPG-LEX-018(1)" data-kind="clause">
+<p>Beside the annotations of RDPG-LEX-006(5), an alternative that produces a token may carry <code>@validate(Name)</code>.
+<code>Name</code> becomes a code of the error enum, as a name in <code>@error</code> does (RDPG-LEX-014(3)).
+When that alternative has won (RDPG-LEX-012), and only then, the lexer calls <code>Validate</code> with the code, the token's text and its start, before it moves past the token.</p>
+</li>
+<li id="RDPG-LEX-018(2)" data-kind="clause">
+<p>An alternative carries at most one <code>@validate</code>, and one in <code>@trivia</code> carries none.
+Violations are <code>LEX_ANNOTATION_BAD</code> errors.</p>
+</li>
+<li id="RDPG-LEX-018(3)" data-kind="clause">
+<p>A lexer whose class does not override <code>Validate</code> records an error with the code over the whole token, and that <code>LexError</code> has <code>RequiresValidator</code> set.</p>
+</li>
+</ol>
+</section>
+<section id="RDPG-LEX-019" data-kind="rule">
+<h3>RDPG-LEX-019 — Starting and resuming a lexer</h3>
+<ol>
+<li id="RDPG-LEX-019(1)" data-kind="clause">
+<p><code>StartInMode(mode, start)</code> begins the lexer in that mode at that offset; modes are numbered from 0 in the order the block declares them.
+It is for a lexer that has read nothing and stands at offset 0; on any other it throws <code>InvalidOperationException</code>.</p>
+</li>
+<li id="RDPG-LEX-019(2)" data-kind="clause">
+<p><code>ResumeAfter(end, kind)</code> goes on at <code>end</code> with the frames as they are, and takes <code>kind</code> as the last token returned, which <code>@after</code> looks at (RDPG-LEX-011).
+After the lexer has returned <code>EndOfInput</code> it throws <code>InvalidOperationException</code>.</p>
+</li>
+<li id="RDPG-LEX-019(3)" data-kind="clause">
+<p>A mode or a kind that the grammar does not have, <code>EndOfInput</code> as the kind, an offset outside the text, and an <code>end</code> before the lexer's position throw <code>ArgumentOutOfRangeException</code>.</p>
+</li>
+</ol>
+</section>
 </section>
 <section id="6M6S5DFC1C" data-kind="section">
 <h2>Failure behavior</h2>
@@ -560,6 +596,12 @@ At run time the lexer has no failure mode: malformed text becomes tokens that ca
 <tr id="X0NVYHDXJW" data-kind="table-row"><td>RDPG-LEX-017(1)</td><td><code>LexerTests.TheGeneratedParserReadsWhatTheGeneratedLexerTokenizes</code></td><td>structural</td></tr>
 <tr id="NDMKAAKG12" data-kind="table-row"><td>RDPG-LEX-017(2)</td><td><code>LexerTests.AnUnmatchedCodePointIsOneErrorToken</code></td><td>structural</td></tr>
 <tr id="XNXJEY89EP" data-kind="table-row"><td>RDPG-LEX-017(3)</td><td><code>LexerTests.NextAllocatesNothingForWellFormedText</code></td><td>structural</td></tr>
+<tr id="XA0EE2GQB8" data-kind="table-row"><td>RDPG-LEX-018(1)</td><td><code>GrammarDiagnosticTests.OnlyTheWinningAlternativeCanValidateItsToken</code>, <code>InspectorTests.OnlyAnExplicitLexerAdapterValidatesTokens</code></td><td>structural</td></tr>
+<tr id="CKK15AZBG2" data-kind="table-row"><td>RDPG-LEX-018(2)</td><td><code>LexerGenerationConformanceTests.OnlyTokensTakeOneValidator</code></td><td>structural</td></tr>
+<tr id="JHC7MNCT0E" data-kind="table-row"><td>RDPG-LEX-018(3)</td><td><code>GrammarDiagnosticTests.RunningWithoutAValidatorReportsTheUncheckedToken</code>, <code>InspectorTests.OnlyAnExplicitLexerAdapterValidatesTokens</code></td><td>structural</td></tr>
+<tr id="Q5M5RDPSVE" data-kind="table-row"><td>RDPG-LEX-019(1)</td><td><code>LexerTests.StartInModeScansFromAnAbsoluteOffsetWithTheSelectedRules</code></td><td>structural</td></tr>
+<tr id="9B6WT4PPYZ" data-kind="table-row"><td>RDPG-LEX-019(2)</td><td><code>LexerTests.RescanCannotRewindSkipPastTheSourceOrInventAKind</code>, <code>LexerTests.RescanPreservesTheEnclosingModeAndSetsThePreviousToken</code></td><td>structural</td></tr>
+<tr id="9MF3W9CNJK" data-kind="table-row"><td>RDPG-LEX-019(3)</td><td><code>LexerTests.RescanCannotRewindSkipPastTheSourceOrInventAKind</code>, <code>LexerTests.StartInModeScansFromAnAbsoluteOffsetWithTheSelectedRules</code></td><td>structural</td></tr>
 </tbody>
 </table>
 </section>

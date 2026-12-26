@@ -439,7 +439,7 @@ public sealed class LexerGenerationConformanceTests
         Assert.Equal(TestPipelineHelpers.GenerateParserDsl(Tokens), TestPipelineHelpers.GenerateParserDsl(Valid));
     }
 
-#pragma proposes: an alternative may carry at most one @validate, and none in @trivia; violations are LEX_ANNOTATION_BAD errors
+#pragma verifies RDPG-LEX-018(2)
     [Theory]
     [InlineData("$Word = 'x' @validate(A) @validate(B) ;")]
     [InlineData("@trivia { Space = ' ' @validate(Trivia) ; } $Word = 'x' ;")]

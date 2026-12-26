@@ -114,6 +114,7 @@ public sealed class ParserDslGoldenTests
         Assert.Equal(expected, actual);
     }
 
+#pragma verifies RDPG-CONTRACT-001(1)
     [SnapshotGuardFact]
     public void DslSections_AreStable()
     {

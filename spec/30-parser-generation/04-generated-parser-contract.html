@@ -203,7 +203,7 @@ In a source-generator build the generation comment names the grammar file.
 Direct emitter calls may supply the grammar file name.</p>
 </li>
 <li id="RDPG-CONTRACT-010(3)" data-kind="clause">
-<p>Reference: The consumer's build generates the files it compiles (RDPG-CONFORM-009).
+<p>Reference: The consumer's build generates the files it compiles (RDPG-SOURCEGEN).
 A consumer that keeps generated files for review or as fixtures checks their freshness by regenerating them and comparing the text.</p>
 </li>
 <li id="RDPG-CONTRACT-010(4)" data-kind="clause">
@@ -319,7 +319,7 @@ With it disabled, generated output is byte-identical to output before inspection
 <tr><th>Rule</th><th>Evidence</th><th>Level</th></tr>
 </thead>
 <tbody>
-<tr id="H4YTVSX7NJ" data-kind="table-row"><td>RDPG-CONTRACT-001(1)</td><td><code>CSharpProgramRenderingTests.RenderedProgramFollowsTheSectionOrder</code></td><td>structural</td></tr>
+<tr id="H4YTVSX7NJ" data-kind="table-row"><td>RDPG-CONTRACT-001(1)</td><td><code>CSharpProgramRenderingTests.RenderedProgramFollowsTheSectionOrder</code>, <code>ParserDslGoldenTests.DslSections_AreStable</code>, <code>PlanEmitProgramContractTests.MirToEmitProgram_ProjectsCallsAndDispatchContracts</code></td><td>structural</td></tr>
 <tr id="8FZ18TKRRR" data-kind="table-row"><td>RDPG-CONTRACT-001(2)</td><td><code>EmissionClauseConformanceTests.TheEmitterRendersOneFilePerPartFromAnUnchangedNeutralProgram</code></td><td>structural</td></tr>
 <tr id="XAP277TNJV" data-kind="table-row"><td>RDPG-CONTRACT-001(3)</td><td><code>ArchitectureTests.TheEmitterReadsOnlyTheEmitModel</code></td><td>structural</td></tr>
 <tr id="Y6ZMXFWEZ0" data-kind="table-row"><td>RDPG-CONTRACT-002</td><td><code>EmitProgramContractValidatorTests.CallToAMissingRule_Throws</code>, <code>EmitProgramContractValidatorTests.MissingDecisionPlan_Throws</code>, <code>EmitProgramContractValidatorTests.MissingGuardPlanReferencedByVirtualSuffix_Throws</code>, <code>EmitProgramContractValidatorTests.OutOfRangeTokenSetReference_Throws</code></td><td>structural</td></tr>

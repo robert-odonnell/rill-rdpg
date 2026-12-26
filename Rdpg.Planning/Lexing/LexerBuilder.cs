@@ -650,6 +650,7 @@ public sealed class LexerBuilder(IInterner interner, DiagSink diags)
         {
             var isCondition = annotation.Kind is AstLexAnnotationKind.Ahead or AstLexAnnotationKind.After
                 or AstLexAnnotationKind.Depth or AstLexAnnotationKind.Bof;
+#pragma implements RDPG-LEX-018(2)
             if ((isCondition || annotation.Kind is AstLexAnnotationKind.Error or AstLexAnnotationKind.Validate or AstLexAnnotationKind.Keywords) &&
                 !seen.Add(annotation.Kind))
             {
@@ -657,6 +658,7 @@ public sealed class LexerBuilder(IInterner interner, DiagSink diags)
                 continue;
             }
 
+#pragma implements RDPG-LEX-018(2)
             if (trivia && !isCondition && annotation.Kind != AstLexAnnotationKind.Error)
             {
                 Error(annotation.Span, "LEX_ANNOTATION_BAD", "Trivia takes only @error and conditions.");

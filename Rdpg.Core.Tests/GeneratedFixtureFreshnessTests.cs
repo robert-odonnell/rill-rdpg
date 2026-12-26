@@ -43,14 +43,6 @@ public sealed class GeneratedFixtureFreshnessTests
         }
     }
 
-    [Fact]
-    public void GenerateReviewFixtureWhenRequested()
-    {
-        if (Environment.GetEnvironmentVariable("RILL_GENERATE_REVIEW_FIXTURE") != "1") return;
-        foreach (var (path, text) in Render("review-runtime.ebnf", "ReviewParser"))
-            File.WriteAllText(path, text);
-    }
-
     // The files generated for the fixture, by path: its parser, and its lexer
     // when the grammar has a @lexer block, both internal and in a namespace
     // named for the parser.

@@ -50,6 +50,7 @@ public sealed class PlanEmitProgramContractTests
         List = $B, { ",", $B } ;
         """;
 
+#pragma verifies RDPG-CONTRACT-001(1)
     [SnapshotGuardFact]
     public void MirToEmitProgram_ProjectsCallsAndDispatchContracts()
     {
@@ -65,6 +66,7 @@ public sealed class PlanEmitProgramContractTests
         Assert.All(decisions, d => Assert.True(d.PlanId >= 0));
     }
 
+#pragma verifies none: checks how the debug listing prints a decision written by hand, and no rule describes that listing line
     [SnapshotGuardFact]
     public void GuardedDispatch_EmitsCoverageGateChecks()
     {
@@ -74,6 +76,7 @@ public sealed class PlanEmitProgramContractTests
         Assert.Contains("coverage=0", text, StringComparison.Ordinal);
     }
 
+#pragma verifies RDPG-RECOVERY-007(1)
     [SnapshotGuardFact]
     public void OptionalTokens_AndLists_AreRepresentedInEmitProgram()
     {
@@ -82,8 +85,13 @@ public sealed class PlanEmitProgramContractTests
 
         Assert.Contains(ops, op => op is EmitBeginOptionalTokens);
         Assert.Contains(ops, op => op is EmitBeginLoop);
+
+        var regions = program.OfType<EmitParserFunction>().SelectMany(f => EmitStructuredStatementBuilder.Build(f.Instructions)).ToArray();
+        Assert.Contains(regions, region => region is EmitStructuredOptionalTokens);
+        Assert.Contains(regions, region => region is EmitStructuredLoop);
     }
 
+#pragma verifies RDPG-ANALYSIS-006(2), RDPG-RECOVERY-003(1)
     [SnapshotGuardFact]
     public void PrattVirtualSuffixGuards_AndRecoverySync_AreProjected()
     {
@@ -99,6 +107,9 @@ public sealed class PlanEmitProgramContractTests
 
         Assert.Contains(virtualSuffixes, suffix => suffix.GuardPlanId >= 0);
         Assert.NotEmpty(noMatchSyncActions);
+
+        var recoveryRules = program.OfType<EmitRecoveryTable>().SelectMany(t => t.RecoveryFuncs).Select(f => f.RuleId).ToHashSet();
+        Assert.All(noMatchSyncActions, sync => Assert.Contains(sync.RuleId, recoveryRules));
     }
 }
 
