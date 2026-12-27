@@ -28,7 +28,7 @@ public sealed partial class Parser
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Rdpg.SourceGenerator" Version="2.0.0" />
+  <PackageReference Include="Rdpg.SourceGenerator" Version="2.0.1" />
   <AdditionalFiles Include="Grammar.ebnf" />
 </ItemGroup>
 ```
