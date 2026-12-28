@@ -104,8 +104,10 @@ dotnet run --project examples/tiny-language -- "let x = 1 + 2 * 3; print -x;"
   and executed against the runtime, and the generator driven through Roslyn.
 - `Rdpg.Framework.Tests/`: the generator and the generated parsers on .NET
   Framework 4.8 (Windows only).
-- `Rdpg.Index/`: writes a JSON index of a repository's grammars (rules, tokens, splits, references).
-- `tools/RdpgParserInspector/`: runs a grammar over sources and records how it parsed them.
+- `Rdpg.Index/`: writes a JSON index of a repository's grammars (rules, tokens, splits, references);
+  `Rdpg.Index.Tests/` tests it.
+- `tools/RdpgParserInspector/`: runs a grammar over sources and records how it parsed them;
+  `tools/RdpgParserInspector.Tests/` tests it.
   The compiler's checks of its TypeScript grammar use it (the compiler's
   `TypeScriptGrammarCheck` and `TsParse` tools).
 - `docs/`: operational and contributor documentation.
