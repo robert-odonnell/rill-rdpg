@@ -94,6 +94,24 @@ public sealed class PrimitiveTests
         Assert.Equal(0, parser.SplitDepth);
     }
 
+    // A limit that no cursor can reach is no limit, from any place in the input.
+#pragma verifies RDPG-RECOVERY-013(2)
+    [Theory]
+    [InlineData((1 << 28) - 1)]
+    [InlineData(1 << 28)]
+    [InlineData(1 << 29)]
+    [InlineData(int.MaxValue)]
+    public void AGuardLimitPastTheLargestCursorStopsNothing(int count)
+    {
+        var parser = new ProbeParser(
+            new TokenBuffer([new LexToken((ushort)ProbeToken.A, 0, 1), new LexToken((ushort)ProbeToken.B, 1, 1), new LexToken(0, 2, 0)], 0),
+            new RecordingSink<ProbeToken, ProbeNode>());
+        var second = parser.Advance(0);
+
+        Assert.Equal(ProbeToken.A, parser.GuardPeekAt(0, parser.Limit(0, count)));
+        Assert.Equal(ProbeToken.B, parser.GuardPeekAt(second, parser.Limit(second, count)));
+    }
+
 #pragma verifies RDPG-RECOVERY-013(2), RDPG-RECOVERY-013(4)
     [Fact]
     public void GuardCursorsStopAtTheirLimitAndSeeLineBreaksOnlyBeforeFirstParts()

@@ -586,9 +586,9 @@ public abstract class Parser<TToken, TNode>
         return (offset << CursorPartBits) | packedPart;
     }
 
-    // `count` whole physical tokens past the cursor.
+    // `count` whole physical tokens past the cursor. A count that no cursor can reach sets no limit of its own.
     protected static int GuardLimit(int cursor, int count) =>
-        ((cursor >> CursorPartBits) + count) << CursorPartBits;
+        (int)Math.Min(int.MaxValue, ((long)(cursor >> CursorPartBits) + count) << CursorPartBits);
 
     // A part after the first never has a line terminator before it.
     protected bool GuardNewlineBefore(int cursor) => GuardView(cursor).NewlineBefore;
